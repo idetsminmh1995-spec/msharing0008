@@ -121,6 +121,8 @@ export interface BaseEvent {
   readonly position: Fraction;
   readonly duration: Fraction;
   readonly writtenDuration: WrittenDuration;
+  /** The file stated an exact duration that differs from the written value (tremolo, measure rest, irregular). */
+  readonly durationStated?: boolean;
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
 }

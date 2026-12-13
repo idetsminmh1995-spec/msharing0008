@@ -134,7 +134,7 @@ class Validator {
     this.fraction(event.duration, `${path}.duration`);
     if (!isValidWrittenDuration(event.writtenDuration)) {
       this.add("INVALID_WRITTEN_DURATION", "Written duration must have a supported base, 0-3 dots and a positive tuplet ratio", `${path}.writtenDuration`);
-    } else if (isValidFraction(event.duration) && event.grace !== true) {
+    } else if (isValidFraction(event.duration) && event.grace !== true && event.durationStated !== true) {
       const expected = writtenDurationToFraction(event.writtenDuration);
       if (!fractionEquals(event.duration, expected)) this.add("DURATION_MISMATCH", "Duration does not match the written duration", `${path}.duration`);
     }
@@ -285,6 +285,7 @@ export function validateScore(score: unknown): readonly Diagnostic[] {
             const previous = sorted[index - 1]!;
             const current = sorted[index]!;
             if (!isValidFraction(previous.position) || !isValidFraction(previous.duration) || !isValidFraction(current.position)) continue;
+            if (isValidFraction(current.duration) && current.duration.numerator === 0) continue;
             if (compareFractions(addFractions(previous.position, previous.duration), current.position) > 0) {
               validator.add("VOICE_OVERLAP", `Event ${current.id} starts before ${previous.id} ends`, `${voicePath}.events[${index}]`);
             }

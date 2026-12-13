@@ -759,6 +759,7 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
   for (const [elementName, kind] of navigationTypes) {
     if (child(type, elementName) !== undefined) return { navigation: { kind, position } };
   }
+  if (child(type, "dashes") !== undefined) return {};
   const words = child(type, "words");
   if (words !== undefined) return { direction: makeDirection("text", textOf(words)) };
   const rehearsal = child(type, "rehearsal");
@@ -1255,6 +1256,14 @@ export function readMusicFile(bytes: Uint8Array | ArrayBuffer, options: ReadOpti
   if (data[0] === 0x4d && data[1] === 0x54 && data[2] === 0x68 && data[3] === 0x64) return readMidiFile(data, options);
   if (data[0] === 0x50 && data[1] === 0x4b) {
     if (filename.endsWith(".mscz")) return readMscz(data, options);
+    if (filename.endsWith(".mxl")) return readMxl(data, options);
+    const archive = unzipBounded(data, {
+      ...(options.maxArchiveEntries === undefined ? {} : { maxEntries: options.maxArchiveEntries }),
+      ...(options.maxExpandedBytes === undefined ? {} : { maxExpandedBytes: options.maxExpandedBytes }),
+    });
+    if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".mscx"))) {
+      return readMscz(data, options);
+    }
     return readMxl(data, options);
   }
   if (filename.endsWith(".mscz")) return readMscz(data, options);

@@ -1305,11 +1305,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       ? (model.tie?.start === true ? [{ id: model.id, pitch: model.pitch }] : [])
       : model.tones.filter((tone) => tone.tie?.start === true).map((tone) => ({ id: tone.id, pitch: tone.pitch }));
     for (const tie of tieStarts) {
-      const next = findFollowing(eventModels, event, (candidate) => {
+      const tiePredicate = (candidate: ScoreEvent): boolean => {
         if (candidate.kind === "note") return candidate.tie?.stop === true && samePitch(candidate.pitch, tie.pitch);
         if (candidate.kind === "chord") return candidate.tones.some((tone) => tone.tie?.stop === true && samePitch(tone.pitch, tie.pitch));
         return false;
-      });
+      };
+      const next = findFollowing(eventModels, event, tiePredicate, false) ?? findFollowing(eventModels, event, tiePredicate, false, false);
       const sourceHead = layout.noteheads.find((head) => head.sourceId === tie.id) ?? layout.noteheads[0];
       if (next === undefined || sourceHead === undefined) {
         diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${tie.id} has no matching stop` });
@@ -1322,7 +1323,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
     }
     if (model.slur?.start === true) {
-      const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.slur?.stop === true);
+      const slurPredicate = (candidate: ScoreEvent): boolean => candidate.kind !== "rest" && candidate.slur?.stop === true;
+      const next = findFollowing(eventModels, event, slurPredicate, false) ?? findFollowing(eventModels, event, slurPredicate, false, false);
       if (next === undefined) diagnostics.push({ code: "UNMATCHED_SLUR_START", severity: "warning", message: `Slur starting at ${model.id} has no matching stop` });
       else {
         const target = eventLayouts.get(next.event.id);
@@ -1751,9 +1753,11 @@ function findFollowing(
   entries: Map<string, EventRecord>,
   start: EventRecord,
   predicate: (event: ScoreEvent) => boolean,
+  sameVoice = true,
+  sameStaff = true,
 ): EventRecord | undefined {
   const ordered = [...entries.values()]
-    .filter((entry) => entry.partId === start.partId && entry.staffNumber === start.staffNumber && entry.voiceNumber === start.voiceNumber)
+    .filter((entry) => entry.partId === start.partId && (!sameStaff || entry.staffNumber === start.staffNumber) && (!sameVoice || entry.voiceNumber === start.voiceNumber))
     .sort((left, right) => left.measureIndex - right.measureIndex || compareFractions(left.event.position, right.event.position));
   const index = ordered.findIndex((entry) => entry.event.id === start.event.id);
   for (let cursor = index + 1; cursor < ordered.length; cursor += 1) {

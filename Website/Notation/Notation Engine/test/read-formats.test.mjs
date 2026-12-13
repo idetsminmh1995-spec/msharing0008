@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { midiToScore, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile } from "../dist/index.js";
+import { layoutScore, midiToScore, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
 
 const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
 const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
@@ -298,4 +298,131 @@ test("MXL archives enforce expanded-size and entry-count limits", () => {
   assert.equal(entries.diagnostics[0].code, "MXL_TOO_LARGE");
   const mscz = zipSync({ "score.mscx": strToU8(mscx) });
   assert.equal(readMscz(mscz, { maxExpandedBytes: 10 }).diagnostics[0].code, "MSCZ_TOO_LARGE");
+});
+
+test("MuseScore keeps direct multi-voice tracks and measure-relative ticks", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Division>480</Division><Staff id="1">
+    <Measure number="1"><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <track>1</track><tick>0</tick>
+      <Chord><durationType>whole</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord>
+    </Measure>
+    <Measure number="2">
+      <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <track>1</track><tick>1920</tick>
+      <Chord><durationType>whole</durationType><Note><pitch>36</pitch><tpc>14</tpc></Note></Chord>
+    </Measure>
+  </Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.equal(measures[0].voices.length, 2);
+  assert.equal(measures[0].voices[1].events[0].position.numerator, 0);
+  assert.equal(measures[1].voices[1].events[0].position.numerator, 0);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "MEASURE_OVERFLOW"), false);
+});
+
+test("MuseScore reads a measure rest at the nested time signature's length", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>3</sigN><sigD>4</sigD></TimeSig>
+    <Rest><durationType>measure</durationType></Rest>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const measure = result.score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.length, { numerator: 3, denominator: 4 });
+  assert.deepEqual(measure.voices[0].events[0].duration, { numerator: 3, denominator: 4 });
+  assert.equal(measure.voices[0].events[0].durationStated, true);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "DURATION_MISMATCH" || diagnostic.code === "MEASURE_OVERFLOW"), false);
+});
+
+test("MuseScore grace variants do not advance the cursor", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>16th</durationType><acciaccatura/><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Chord><durationType>16th</durationType><grace16after/><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 4);
+  assert.equal(events[1].grace, true);
+  assert.equal(events[2].grace, true);
+  assert.deepEqual(events[1].position, { numerator: 1, denominator: 4 });
+  assert.deepEqual(events[3].position, { numerator: 1, denominator: 4 });
+});
+
+test("MuseScore uses a stated duration for tremolo-style written values", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>half</durationType><duration>1/4</duration><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>quarter</durationType></Rest>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const event = result.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.duration, { numerator: 1, denominator: 4 });
+  assert.equal(event.writtenDuration.base, 2);
+  assert.equal(event.durationStated, true);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "DURATION_MISMATCH"), false);
+});
+
+test("MuseScore 4 tuplet markers apply to the following chords", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>half</baseNote></Tuplet>
+    <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+    <endTuplet/>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].writtenDuration.tuplet, { actual: 3, normal: 2 });
+  assert.deepEqual(events[0].duration, { numerator: 1, denominator: 3 });
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "MEASURE_OVERFLOW"), false);
+});
+
+test("MuseScore ties and slurs cross voices when the file says so", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1">
+    <Measure number="1"><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Slur type="start" id="9"/><Note><Tie id="7"/><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    </Measure>
+    <Measure number="2">
+      <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <track>1</track><tick>1920</tick>
+      <Chord><durationType>whole</durationType><Slur type="stop" id="9"/><Note><endSpanner id="7"/><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    </Measure>
+  </Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const layout = layoutScore(result.score);
+  assert.equal(layout.diagnostics.some((diagnostic) => diagnostic.code === "UNMATCHED_TIE_START" || diagnostic.code === "UNMATCHED_SLUR_START"), false);
+});
+
+test("MusicXML wedge dashes are a supported continuation, not an unsupported direction", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+    <direction><direction-type><dashes type="continue"/></direction-type></direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+  </measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_DIRECTION"), false);
+});
+
+test("MuseScore chord slurs survive the chord path", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Slur type="start" id="11"/><Note><pitch>60</pitch><tpc>14</tpc></Note><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Slur type="stop" id="11"/><Note><pitch>62</pitch><tpc>16</tpc></Note><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].slur.start, true);
+  assert.equal(events[1].slur.stop, true);
 });

@@ -16782,7 +16782,7 @@ var MSharingNotationEngine = (() => {
       this.fraction(event.duration, `${path}.duration`);
       if (!isValidWrittenDuration(event.writtenDuration)) {
         this.add("INVALID_WRITTEN_DURATION", "Written duration must have a supported base, 0-3 dots and a positive tuplet ratio", `${path}.writtenDuration`);
-      } else if (isValidFraction(event.duration) && event.grace !== true) {
+      } else if (isValidFraction(event.duration) && event.grace !== true && event.durationStated !== true) {
         const expected = writtenDurationToFraction(event.writtenDuration);
         if (!fractionEquals(event.duration, expected)) this.add("DURATION_MISMATCH", "Duration does not match the written duration", `${path}.duration`);
       }
@@ -16929,6 +16929,7 @@ var MSharingNotationEngine = (() => {
               const previous = sorted[index - 1];
               const current = sorted[index];
               if (!isValidFraction(previous.position) || !isValidFraction(previous.duration) || !isValidFraction(current.position)) continue;
+              if (isValidFraction(current.duration) && current.duration.numerator === 0) continue;
               if (compareFractions(addFractions(previous.position, previous.duration), current.position) > 0) {
                 validator.add("VOICE_OVERLAP", `Event ${current.id} starts before ${previous.id} ends`, `${voicePath}.events[${index}]`);
               }
@@ -18624,11 +18625,12 @@ var MSharingNotationEngine = (() => {
       if (layout === void 0) continue;
       const tieStarts = model.kind === "note" ? model.tie?.start === true ? [{ id: model.id, pitch: model.pitch }] : [] : model.tones.filter((tone) => tone.tie?.start === true).map((tone) => ({ id: tone.id, pitch: tone.pitch }));
       for (const tie of tieStarts) {
-        const next = findFollowing(eventModels, event, (candidate) => {
+        const tiePredicate = (candidate) => {
           if (candidate.kind === "note") return candidate.tie?.stop === true && samePitch(candidate.pitch, tie.pitch);
           if (candidate.kind === "chord") return candidate.tones.some((tone) => tone.tie?.stop === true && samePitch(tone.pitch, tie.pitch));
           return false;
-        });
+        };
+        const next = findFollowing(eventModels, event, tiePredicate, false) ?? findFollowing(eventModels, event, tiePredicate, false, false);
         const sourceHead = layout.noteheads.find((head) => head.sourceId === tie.id) ?? layout.noteheads[0];
         if (next === void 0 || sourceHead === void 0) {
           diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${tie.id} has no matching stop` });
@@ -18641,7 +18643,8 @@ var MSharingNotationEngine = (() => {
         }
       }
       if (model.slur?.start === true) {
-        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.slur?.stop === true);
+        const slurPredicate = (candidate) => candidate.kind !== "rest" && candidate.slur?.stop === true;
+        const next = findFollowing(eventModels, event, slurPredicate, false) ?? findFollowing(eventModels, event, slurPredicate, false, false);
         if (next === void 0) diagnostics.push({ code: "UNMATCHED_SLUR_START", severity: "warning", message: `Slur starting at ${model.id} has no matching stop` });
         else {
           const target = eventLayouts.get(next.event.id);
@@ -19051,8 +19054,8 @@ var MSharingNotationEngine = (() => {
     const alter = right.alter >= 0 ? "#".repeat(right.alter) : "b".repeat(-right.alter);
     return left === `${right.step}${alter}${right.octave}`;
   }
-  function findFollowing(entries, start, predicate) {
-    const ordered = [...entries.values()].filter((entry) => entry.partId === start.partId && entry.staffNumber === start.staffNumber && entry.voiceNumber === start.voiceNumber).sort((left, right) => left.measureIndex - right.measureIndex || compareFractions(left.event.position, right.event.position));
+  function findFollowing(entries, start, predicate, sameVoice = true, sameStaff = true) {
+    const ordered = [...entries.values()].filter((entry) => entry.partId === start.partId && (!sameStaff || entry.staffNumber === start.staffNumber) && (!sameVoice || entry.voiceNumber === start.voiceNumber)).sort((left, right) => left.measureIndex - right.measureIndex || compareFractions(left.event.position, right.event.position));
     const index = ordered.findIndex((entry) => entry.event.id === start.event.id);
     for (let cursor = index + 1; cursor < ordered.length; cursor += 1) {
       const candidate = ordered[cursor];
@@ -20541,7 +20544,7 @@ var MSharingNotationEngine = (() => {
   }
 
   // src/read/xml.ts
-  var DEFAULT_LIMITS = { maxCharacters: 5e6, maxElements: 5e4, maxDepth: 200 };
+  var DEFAULT_LIMITS = { maxCharacters: 2e7, maxElements: 1e6, maxDepth: 200 };
   function decodeCodePoint(value, entity, report) {
     if (!Number.isInteger(value) || value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
       report?.(entity);
@@ -21235,6 +21238,7 @@ var MSharingNotationEngine = (() => {
 
   // src/read/musescore.ts
   var DURATION2 = {
+    measure: 1,
     whole: 1,
     half: 2,
     quarter: 4,
@@ -21254,9 +21258,10 @@ var MSharingNotationEngine = (() => {
     return makePitch(steps[pitchClass], alters[pitchClass], octave);
   }
   function tpcToPitch(tpc, midi) {
-    if (tpc < 7 || tpc > 21) return void 0;
-    const step = STEP_BY_TPC[(tpc - 7) % 7];
-    const alter = tpc - NATURAL_TPC[step];
+    if (!Number.isInteger(tpc) || tpc < 0 || tpc > 33) return void 0;
+    const step = STEP_BY_TPC[((tpc - 7) % 7 + 7) % 7];
+    const alter = (tpc - NATURAL_TPC[step]) / 7;
+    if (!Number.isInteger(alter) || alter < -2 || alter > 2) return void 0;
     const octave = Math.floor(midi / 12) - 1;
     return makePitch(step, alter, octave);
   }
@@ -21267,6 +21272,15 @@ var MSharingNotationEngine = (() => {
     const dots = Number(textOf(child(element, "dots")) || "0");
     return makeWrittenDuration(base, { ...Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {}, ...tuplet === void 0 ? {} : { tuplet } });
   }
+  function durationFractionOf(element) {
+    const text = textOf(child(element, "duration"));
+    const match = /^(-?\d+)\/(\d+)$/.exec(text);
+    if (match === null) return void 0;
+    const numerator = Number(match[1]);
+    const denominator = Number(match[2]);
+    if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || denominator <= 0) return void 0;
+    return fraction(numerator, denominator);
+  }
   function tupletOf(element) {
     const actual = Number(textOf(child(element, "actualNotes")));
     const normal = Number(textOf(child(element, "normalNotes")));
@@ -21274,7 +21288,7 @@ var MSharingNotationEngine = (() => {
     return { actual, normal };
   }
   function isGrace(element) {
-    return element.children.some((child2) => typeof child2 !== "string" && /^grace(8|16|32|64|128|4)$/.test(localName(child2.name)));
+    return element.children.some((child2) => typeof child2 !== "string" && (/^grace(4|8|16|32|64|128)(after|before)?$/.test(localName(child2.name)) || localName(child2.name) === "acciaccatura" || localName(child2.name) === "appoggiatura"));
   }
   function notePitch2(note) {
     const midi = Number(textOf(child(note, "pitch")));
@@ -21329,16 +21343,26 @@ var MSharingNotationEngine = (() => {
     const text = textOf(child(detail, "text"));
     return { type: start === void 0 ? "stop" : "start", lineType: "solid", ...text.length === 0 ? {} : { text } };
   }
-  function parseTie2(note) {
+  function parseTie2(note, tieIds) {
     const tie = child(note, "Tie");
-    if (tie === void 0) return void 0;
-    const type = attribute(tie, "type");
-    const hasStart = type === "start" || child(tie, "startNote") !== void 0 || child(tie, "start") !== void 0;
-    const hasStop = type === "stop" || child(tie, "endNote") !== void 0 || child(tie, "end") !== void 0;
-    if (!hasStart && !hasStop) return { start: true };
-    return { ...hasStart ? { start: true } : {}, ...hasStop ? { stop: true } : {} };
+    if (tie !== void 0) {
+      const id2 = attribute(tie, "id");
+      if (id2 !== void 0) tieIds.add(id2);
+      const type = attribute(tie, "type");
+      const hasStart = type === "start" || child(tie, "startNote") !== void 0 || child(tie, "start") !== void 0;
+      const hasStop = type === "stop" || child(tie, "endNote") !== void 0 || child(tie, "end") !== void 0;
+      if (!hasStart && !hasStop) return { start: true };
+      return { ...hasStart ? { start: true } : {}, ...hasStop ? { stop: true } : {} };
+    }
+    const end = child(note, "endSpanner");
+    const id = end === void 0 ? void 0 : attribute(end, "id");
+    if (id !== void 0 && tieIds.has(id)) {
+      tieIds.delete(id);
+      return { stop: true };
+    }
+    return void 0;
   }
-  function parseChord(element, id, position, writtenDuration, diagnostics, grace = false) {
+  function parseChord(element, id, position, writtenDuration, diagnostics, grace = false, tieIds = /* @__PURE__ */ new Set(), slurIds = /* @__PURE__ */ new Set()) {
     const notes = children(element, "Note");
     const pitches = notes.map(notePitch2).filter((value) => value !== void 0);
     if (pitches.length === 0) {
@@ -21347,9 +21371,44 @@ var MSharingNotationEngine = (() => {
     }
     const lyrics = notes.flatMap(parseLyrics2);
     const articulations = notes.flatMap(parseArticulations);
-    const toneTies = notes.map(parseTie2);
+    const toneTies = notes.map((note) => parseTie2(note, tieIds));
     const tie = toneTies.find((value) => value !== void 0);
     const slur = child(element, "Slur");
+    const slurSpanner = children(element, "Spanner").find((spanner) => attribute(spanner, "type") === "Slur");
+    const endSpanner = child(element, "endSpanner");
+    const endSpannerId = endSpanner === void 0 ? void 0 : attribute(endSpanner, "id");
+    let slurValue = slur === void 0 ? slurSpanner === void 0 ? void 0 : {
+      start: child(slurSpanner, "next") !== void 0 || child(slurSpanner, "prev") === void 0,
+      stop: child(slurSpanner, "prev") !== void 0
+    } : { start: attribute(slur, "type") === "start", stop: attribute(slur, "type") === "stop", ...attribute(slur, "number") === void 0 ? {} : { number: Number(attribute(slur, "number")) } };
+    if (slurSpanner !== void 0) {
+      const id2 = attribute(slurSpanner, "id");
+      if (id2 !== void 0) {
+        if (child(slurSpanner, "next") !== void 0) slurIds.add(id2);
+        if (child(slurSpanner, "prev") !== void 0) slurIds.delete(id2);
+      }
+    }
+    if (slur !== void 0) {
+      const id2 = attribute(slur, "id");
+      if (id2 !== void 0) {
+        if (attribute(slur, "type") === "start") slurIds.add(id2);
+        if (attribute(slur, "type") === "stop") slurIds.delete(id2);
+      }
+    }
+    const noteSlurStop = notes.some((note) => {
+      const end = child(note, "endSpanner");
+      const id2 = end === void 0 ? void 0 : attribute(end, "id");
+      if (id2 !== void 0 && slurIds.has(id2)) {
+        slurIds.delete(id2);
+        return true;
+      }
+      return false;
+    });
+    if (noteSlurStop) slurValue = { start: false, stop: true };
+    if (endSpannerId !== void 0 && slurIds.has(endSpannerId)) {
+      slurIds.delete(endSpannerId);
+      slurValue = { start: false, stop: true };
+    }
     const beam = textOf(child(element, "Beam"));
     const arpeggio = child(element, "Arpeggio");
     const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
@@ -21366,7 +21425,7 @@ var MSharingNotationEngine = (() => {
         writtenDuration,
         pitch: pitches[0],
         ...tie === void 0 ? {} : { tie },
-        ...slur === void 0 ? {} : { slur: { start: attribute(slur, "type") === "start", stop: attribute(slur, "type") === "stop", ...attribute(slur, "number") === void 0 ? {} : { number: Number(attribute(slur, "number")) } } },
+        ...slurValue === void 0 ? {} : { slur: slurValue },
         ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...beam.length === 0 ? {} : { beam: `1:${beam}` },
@@ -21382,6 +21441,7 @@ var MSharingNotationEngine = (() => {
       writtenDuration,
       pitches,
       ...toneTies.some((value) => value !== void 0) ? { toneTies } : {},
+      ...slurValue === void 0 ? {} : { slur: slurValue },
       ...lyrics.length === 0 ? {} : { lyrics },
       ...articulations.length === 0 ? {} : { articulations },
       ...beam.length === 0 ? {} : { beam: `1:${beam}` },
@@ -21407,17 +21467,23 @@ var MSharingNotationEngine = (() => {
     if (stops) return { id, position, kind: "pedal", value: "*", pedal: { type: "stop" } };
     return { id, position, kind: "pedal", value: "Ped.", pedal: { type: "start" } };
   }
-  function parseStaff(staff, staffNumber, diagnostics) {
+  function parseStaff(staff, staffNumber, division, diagnostics) {
     const measures = [];
+    const tieIds = /* @__PURE__ */ new Set();
+    const slurIds = /* @__PURE__ */ new Set();
+    let absoluteTick = 0;
     let clef = makeClef(staffNumber >= 2 ? "F" : "G", staffNumber >= 2 ? 4 : 2);
     let key = makeKey(0);
     let time = makeTime(4, 4);
     for (const [measureIndex, measureElement] of children(staff, "Measure").entries()) {
-      const clefChange = parseClef2(child(measureElement, "Clef"));
+      const measureStartTick = absoluteTick;
+      const firstVoice = children(measureElement, "voice")[0];
+      const attributeContainer = firstVoice ?? measureElement;
+      const clefChange = parseClef2(child(attributeContainer, "Clef")) ?? parseClef2(child(measureElement, "Clef"));
       if (clefChange !== void 0) clef = clefChange;
-      const keyChange = parseKey3(child(measureElement, "KeySig"));
+      const keyChange = parseKey3(child(attributeContainer, "KeySig")) ?? parseKey3(child(measureElement, "KeySig"));
       if (keyChange !== void 0) key = keyChange;
-      const timeChange = parseTime(child(measureElement, "TimeSig"));
+      const timeChange = parseTime(child(attributeContainer, "TimeSig")) ?? parseTime(child(measureElement, "TimeSig"));
       if (timeChange !== void 0) time = timeChange;
       const breakElement = child(measureElement, "LayoutBreak");
       const breakSubtype = breakElement === void 0 ? void 0 : textOf(child(breakElement, "subtype"));
@@ -21427,39 +21493,96 @@ var MSharingNotationEngine = (() => {
       const multiMeasureRest = multiRestCount !== void 0 && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : void 0;
       const voices = [];
       const directions = [];
-      for (const [voiceIndex, voiceElement] of children(measureElement, "voice").entries()) {
+      const voiceElements = children(measureElement, "voice");
+      const tracked = voiceElements.length === 0;
+      const voiceContainers = tracked ? [measureElement] : voiceElements;
+      const buckets = /* @__PURE__ */ new Map();
+      const cursors = /* @__PURE__ */ new Map();
+      let currentTrack = 0;
+      let trackedEventIndex = 0;
+      for (const [voiceIndex, voiceElement] of voiceContainers.entries()) {
         const events = [];
         let cursor = fraction(0, 1);
         let eventIndex = 0;
         const visit = (container, tuplet) => {
+          let activeTuplet = tuplet;
           for (const node of container.children) {
             if (typeof node === "string") continue;
             const name = localName(node.name);
+            if (tracked && name === "track") {
+              const track = Number(textOf(node));
+              if (Number.isInteger(track) && track >= 0) currentTrack = track;
+              continue;
+            }
+            if (tracked && name === "tick") {
+              const tick = Number(textOf(node));
+              if (Number.isFinite(tick)) cursors.set(currentTrack, fraction(tick - measureStartTick, division * 4));
+              continue;
+            }
             if (name === "Spanner") {
-              const direction = parseSpannerDirection(node, cursor, `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-d${directions.length + 1}`);
+              const track = tracked ? currentTrack : voiceIndex;
+              const position = tracked ? cursors.get(track) ?? fraction(0, 1) : cursor;
+              const direction = parseSpannerDirection(node, position, `mscx-s${staffNumber}-m${measureIndex + 1}-v${track + 1}-d${directions.length + 1}`);
               if (direction !== void 0) directions.push(direction);
               continue;
             }
             if (name === "Tuplet") {
-              visit(node, tupletOf(node) ?? tuplet);
+              const ratio = tupletOf(node) ?? tuplet;
+              if (children(node, "Chord").length > 0 || children(node, "Rest").length > 0) visit(node, ratio);
+              else activeTuplet = ratio;
+              continue;
+            }
+            if (name === "endTuplet") {
+              activeTuplet = tuplet;
               continue;
             }
             if (name === "Chord" || name === "Rest") {
-              const writtenDuration = durationOf(node, tuplet);
+              const writtenDuration = durationOf(node, activeTuplet);
+              const measureRest = name === "Rest" && textOf(child(node, "durationType")) === "measure";
               if (writtenDuration === void 0) {
                 diagnostics.push({ code: "UNSUPPORTED_MUSESCORE_DURATION", severity: "warning", message: `MuseScore ${name} has an unsupported durationType` });
                 continue;
               }
+              const trackText = tracked ? textOf(child(node, "track")) : "";
+              const explicitTrack = trackText === "" ? Number.NaN : Number(trackText);
+              const track = Number.isInteger(explicitTrack) && explicitTrack >= 0 ? explicitTrack : currentTrack;
+              if (tracked && Number.isInteger(explicitTrack) && explicitTrack >= 0) currentTrack = track;
+              const tickText = tracked ? textOf(child(node, "tick")) : "";
+              const explicitTick = tickText === "" ? Number.NaN : Number(tickText);
+              const position = tracked ? Number.isFinite(explicitTick) ? fraction(explicitTick - measureStartTick, division * 4) : cursors.get(track) ?? fraction(0, 1) : cursor;
+              const statedDuration = durationFractionOf(node);
+              const eventDuration = measureRest ? fraction(time.beats, time.beatUnit) : statedDuration ?? writtenDurationToFraction(writtenDuration);
               const grace = name === "Chord" && isGrace(node);
-              const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-e${++eventIndex}`;
-              const event = name === "Rest" ? makeRest({ id, position: cursor, writtenDuration }) : parseChord(node, id, cursor, writtenDuration, diagnostics, grace);
-              if (event !== void 0) events.push(event);
-              if (!grace) cursor = addFractions(cursor, writtenDurationToFraction(writtenDuration));
+              const voiceNumber = tracked ? track % 4 + 1 : voiceIndex + 1;
+              const sequence = tracked ? ++trackedEventIndex : ++eventIndex;
+              const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}-e${sequence}`;
+              let event = name === "Rest" ? makeRest({ id, position, writtenDuration }) : parseChord(node, id, position, writtenDuration, diagnostics, grace, tieIds, slurIds);
+              if (event !== void 0 && (measureRest || statedDuration !== void 0)) event = { ...event, duration: eventDuration, durationStated: true };
+              if (event !== void 0) {
+                if (tracked) {
+                  const bucket = buckets.get(track) ?? [];
+                  bucket.push(event);
+                  buckets.set(track, bucket);
+                } else {
+                  events.push(event);
+                }
+              }
+              if (!grace) {
+                const next = addFractions(position, eventDuration);
+                if (tracked) cursors.set(track, next);
+                else cursor = next;
+              }
             }
           }
         };
         visit(voiceElement);
-        if (events.length > 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voiceIndex + 1, events }));
+        if (!tracked && events.length > 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voiceIndex + 1, events }));
+      }
+      if (tracked) {
+        for (const [track, events] of [...buckets.entries()].sort(([a], [b]) => a - b)) {
+          const voiceNumber = track % 4 + 1;
+          voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events }));
+        }
       }
       if (voices.length === 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
       measures.push(makeMeasure({
@@ -21472,6 +21595,7 @@ var MSharingNotationEngine = (() => {
         voices,
         ...directions.length === 0 ? {} : { directions }
       }));
+      absoluteTick += Math.round(time.beats / time.beatUnit * division * 4);
     }
     return measures;
   }
@@ -21497,9 +21621,11 @@ var MSharingNotationEngine = (() => {
       diagnostics.push({ code: "MUSESCORE_NO_STAVES", severity: "error", message: "MuseScore score has no Staff elements" });
       return { format: "mscx", diagnostics };
     }
+    const divisionText = Number(textOf(child(scoreElement, "Division")));
+    const division = Number.isFinite(divisionText) && divisionText > 0 ? divisionText : 480;
     const staves = staffElements.map((staff, index) => {
       const number3 = Number(attribute(staff, "id") ?? index + 1);
-      return makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, diagnostics) });
+      return makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, division, diagnostics) });
     });
     const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
     const metaTags = children(scoreElement, "metaTag");
@@ -22425,6 +22551,7 @@ var MSharingNotationEngine = (() => {
     for (const [elementName, kind] of navigationTypes) {
       if (child(type, elementName) !== void 0) return { navigation: { kind, position } };
     }
+    if (child(type, "dashes") !== void 0) return {};
     const words = child(type, "words");
     if (words !== void 0) return { direction: makeDirection("text", textOf(words)) };
     const rehearsal = child(type, "rehearsal");
@@ -22924,6 +23051,14 @@ var MSharingNotationEngine = (() => {
     if (data[0] === 77 && data[1] === 84 && data[2] === 104 && data[3] === 100) return readMidiFile(data, options);
     if (data[0] === 80 && data[1] === 75) {
       if (filename.endsWith(".mscz")) return readMscz(data, options);
+      if (filename.endsWith(".mxl")) return readMxl(data, options);
+      const archive = unzipBounded(data, {
+        ...options.maxArchiveEntries === void 0 ? {} : { maxEntries: options.maxArchiveEntries },
+        ...options.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.maxExpandedBytes }
+      });
+      if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".mscx"))) {
+        return readMscz(data, options);
+      }
       return readMxl(data, options);
     }
     if (filename.endsWith(".mscz")) return readMscz(data, options);

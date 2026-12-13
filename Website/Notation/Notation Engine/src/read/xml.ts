@@ -20,7 +20,7 @@ export interface XmlLimits {
   readonly maxDepth?: number;
 }
 
-const DEFAULT_LIMITS: Required<XmlLimits> = { maxCharacters: 5_000_000, maxElements: 50_000, maxDepth: 200 };
+const DEFAULT_LIMITS: Required<XmlLimits> = { maxCharacters: 20_000_000, maxElements: 1_000_000, maxDepth: 200 };
 
 type InvalidEntityReporter = (entity: string) => void;
 

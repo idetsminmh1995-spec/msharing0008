@@ -2038,3 +2038,59 @@ reader or mapping test:
 Verification: `npm run verify` passes **248/248** Engine tests, including
 `layout.test.mjs`, `mapping.test.mjs` and `read-musicxml.test.mjs`.
 `FORMAT_SUPPORT.md` records the expanded subset.
+
+### 2026-12-13 — real-score corpus audit (MuseScore 3/4, guitar, drums, rhythm)
+
+A corpus of 30 real files was read, validated, laid out and rendered through
+the built engine: 4 MuseScore drum scores, 6 guitar MusicXML scores, 8 MuseScore
+3 Lieder `.mscx` scores, 2 MusicXML `.mxl` Lieder scores, 8 MuseScore 4 test
+scores (polyrhythm, slurs, grace, beams, tempo lines, guitar bend, tablature,
+rhythmic slashes), and 2 MuseScore 4 `.mscx` cases. The audit found reader
+failures that synthetic fixtures did not expose; all are fixed and pinned by
+`test/read-formats.test.mjs`.
+
+- **Large real scores exceeded the XML defaults.** The parser limits are now
+  20,000,000 characters and 1,000,000 elements, so a multi-megabyte Lieder file
+  is read instead of rejected.
+- **`durationType="measure"` had no length.** A measure rest is now the length
+  of the measure that contains it, including a nested `3/4` or `6/8` time
+  signature, rather than always one whole note. This removed false
+  `MEASURE_OVERFLOW` and `DURATION_MISMATCH` diagnostics in Lieder files.
+- **MuseScore 3/4 stores a time signature inside `<voice>`.** `TimeSig`,
+  `KeySig` and `Clef` are now read from the first voice as well as directly
+  under `<Measure>`, so a `3/2` section keeps its real measure length.
+- **Direct measures can hold several voices.** `<track>` and `<tick>` are now
+  honoured: tracks map to voice numbers, a stated tick is converted from the
+  score's `Division`, and absolute ticks are made measure-relative. Drum
+  scores no longer merge every voice into one overflowing voice.
+- **`<duration>` is the authoritative timing value.** MuseScore writes a
+  written `durationType` (half) with a shorter `<duration>` (1/4) for tremolo
+  and irregular notes. The reader keeps the written glyph but uses the stated
+  duration for the cursor and playback; `durationStated` tells validation that
+  the difference is intentional.
+- **Grace variants.** `acciaccatura`, `appoggiatura`, `grace16after` and
+  `grace16before` are zero-duration events that do not advance the cursor.
+  Previously they advanced it, which produced the remaining Lieder overflows.
+- **MuseScore 4 tuplet markers.** `<Tuplet>…<endTuplet/>` is a marker around
+  the following chords, not a wrapper. The reader applies the ratio until
+  `endTuplet`, so polyrhythm files no longer overflow their measure.
+- **Ties and slurs use MuseScore's id pairs.** `<Tie id="N">` and
+  `<endSpanner id="N">` are matched, `<Slur type="start|stop" id="N">` is
+  matched across voices and staves, and chord slurs are kept on the chord path.
+  Layout searches the same voice first, then the same staff, then the part, so
+  a cross-voice or cross-staff span is drawn instead of reported unmatched.
+- **Grace notes are not voice overlaps.** Validation ignores a zero-duration
+  grace event when checking that a voice's events do not overlap.
+- **MusicXML `<dashes>` is a wedge continuation, not an unknown direction.**
+  A `<direction-type><dashes>` no longer emits `UNSUPPORTED_DIRECTION`.
+
+Measured result: all 30 files read, validate, lay out and render with no
+reader or layout diagnostic. Before the pass the same corpus produced XML
+limit failures, 383+ `MEASURE_OVERFLOW` diagnostics on one drum file, zero
+voices on one Lieder file, and hundreds of false overflows on the Lieder set.
+
+Verification: `npm run verify` passes **260/260** Engine tests, including the
+new real-score regression cases for multi-voice tracks and measure-relative
+ticks, nested time signatures, measure rests, grace variants, stated
+durations, MuseScore 4 tuplet markers, cross-voice ties/slurs, chord slurs and
+MusicXML dashes.
