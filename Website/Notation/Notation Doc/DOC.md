@@ -1960,7 +1960,35 @@ lyric/dynamic placement, slur number/placement and rest display pitch. The
 `test-create-video-browser` parity pass asserts that round-trip, so an imported
 MusicXML keeps the notation it carried after passing through Writer.
 
+### 2026-12-12 — glyph identity and glyph-variant audit
+
+The glyph audit found five places where a valid MusicXML value reached the
+layout but the wrong SMuFL glyph (or no glyph) was drawn:
+
+- **Time signatures.** `timeSig${beats}` only exists for 0–9, so a 12/8 or
+  16/16 meter drew no numerator/denominator. Layout now composes a multi-digit
+  row from `timeSig0`–`timeSig9` and centres the shorter row. A file-stated
+  `symbol="common"`/`"cut"` now draws `timeSigCommon`/`timeSigCutCommon`
+  instead of a pair of 4s or 2s.
+- **Noteheads.** Half and whole variants of `x`, `cross`, `diamond`,
+  `triangle`, `inverted triangle`, `slash`, `square` and `circle-x` now use
+  the matching white/hollow glyph (`noteheadXWhole`, `noteheadTriangleUpHalf`,
+  `noteheadSlashWhiteWhole`, ...). Previously a half triangle was filled and a
+  whole X used the black X.
+- **TAB clef.** A four-line TAB staff draws `4stringTabClef`; a six-line staff
+  keeps `6stringTabClef`. The clef is vertically centred for any line count.
+- **Octave clefs.** `<clef-octave-change>` now selects `gClef8vb`/`gClef8va`/
+  `gClef15mb`/`gClef15ma`, `fClef8vb`/`fClef8va`/`fClef15mb`/`fClef15ma` and
+  `cClef8vb`; a plain clef keeps the plain glyph.
+- **Accidentals.** Pitch alterations ±3 now draw `accidentalTripleSharp`/
+  `accidentalTripleFlat`. Below-staff breath marks and caesuras now have their
+  glyphs in the below map.
+
+The tests pin every new name: common/cut and 12/8/16/16 time signatures,
+four-line TAB, octave clefs, half/whole notehead variants and triple
+accidentals.
+
 This continues the P0 semantic audit; score authoring and editing remain Writer
 Engine responsibilities. `FORMAT_SUPPORT.md` and `API.md` state the supported
-subset. Verification: `npm run verify` passes **238/238** Engine tests;
+subset. Verification: `npm run verify` passes **242/242** Engine tests;
 `test-create-video-browser` and `test-notation-open-browser` pass.

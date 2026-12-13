@@ -17116,19 +17116,28 @@ var MSharingNotationEngine = (() => {
     const step = PITCH_STEPS[(diatonic % 7 + 7) % 7];
     return { step, alter: keyAlterForStep(step, fifths), octave };
   }
-  function clefGlyph(clef) {
+  function clefGlyph(clef, staffLines2) {
+    const octave = clef?.octaveChange ?? 0;
     switch (clef?.sign) {
       case "F":
+        if (octave === -1) return "fClef8vb";
+        if (octave === 1) return "fClef8va";
+        if (octave === -2) return "fClef15mb";
+        if (octave === 2) return "fClef15ma";
         return "fClef";
       case "C":
-        return "cClef";
+        return octave === -1 ? "cClef8vb" : "cClef";
       case "percussion":
         return "unpitchedPercussionClef1";
       case "TAB":
-        return "6stringTabClef";
+        return staffLines2 === 4 ? "4stringTabClef" : "6stringTabClef";
       case "none":
         return "none";
       default:
+        if (octave === -1) return "gClef8vb";
+        if (octave === 1) return "gClef8va";
+        if (octave === -2) return "gClef15mb";
+        if (octave === 2) return "gClef15ma";
         return "gClef";
     }
   }
@@ -17157,6 +17166,10 @@ var MSharingNotationEngine = (() => {
   }
   function accidentalGlyph(alter) {
     switch (alter) {
+      case 3:
+        return "accidentalTripleSharp";
+      case -3:
+        return "accidentalTripleFlat";
       case 2:
         return "accidentalDoubleSharp";
       case 1:
@@ -17178,30 +17191,31 @@ var MSharingNotationEngine = (() => {
   }
   function noteheadGlyphFor(base, notehead) {
     const name = notehead?.trim().toLowerCase();
-    const half = base === 1 || base === 2;
+    const whole = base === 1;
+    const half = base === 2;
     switch (name) {
       case "normal":
         return noteheadGlyph(base);
       case "x":
-        return half ? "noteheadXHalf" : "noteheadXBlack";
+        return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
       case "x-open":
-        return "noteheadXHalf";
+        return whole ? "noteheadXWhole" : "noteheadXHalf";
       case "cross":
-        return half ? "noteheadPlusHalf" : "noteheadPlusBlack";
+        return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
       case "diamond":
-        return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+        return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
       case "triangle":
-        return "noteheadTriangleUpBlack";
+        return whole ? "noteheadTriangleUpWhole" : half ? "noteheadTriangleUpHalf" : "noteheadTriangleUpBlack";
       case "inverted triangle":
-        return "noteheadTriangleDownBlack";
+        return whole ? "noteheadTriangleDownWhole" : half ? "noteheadTriangleDownHalf" : "noteheadTriangleDownBlack";
       case "slash":
-        return "noteheadSlashHorizontalEnds";
+        return whole ? "noteheadSlashWhiteWhole" : half ? "noteheadSlashWhiteHalf" : "noteheadSlashHorizontalEnds";
       case "square":
-        return half ? "noteheadSquareWhite" : "noteheadSquareBlack";
+        return whole || half ? "noteheadSquareWhite" : "noteheadSquareBlack";
       case "none":
         return "noteheadNull";
       case "circle-x":
-        return "noteheadCircleX";
+        return whole ? "noteheadCircleXWhole" : half ? "noteheadCircleXHalf" : "noteheadCircleX";
       default:
         return noteheadGlyph(base);
     }
@@ -17399,7 +17413,9 @@ var MSharingNotationEngine = (() => {
     plop: "brassPlop",
     doit: "brassDoitMedium",
     falloff: "brassFallSmoothMedium",
-    fermata: "fermataBelow"
+    fermata: "fermataBelow",
+    "breath-mark": "breathMarkComma",
+    caesura: "caesura"
   };
   var ORNAMENT_GLYPHS = {
     trill: "ornamentTrill",
@@ -17600,6 +17616,8 @@ var MSharingNotationEngine = (() => {
       }
       return value;
     };
+    const timeSignatureDigits = (value) => [...String(Math.max(0, Math.trunc(value)))].map((digit) => `timeSig${digit}`);
+    const timeSignatureRowWidth = (names) => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
     const staffEntries = collectStaffEntries(score);
     const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
     const lineSpacing = settings.staffHeight / 4;
@@ -17859,9 +17877,9 @@ var MSharingNotationEngine = (() => {
           }
           let symbolX = measureX + 1;
           if (clefChanged) {
-            const glyphName = clefGlyph(clef);
+            const glyphName = clefGlyph(clef, entry.lines);
             const clefLine = clef?.line !== void 0 && clef.line > 0 ? clef.line : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
-            const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C" ? staffTop + (entry.lines - clefLine) * lineSpacing : staffTop + 2 * lineSpacing;
+            const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C" ? staffTop + (entry.lines - clefLine) * lineSpacing : staffTop + (entry.lines - 1) / 2 * lineSpacing;
             symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           }
@@ -17882,11 +17900,25 @@ var MSharingNotationEngine = (() => {
             if (key.fifths !== 0) symbolX += 0.4;
           }
           if (timeChanged && time !== void 0) {
-            const numerator = `timeSig${time.beats}`;
-            const denominator = `timeSig${time.beatUnit}`;
-            symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + lineSpacing, glyphName: numerator });
-            symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 3 * lineSpacing, glyphName: denominator });
-            symbolX += Math.max(metrics(numerator).advanceWidth, metrics(denominator).advanceWidth) + 0.5;
+            if (time.symbol === "common" || time.symbol === "cut") {
+              const glyphName = time.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
+              symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
+              symbolX += metrics(glyphName).advanceWidth + 0.5;
+            } else {
+              const numerator = timeSignatureDigits(time.beats);
+              const denominator = timeSignatureDigits(time.beatUnit);
+              const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
+              const pushRow = (names, y) => {
+                let x2 = symbolX + (columnWidth - timeSignatureRowWidth(names)) / 2;
+                for (const glyphName of names) {
+                  symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: x2, y, glyphName });
+                  x2 += metrics(glyphName).advanceWidth;
+                }
+              };
+              pushRow(numerator, staffTop + lineSpacing);
+              pushRow(denominator, staffTop + 3 * lineSpacing);
+              symbolX += columnWidth + 0.5;
+            }
           }
           if (entry.staffNumber === 1) {
             if (showPartNames && !shownPartNames.has(entry.partId)) {

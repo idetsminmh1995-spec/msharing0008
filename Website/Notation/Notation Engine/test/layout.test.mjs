@@ -66,6 +66,34 @@ test("single staff layout places clef, time, notes, rests, stems, flags, and dot
   assert.deepEqual(result.diagnostics, []);
 });
 
+test("time signatures use common and cut glyphs, and multi-digit rows stay drawable", () => {
+  const make = (time) => {
+    const measure = makeMeasure({
+      id: "time", number: "1",
+      attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time }),
+      voices: [makeVoice({ id: "time-v", number: 1, events: [] })],
+    });
+    return layoutScore(scoreWith([makePart({ id: "time-p", name: "Time", staves: [staff("time-s", 1, [measure])] })]));
+  };
+  const names = (result) => result.symbols.filter((symbol) => symbol.kind === "time").map((symbol) => symbol.glyphName);
+
+  assert.deepEqual(names(make(makeTime(4, 4, "common"))), ["timeSigCommon"]);
+  assert.deepEqual(names(make(makeTime(2, 2, "cut"))), ["timeSigCutCommon"]);
+  assert.deepEqual(names(make(makeTime(12, 8))), ["timeSig1", "timeSig2", "timeSig8"]);
+  assert.deepEqual(names(make(makeTime(16, 16))), ["timeSig1", "timeSig6", "timeSig1", "timeSig6"]);
+  assert.equal(make(makeTime(12, 8)).diagnostics.some((item) => item.code === "MISSING_GLYPH"), false);
+});
+
+test("a four-line TAB staff uses the four-string clef", () => {
+  const measure = makeMeasure({
+    id: "tab", number: "1",
+    attributes: makeAttributes({ clef: makeClef("TAB"), key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "tab-v", number: 1, events: [] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "tab-p", name: "Tab", staves: [makeStaff({ id: "tab-s", number: 1, lines: 4, measures: [measure] })] })]));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "clef" && symbol.glyphName === "4stringTabClef"));
+});
+
 test("an empty measure draws one whole-measure rest", () => {
   const empty = makeMeasure({ id: "empty", number: "1", attributes, voices: [makeVoice({ id: "ev", number: 1, events: [] })] });
   const filled = makeMeasure({ id: "filled", number: "2", attributes, voices: [makeVoice({ id: "fv", number: 1, events: [makeNote({ id: "fn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
@@ -130,6 +158,25 @@ test("clef baselines align with their declared staff lines", () => {
     assert.ok(targetStaff, `${clef.sign} staff should be present`);
     assert.equal(symbol.y, targetStaff.y + (targetStaff.lines - clef.line) * targetStaff.lineSpacing,
       `${clef.sign} clef baseline should align with staff line ${clef.line} from the bottom`);
+  }
+});
+
+test("clef octave changes use the octave clef glyphs", () => {
+  const clefs = [
+    [makeClef("G", 2, -1), "gClef8vb"],
+    [makeClef("G", 2, 1), "gClef8va"],
+    [makeClef("F", 4, -1), "fClef8vb"],
+    [makeClef("F", 4, 2), "fClef15ma"],
+    [makeClef("C", 3, -1), "cClef8vb"],
+  ];
+  for (const [index, [clef, glyphName]] of clefs.entries()) {
+    const measure = makeMeasure({
+      id: `octave-${index}`, number: "1",
+      attributes: makeAttributes({ clef, key: makeKey(0), time: makeTime(4, 4) }),
+      voices: [makeVoice({ id: `octave-v${index}`, number: 1, events: [] })],
+    });
+    const result = layoutScore(scoreWith([makePart({ id: `octave-p${index}`, name: "Clef", staves: [staff(`octave-s${index}`, 1, [measure], clef)] })]));
+    assert.ok(result.symbols.some((symbol) => symbol.kind === "clef" && symbol.glyphName === glyphName), `${clef.sign}${clef.octaveChange} should draw ${glyphName}`);
   }
 });
 

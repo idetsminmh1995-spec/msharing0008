@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DRUM_DISPLAY, GM_PROGRAM_NAMES, buildPlaybackTimeline, drumDisplayFor, drumKeyForPitch, layoutScore,
+  DRUM_DISPLAY, GM_PROGRAM_NAMES, accidentalGlyph, buildPlaybackTimeline, drumDisplayFor, drumKeyForPitch, layoutScore,
   midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml,
 } from "../dist/index.js";
 
@@ -358,11 +358,33 @@ test("MusicXML transpose applies to every chord tone", () => {
   ]);
 });
 
+test("accidental glyphs cover triple sharps and flats", () => {
+  assert.equal(accidentalGlyph(3), "accidentalTripleSharp");
+  assert.equal(accidentalGlyph(2), "accidentalDoubleSharp");
+  assert.equal(accidentalGlyph(0), "accidentalNatural");
+  assert.equal(accidentalGlyph(-3), "accidentalTripleFlat");
+});
+
 test("MusicXML notehead names map to the matching SMuFL notehead", () => {
   assert.equal(noteheadGlyphFor(4, "cross"), "noteheadPlusBlack");
+  assert.equal(noteheadGlyphFor(2, "cross"), "noteheadPlusHalf");
+  assert.equal(noteheadGlyphFor(1, "cross"), "noteheadPlusWhole");
   assert.equal(noteheadGlyphFor(4, "square"), "noteheadSquareBlack");
   assert.equal(noteheadGlyphFor(2, "square"), "noteheadSquareWhite");
+  assert.equal(noteheadGlyphFor(1, "square"), "noteheadSquareWhite");
   assert.equal(noteheadGlyphFor(4, "normal"), "noteheadBlack");
+  assert.equal(noteheadGlyphFor(4, "triangle"), "noteheadTriangleUpBlack");
+  assert.equal(noteheadGlyphFor(2, "triangle"), "noteheadTriangleUpHalf");
+  assert.equal(noteheadGlyphFor(1, "triangle"), "noteheadTriangleUpWhole");
+  assert.equal(noteheadGlyphFor(4, "inverted triangle"), "noteheadTriangleDownBlack");
+  assert.equal(noteheadGlyphFor(2, "inverted triangle"), "noteheadTriangleDownHalf");
+  assert.equal(noteheadGlyphFor(1, "inverted triangle"), "noteheadTriangleDownWhole");
+  assert.equal(noteheadGlyphFor(4, "circle-x"), "noteheadCircleX");
+  assert.equal(noteheadGlyphFor(2, "circle-x"), "noteheadCircleXHalf");
+  assert.equal(noteheadGlyphFor(1, "circle-x"), "noteheadCircleXWhole");
+  assert.equal(noteheadGlyphFor(4, "slash"), "noteheadSlashHorizontalEnds");
+  assert.equal(noteheadGlyphFor(2, "slash"), "noteheadSlashWhiteHalf");
+  assert.equal(noteheadGlyphFor(1, "slash"), "noteheadSlashWhiteWhole");
 });
 
 function midiWithSysex(payload, noteNumber) {

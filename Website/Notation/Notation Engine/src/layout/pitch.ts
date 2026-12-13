@@ -39,14 +39,26 @@ export function pitchAtStaffY(y: number, clef: Clef | undefined, staffTop: numbe
   return { step, alter: keyAlterForStep(step, fifths), octave };
 }
 
-export function clefGlyph(clef: Clef | undefined): string {
+export function clefGlyph(clef: Clef | undefined, staffLines?: number): string {
+  const octave = clef?.octaveChange ?? 0;
   switch (clef?.sign) {
-    case "F": return "fClef";
-    case "C": return "cClef";
+    case "F":
+      if (octave === -1) return "fClef8vb";
+      if (octave === 1) return "fClef8va";
+      if (octave === -2) return "fClef15mb";
+      if (octave === 2) return "fClef15ma";
+      return "fClef";
+    case "C":
+      return octave === -1 ? "cClef8vb" : "cClef";
     case "percussion": return "unpitchedPercussionClef1";
-    case "TAB": return "6stringTabClef";
+    case "TAB": return staffLines === 4 ? "4stringTabClef" : "6stringTabClef";
     case "none": return "none";
-    default: return "gClef";
+    default:
+      if (octave === -1) return "gClef8vb";
+      if (octave === 1) return "gClef8va";
+      if (octave === -2) return "gClef15mb";
+      if (octave === 2) return "gClef15ma";
+      return "gClef";
   }
 }
 
@@ -87,6 +99,8 @@ export function keySignatureCancellationGlyphs(previousFifths: number, nextFifth
 
 export function accidentalGlyph(alter: number): string | undefined {
   switch (alter) {
+    case 3: return "accidentalTripleSharp";
+    case -3: return "accidentalTripleFlat";
     case 2: return "accidentalDoubleSharp";
     case 1: return "accidentalSharp";
     case 0: return "accidentalNatural";
@@ -104,19 +118,20 @@ export function noteheadGlyph(base: number): string {
 
 export function noteheadGlyphFor(base: number, notehead: string | undefined): string {
   const name = notehead?.trim().toLowerCase();
-  const half = base === 1 || base === 2;
+  const whole = base === 1;
+  const half = base === 2;
   switch (name) {
     case "normal": return noteheadGlyph(base);
-    case "x": return half ? "noteheadXHalf" : "noteheadXBlack";
-    case "x-open": return "noteheadXHalf";
-    case "cross": return half ? "noteheadPlusHalf" : "noteheadPlusBlack";
-    case "diamond": return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
-    case "triangle": return "noteheadTriangleUpBlack";
-    case "inverted triangle": return "noteheadTriangleDownBlack";
-    case "slash": return "noteheadSlashHorizontalEnds";
-    case "square": return half ? "noteheadSquareWhite" : "noteheadSquareBlack";
+    case "x": return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
+    case "x-open": return whole ? "noteheadXWhole" : "noteheadXHalf";
+    case "cross": return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
+    case "diamond": return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+    case "triangle": return whole ? "noteheadTriangleUpWhole" : half ? "noteheadTriangleUpHalf" : "noteheadTriangleUpBlack";
+    case "inverted triangle": return whole ? "noteheadTriangleDownWhole" : half ? "noteheadTriangleDownHalf" : "noteheadTriangleDownBlack";
+    case "slash": return whole ? "noteheadSlashWhiteWhole" : half ? "noteheadSlashWhiteHalf" : "noteheadSlashHorizontalEnds";
+    case "square": return whole || half ? "noteheadSquareWhite" : "noteheadSquareBlack";
     case "none": return "noteheadNull";
-    case "circle-x": return "noteheadCircleX";
+    case "circle-x": return whole ? "noteheadCircleXWhole" : half ? "noteheadCircleXHalf" : "noteheadCircleX";
     default: return noteheadGlyph(base);
   }
 }

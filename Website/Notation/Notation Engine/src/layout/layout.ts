@@ -135,6 +135,8 @@ const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   doit: "brassDoitMedium",
   falloff: "brassFallSmoothMedium",
   fermata: "fermataBelow",
+  "breath-mark": "breathMarkComma",
+  caesura: "caesura",
 };
 
 const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
@@ -371,6 +373,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
     return value;
   };
+  const timeSignatureDigits = (value: number): readonly string[] => [...String(Math.max(0, Math.trunc(value)))].map((digit) => `timeSig${digit}`);
+  const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
   const staffEntries = collectStaffEntries(score);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
   const lineSpacing = settings.staffHeight / 4;
@@ -649,13 +653,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
         let symbolX = measureX + 1;
         if (clefChanged) {
-          const glyphName = clefGlyph(clef);
+          const glyphName = clefGlyph(clef, entry.lines);
           const clefLine = clef?.line !== undefined && clef.line > 0
             ? clef.line
             : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
           const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C"
             ? staffTop + (entry.lines - clefLine) * lineSpacing
-            : staffTop + 2 * lineSpacing;
+            : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
           symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
           symbolX += metrics(glyphName).advanceWidth + 0.5;
         }
@@ -676,11 +680,25 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           if (key.fifths !== 0) symbolX += 0.4;
         }
         if (timeChanged && time !== undefined) {
-          const numerator = `timeSig${time.beats}`;
-          const denominator = `timeSig${time.beatUnit}`;
-          symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + lineSpacing, glyphName: numerator });
-          symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 3 * lineSpacing, glyphName: denominator });
-          symbolX += Math.max(metrics(numerator).advanceWidth, metrics(denominator).advanceWidth) + 0.5;
+          if (time.symbol === "common" || time.symbol === "cut") {
+            const glyphName = time.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
+            symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
+            symbolX += metrics(glyphName).advanceWidth + 0.5;
+          } else {
+            const numerator = timeSignatureDigits(time.beats);
+            const denominator = timeSignatureDigits(time.beatUnit);
+            const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
+            const pushRow = (names: readonly string[], y: number): void => {
+              let x = symbolX + (columnWidth - timeSignatureRowWidth(names)) / 2;
+              for (const glyphName of names) {
+                symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x, y, glyphName });
+                x += metrics(glyphName).advanceWidth;
+              }
+            };
+            pushRow(numerator, staffTop + lineSpacing);
+            pushRow(denominator, staffTop + 3 * lineSpacing);
+            symbolX += columnWidth + 0.5;
+          }
         }
         if (entry.staffNumber === 1) {
           if (showPartNames && !shownPartNames.has(entry.partId)) {
