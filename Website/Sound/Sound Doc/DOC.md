@@ -392,3 +392,20 @@ playback clock to the future, so the host can play a count-in before the score
 without racing a `setTimeout`. Existing callers are unchanged; the option
 defaults to zero. The Sound Engine suite is **68/68**; the Web bundle cache key
 is `sound-engine.js?v=253a8a8458ce`.
+
+
+## 2026-12-06 — Guitar technique marks reach the scheduler
+
+The Notation timeline now publishes `techniqueEvents` for every guitar
+technique. Sound Engine reads them in `buildPlaybackEventsFromTimeline()`:
+a `bend` or `whammy-bar` schedules pitch-bend 0 -> `alter / 2` -> 0 across the
+note, and `vibrato` schedules controller 1 (64 -> 0). The note scheduler also
+applies the articulation-like marks: `dead-note` caps the note at 80 ms and
+lowers velocity, `ghost-note` and `palm-mute` lower velocity, `let-ring`
+extends the release, and a `hammer-on`/`pull-off`/`slide`/`tap` stop is softer
+than its start. A chord receives the mark once per tone, so each tone keeps
+its own string and fret.
+
+Verification: Sound Engine **71/71**, including
+`test/guitar-techniques.test.mjs`; Notation Engine **287/287**. The published
+browser bundle is `sound-engine.js?v=8eb004f34951`.

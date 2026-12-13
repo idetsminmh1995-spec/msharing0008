@@ -11,7 +11,7 @@ export interface ReadOptions {
 }
 
 export interface ReadResult {
-  readonly format: "musicxml" | "mxl" | "abc" | "mei" | "mscx" | "mscz" | "midi" | "unknown";
+  readonly format: "musicxml" | "mxl" | "abc" | "mei" | "mscx" | "mscz" | "midi" | "gp3" | "gp4" | "gp5" | "gpx" | "gp" | "unknown";
   readonly score?: ScoreDocument;
   readonly midi?: MidiFile;
   readonly diagnostics: readonly Diagnostic[];

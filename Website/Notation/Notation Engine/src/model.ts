@@ -161,6 +161,8 @@ export interface NoteEvent extends BaseEvent {
   readonly glissando?: Glissando;
   readonly stem?: "up" | "down";
   readonly notehead?: string;
+  /** MusicXML <notehead parentheses="yes">, the ghost-note spelling. */
+  readonly noteheadParentheses?: boolean;
   readonly beam?: string;
   readonly cue?: boolean;
   readonly noteSize?: number;
@@ -175,6 +177,7 @@ export interface ChordTone {
   readonly tie?: Tie;
   readonly accidentalDisplay?: AccidentalDisplay;
   readonly notehead?: string;
+  readonly noteheadParentheses?: boolean;
   readonly string?: number;
   readonly fret?: number;
 }
@@ -269,11 +272,24 @@ export interface ChordFrameNote {
   readonly fingering?: string;
 }
 
-export type GuitarTechniqueKind = "bend" | "hammer-on" | "pull-off" | "vibrato" | "palm-mute" | "let-ring" | "harmonic" | "tap";
+export type GuitarTechniqueKind =
+  | "bend" | "hammer-on" | "pull-off" | "vibrato" | "slide"
+  | "harmonic" | "palm-mute" | "let-ring"
+  | "dead-note" | "ghost-note" | "tap" | "whammy-bar";
 
 export interface GuitarTechnique {
   readonly kind: GuitarTechniqueKind;
+  /** Semitone offset for a bend or whammy bar; quarter tones are allowed. */
   readonly alter?: number;
+  /** A span has a start and a stop on two notes; a single mark has no type. */
+  readonly type?: "start" | "stop" | "continue";
+  /** Pairs a start with its stop when a note carries more than one span. */
+  readonly number?: number;
+  readonly direction?: "up" | "down";
+  readonly hand?: "left" | "right";
+  readonly placement?: VerticalPlacement;
+  /** Text the file stated, such as "P.M." or "let ring". */
+  readonly text?: string;
 }
 
 export interface ChordFrame {

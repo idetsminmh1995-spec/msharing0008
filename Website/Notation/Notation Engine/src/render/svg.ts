@@ -259,6 +259,11 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     if (event.tablature !== true) {
       for (const notehead of event.noteheads) {
         body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+        if (notehead.parentheses === true) {
+          const halfWidth = ((notehead.bBox.bBoxNE[0] - notehead.bBox.bBoxSW[0]) / 2) * (notehead.scale ?? 1) + 0.3;
+          body.push(`<text class="ghost-parenthesis" x="${number(notehead.x - halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">(</text>`);
+          body.push(`<text class="ghost-parenthesis" x="${number(notehead.x + halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">)</text>`);
+        }
       }
     }
     if (event.graceSlash === true && event.noteheads[0] !== undefined) {
@@ -536,6 +541,32 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
       }
       continue;
     }
+    if (span.kind === "slide") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<line data-span="slide" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      if (span.text !== undefined) parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+      continue;
+    }
+    if (span.kind === "hammer-on" || span.kind === "pull-off" || span.kind === "tap") {
+      if (span.x2 <= span.x1) continue;
+      const label = span.text ?? (span.kind === "hammer-on" ? "H" : span.kind === "pull-off" ? "P" : "T");
+      const mid = (span.x1 + span.x2) / 2;
+      parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(Math.min(span.y1, span.y2) - span.height)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<text x="${number(mid)}" y="${number(Math.min(span.y1, span.y2) - span.height - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+      continue;
+    }
+    if (span.kind === "palm-mute" || span.kind === "let-ring") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<line data-span="${span.kind}" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08" stroke-dasharray="0.35 0.25"/>`);
+      const label = span.text ?? (span.kind === "palm-mute" ? "P.M." : "let ring");
+      parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+      continue;
+    }
+    if (span.kind === "vibrato") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<path data-span="vibrato" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      continue;
+    }
     if (span.kind === "glissando") {
       if (span.x2 <= span.x1) continue;
       parts.push(`<line data-span="glissando" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
@@ -555,7 +586,14 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
   const parts: string[] = [];
   for (const mark of layout.marks) {
     if (mark.pageIndex !== undefined && mark.pageIndex !== pageIndex) continue;
-    if (mark.glyphName !== undefined) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
+    if (mark.shape !== undefined && mark.x2 !== undefined && mark.y2 !== undefined) {
+      const mid = (mark.x + mark.x2) / 2;
+      const controlY = Math.min(mark.y, mark.y2) - 0.45;
+      parts.push(`<path data-technique="${mark.shape}" d="M ${number(mark.x)} ${number(mark.y)} Q ${number(mid)} ${number(controlY)} ${number(mark.x2)} ${number(mark.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      const arrow = mark.y2 <= mark.y ? -1 : 1;
+      parts.push(`<path d="M ${number(mark.x2)} ${number(mark.y2)} L ${number(mark.x2 - 0.28)} ${number(mark.y2 + arrow * 0.45)} L ${number(mark.x2 + 0.28)} ${number(mark.y2 + arrow * 0.45)} Z" fill="${escapeXml(ink)}"/>`);
+      if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+    } else if (mark.glyphName !== undefined) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
     else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
   }
   for (const lyric of layout.lyrics) {

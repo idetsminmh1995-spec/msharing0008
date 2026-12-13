@@ -83,6 +83,7 @@ export interface NoteheadLayout {
   readonly y: number;
   readonly bBox: GlyphBBox;
   readonly scale?: number;
+  readonly parentheses?: boolean;
 }
 
 export interface StemLayout {
@@ -270,7 +271,8 @@ export interface TupletLayout {
 }
 
 export interface SpanLayout {
-  readonly kind: "tie" | "slur" | "wavy" | "glissando" | "tremolo" | "ottava" | "pedal";
+  readonly kind: "tie" | "slur" | "wavy" | "glissando" | "tremolo" | "ottava" | "pedal"
+    | "slide" | "hammer-on" | "pull-off" | "tap" | "palm-mute" | "let-ring" | "vibrato";
   readonly lineType?: "solid" | "wavy";
   readonly text?: string;
   readonly marks?: number;
@@ -292,6 +294,9 @@ export interface MarkLayout {
   readonly value: string;
   readonly x: number;
   readonly y: number;
+  readonly x2?: number;
+  readonly y2?: number;
+  readonly shape?: "bend" | "whammy";
   readonly glyphName?: string;
   readonly placement?: "above" | "below";
 }

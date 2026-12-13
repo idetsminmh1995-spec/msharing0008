@@ -7,3 +7,4 @@ export * from "./mei.js";
 export * from "./musescore.js";
 export * from "./midi.js";
 export * from "./midi-to-score.js";
+export * from "./guitarpro.js";

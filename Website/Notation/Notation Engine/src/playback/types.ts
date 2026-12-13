@@ -1,4 +1,4 @@
-import type { Diagnostic, KeySignature, TimeSignature, Tempo } from "../model.js";
+import type { Diagnostic, GuitarTechniqueKind, KeySignature, TimeSignature, Tempo } from "../model.js";
 import type { Pitch } from "../pitch.js";
 
 export interface SwingOptions {
@@ -72,6 +72,29 @@ export interface PlaybackPerformanceEvent {
   readonly value: number;
 }
 
+export interface PlaybackTechniqueEvent {
+  readonly id: string;
+  readonly sourceId: string;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly voiceNumber: number;
+  readonly measureIndex: number;
+  readonly measureNumber: string;
+  readonly occurrence: number;
+  readonly kind: GuitarTechniqueKind;
+  readonly tick: number;
+  readonly endTick: number;
+  readonly durationTicks: number;
+  readonly string?: number;
+  readonly fret?: number;
+  readonly alter?: number;
+  readonly number?: number;
+  readonly type?: "start" | "stop" | "continue";
+  readonly direction?: "up" | "down";
+  readonly hand?: "left" | "right";
+  readonly text?: string;
+}
+
 export interface PlaybackMeasure {
   readonly index: number;
   readonly number: string;
@@ -89,6 +112,7 @@ export interface PlaybackTimeline {
   readonly keySignatureEvents: readonly KeySignatureEvent[];
   readonly measures: readonly PlaybackMeasure[];
   readonly performanceEvents: readonly PlaybackPerformanceEvent[];
+  readonly techniqueEvents?: readonly PlaybackTechniqueEvent[];
   readonly tracks: readonly PlaybackTrack[];
   readonly notes: readonly PlaybackNote[];
   readonly diagnostics: readonly Diagnostic[];

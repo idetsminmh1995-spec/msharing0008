@@ -1,10 +1,10 @@
 import { compareFractions, fraction, type Fraction } from "../fraction.js";
-import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.js";
+import type { Diagnostic, Measure, Part, ScoreDocument, ScoreEvent, Tempo } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
 import { dynamicVelocity } from "./dynamics.js";
 import type {
-  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTimeline, PlaybackTrack,
+  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
   TempoEvent, TimeSignatureEvent,
 } from "./types.js";
 
@@ -238,6 +238,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const measureTicks = measures.map((measure) => ticks(measureDuration(measure), tpq, diagnostics, `measures[${measure.id}]`));
   const occurrences = measureSequence(measures, measureTicks, maxMeasures, diagnostics);
   const notes: PlaybackNote[] = [];
+  const techniqueEvents: PlaybackTechniqueEvent[] = [];
   const tempoEvents: TempoEvent[] = [];
   const timeSignatureEvents: TimeSignatureEvent[] = [];
   const keySignatureEvents: KeySignatureEvent[] = [];
@@ -249,6 +250,36 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
     return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0] as const;
   }));
+  const addTechniqueEvents = (
+    event: ScoreEvent,
+    sourceId: string,
+    partId: string,
+    staffNumber: number,
+    voiceNumber: number,
+    measureIndex: number,
+    measureNumber: string,
+    occurrence: number,
+    startTick: number,
+    durationTicks: number,
+    stringNumber?: number,
+    fret?: number,
+  ): void => {
+    for (const [index, technique] of (event.kind === "rest" ? [] : event.guitarTechniques ?? []).entries()) {
+      techniqueEvents.push({
+        id: `${sourceId}-technique-${index + 1}`, sourceId, partId, staffNumber, voiceNumber,
+        measureIndex, measureNumber, occurrence, kind: technique.kind, tick: startTick,
+        endTick: startTick + durationTicks, durationTicks,
+        ...(stringNumber === undefined ? {} : { string: stringNumber }),
+        ...(fret === undefined ? {} : { fret }),
+        ...(technique.alter === undefined ? {} : { alter: technique.alter }),
+        ...(technique.number === undefined ? {} : { number: technique.number }),
+        ...(technique.type === undefined ? {} : { type: technique.type }),
+        ...(technique.direction === undefined ? {} : { direction: technique.direction }),
+        ...(technique.hand === undefined ? {} : { hand: technique.hand }),
+        ...(technique.text === undefined ? {} : { text: technique.text }),
+      });
+    }
+  };
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -343,6 +374,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
                 pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
+              addTechniqueEvents(event, event.id, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, event.string, event.fret);
               continue;
             }
             for (const [toneIndex, tone] of event.tones.entries()) {
@@ -352,6 +384,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
                 pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
+              addTechniqueEvents(event, `${event.id}-tone-${toneIndex + 1}`, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, tone.string, tone.fret);
             }
           }
         }
@@ -383,5 +416,6 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const performanceEvents: PlaybackPerformanceEvent[] = (score.performance ?? [])
     .map((event) => ({ ...event, tick: Math.round((event.tick * tpq) / performanceTicksPerQuarter) }))
     .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
+  techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, ...(techniqueEvents.length === 0 ? {} : { techniqueEvents }), tracks, notes, diagnostics };
 }

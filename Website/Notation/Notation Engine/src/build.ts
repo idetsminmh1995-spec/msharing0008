@@ -95,6 +95,7 @@ export interface NoteInput {
   readonly glissando?: Glissando;
   readonly stem?: NoteEvent["stem"];
   readonly notehead?: string;
+  readonly noteheadParentheses?: boolean;
   readonly beam?: string;
   readonly cue?: boolean;
   readonly noteSize?: number;
@@ -134,6 +135,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.glissando === undefined ? {} : { glissando: input.glissando }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
+    ...(input.noteheadParentheses === true ? { noteheadParentheses: true } : {}),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
     ...(input.cue === undefined ? {} : { cue: input.cue }),
     ...(input.noteSize === undefined ? {} : { noteSize: input.noteSize }),
@@ -187,6 +189,7 @@ export interface ChordInput {
   readonly toneStrings?: readonly (number | undefined)[];
   readonly toneFrets?: readonly (number | undefined)[];
   readonly toneNoteheads?: readonly (string | undefined)[];
+  readonly toneNoteheadParentheses?: readonly (boolean | undefined)[];
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -205,6 +208,7 @@ export function makeChord(input: ChordInput): ChordEvent {
       soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
       ...(input.toneTies?.[index] === undefined ? {} : { tie: input.toneTies[index] }),
       ...(input.toneNoteheads?.[index] === undefined ? {} : { notehead: input.toneNoteheads[index] }),
+      ...(input.toneNoteheadParentheses?.[index] === true ? { noteheadParentheses: true } : {}),
       ...(input.toneStrings?.[index] === undefined ? {} : { string: input.toneStrings[index] }),
       ...(input.toneFrets?.[index] === undefined ? {} : { fret: input.toneFrets[index] }),
       ...(input.toneAccidentalDisplays?.[index] === undefined ? {} : { accidentalDisplay: input.toneAccidentalDisplays[index] }),

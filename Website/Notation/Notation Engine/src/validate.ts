@@ -22,7 +22,7 @@ function checkTie(value: unknown): value is Tie {
 }
 
 const ACCIDENTAL_DISPLAYS = new Set(["normal", "cautionary", "editorial", "parentheses"]);
-const GUITAR_TECHNIQUE_KINDS = new Set(["bend", "hammer-on", "pull-off", "vibrato", "palm-mute", "let-ring", "harmonic", "tap"]);
+const GUITAR_TECHNIQUE_KINDS = new Set(["bend", "hammer-on", "pull-off", "vibrato", "slide", "palm-mute", "let-ring", "harmonic", "dead-note", "ghost-note", "tap", "whammy-bar"]);
 
 class Validator {
   readonly diagnostics: Diagnostic[] = [];
@@ -84,8 +84,25 @@ class Validator {
     for (const [index, technique] of value.entries()) {
       if (!isRecord(technique) || !GUITAR_TECHNIQUE_KINDS.has(technique.kind as string)) {
         this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique must have a supported kind", `${path}[${index}]`);
-      } else if (technique.alter !== undefined && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
-        this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+      } else {
+        if (technique.alter !== undefined && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+        }
+        if (technique.type !== undefined && technique.type !== "start" && technique.type !== "stop" && technique.type !== "continue") {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique type must be start, stop or continue", `${path}[${index}].type`);
+        }
+        if (technique.number !== undefined && (typeof technique.number !== "number" || !Number.isInteger(technique.number) || technique.number < 1)) {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique number must be a positive integer", `${path}[${index}].number`);
+        }
+        if (technique.direction !== undefined && technique.direction !== "up" && technique.direction !== "down") {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique direction must be up or down", `${path}[${index}].direction`);
+        }
+        if (technique.hand !== undefined && technique.hand !== "left" && technique.hand !== "right") {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique hand must be left or right", `${path}[${index}].hand`);
+        }
+        if (technique.placement !== undefined && technique.placement !== "above" && technique.placement !== "below") {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique placement must be above or below", `${path}[${index}].placement`);
+        }
       }
     }
   }

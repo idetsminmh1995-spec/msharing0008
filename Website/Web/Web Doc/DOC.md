@@ -2341,3 +2341,29 @@ Cache keys: `drum-studio.js?v=0f65160af75e`,
 `sound-engine.js?v=253a8a8458ce`,
 `device-audio-check.js?v=a3c0e50ca9cc`,
 `notation-editor.js?v=197e91346c3a`.
+
+## 2026-12-06 — Guitar technique drawing reaches the Web bundles
+
+The Notation Engine now publishes guitar-technique model fields, SVG marks and
+`PlaybackTimeline.techniqueEvents`; the Sound Engine consumes the marks. The
+Web pages load the rebuilt assets with these cache keys:
+
+- `notation-engine-public.js?v=fde0deb152c1`
+- `sound-engine.js?v=8eb004f34951`
+- `notation-editor.js?v=c4f2a5df8d65`
+- `drum-studio.js?v=268ad817cb25`
+- `device-audio-check.js?v=5847f9aa400f`
+
+Verification: Notation Engine **293/293**; Sound Engine **71/71**.
+
+## 2026-12-06 — Guitar Pro file pickers
+
+The Notation Lab and Create Video file pickers now accept `.gp3`, `.gp4`,
+`.gp5`, `.gpx` and `.gp` as well as the existing formats. The engine's
+`readMusicFile()` dispatches binary Guitar Pro files by their
+`FICHIER GUITAR PRO` header and package files by their `score.gpif` member,
+so the browser path needs no separate adapter. The GP readers are independent
+implementations from public format descriptions; AlphaTab is MPL-2.0 and its
+source was not copied.
+
+The published engine key is `notation-engine-public.js?v=fde0deb152c1`.

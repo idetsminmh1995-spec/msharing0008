@@ -788,7 +788,7 @@ test("MusicXML guitar technical marks are read in order", () => {
   const result = readMusicXml(source);
   assert.deepEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].guitarTechniques, [
     { kind: "bend", alter: 1 },
-    { kind: "hammer-on" },
+    { kind: "hammer-on", type: "start", text: "H" },
     { kind: "palm-mute" },
   ]);
 });

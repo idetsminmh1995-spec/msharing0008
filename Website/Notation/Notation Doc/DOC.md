@@ -2227,3 +2227,87 @@ Verification: `npm run verify` passes **280/280** Engine tests. The 30-file
 corpus is **30/30 clean** for reader, validation and layout diagnostics. The
 rebuilt browser bundle key is `3c90ce68a5bb` in `notation-editor.html` and
 `create-video.html`.
+
+
+## 2026-12-06 — Guitar techniques: model, drawing and playback marks
+
+The guitar technique model is now complete for the requested set. A
+`GuitarTechnique` is `{ kind, alter?, type?, number?, direction?, hand?,
+placement?, text? }`; the kinds are `bend`, `hammer-on`, `pull-off`, `vibrato`,
+`slide`, `palm-mute`, `let-ring`, `harmonic`, `dead-note`, `ghost-note`, `tap`
+and `whammy-bar`.
+
+- **MusicXML.** `<technical>` reads `hammer-on`, `pull-off`, `vibrato`, `slide`,
+  `palm-mute`, `let-ring`, `harmonic`, `tap`, `dead-note`, `ghost-note`,
+  `bend` and `whammy`/`whammy-bar`; `<notations><slide>` is accepted too. The
+  `type`, `number`, `direction`, `hand` and `placement` attributes are kept,
+  and `bend-alter` becomes `alter` in semitones. MuseScore guitar
+  articulations (`hammeron`, `pulloff`, `palmMute`, `letRing`, `vibrato`,
+  `harmonic`, `tap`, `deadNote`, `ghostNote`, `slide`) and `bend`/`whammy`
+  map to the same kinds.
+- **Dead and ghost notes.** A notehead `x` on a pitched note adds a
+  `dead-note` mark; `<notehead parentheses="yes">` adds `ghost-note` and
+  `noteheadParentheses: true`. Chord tones keep their own parentheses through
+  `toneNoteheadParentheses` in `makeChord`.
+- **Drawing.** Spans are laid out after the event loop: a hammer-on,
+  pull-off or tap is an arc labelled `H`/`P`/`T`; a slide is a line labelled
+  `sl.`; palm mute and let ring are dashed spans; vibrato is a wave. A bend or
+  whammy bar is a curved arrow whose height follows `alter`, and its label
+  includes the interval. A harmonic changes a normal notehead to the diamond
+  head. Ghost noteheads get parentheses; TAB shows a ghost fret as `(5)` and a
+  dead fret as `x`.
+- **Playback.** `PlaybackTimeline.techniqueEvents` exposes every mark with its
+  tick, end tick, string, fret, alter and span type. A chord emits one mark per
+  tone. Sound Engine consumes them: a bend or whammy bar schedules a pitch-bend
+  ramp, vibrato schedules CC1, dead/ghost/palm-muted notes change duration and
+  velocity, let-ring extends the release, and a hammer-on/pull-off/slide/tap
+  stop is softer than its start.
+
+Verification: `npm run verify` passes **287/287** Engine tests, including
+`test/guitar-techniques.test.mjs`; Sound Engine passes **71/71**, including
+`test/guitar-techniques.test.mjs`. The published browser bundle is
+`notation-engine-public.js?v=fde0deb152c1` in `notation-editor.html` and
+`create-video.html`.
+
+## 2026-12-06 — Guitar Pro readers: GP3/GP4/GP5 and GPX/GP
+
+Guitar Pro files now enter the same canonical score path as the other
+readers. `readGuitarPro()` handles the binary GP3/GP4/GP5 layouts and
+`readGuitarProPackage()` handles the zipped GPX/GP `score.gpif` package;
+`readMusicFile()` dispatches by the `FICHIER GUITAR PRO` header, by a
+`.gpif` member, or by `.gp3`/`.gp4`/`.gp5`/`.gpx`/`.gp` extension. The
+returned `format` is `gp3`, `gp4`, `gp5`, `gpx` or `gp`.
+
+- **Binary layout.** The reader follows the public GP5 structure: 30-byte
+  version field plus its length byte, score information, lyrics/page-setup blocks, tempo, key,
+  64 playback channels, master bars, tracks, and per-track bars with one
+  (pre-GP5) or two (GP5) voices. GP3 and GP4 use their shorter score-info
+  and note layouts; the version is read from the header rather than guessed.
+- **Score content.** Track name, string count, tuning, capo, MIDI channel and
+  playback program, time/key changes, repeat starts and counts, double bars,
+  dotted and tuplet beats, chords, ties, rests for empty beats, and the
+  string/fret/dynamic of each note are mapped to the canonical model. TAB
+  clefs use the track's string count; bass tracks use F4.
+- **Guitar techniques.** The same `GuitarTechnique` model as MusicXML and
+  MuseScore is produced: bend (with the GP quarter-tone value converted to
+  semitones), hammer-on/pull-off/slide from the grace transition, slide,
+  palm mute, vibrato, harmonic, trill, tremolo-bar whammy, dead note, ghost
+  note and accents. A tie destination marks the previous note's tie start.
+- **GPX/GP.** The `Content/score.gpif` XML is read by element name, so GP6
+  and GP7 packages share one parser. Master bars, tracks, tunings, bars,
+  voices, beats, notes and `Property` marks are mapped to the same model.
+- **Bounds and recovery.** Bars, tracks, beats, bend points, notice lines,
+  string lengths, archive entries and expanded bytes are bounded. Truncated
+  or implausible input returns a stable diagnostic (`GP_TRUNCATED`,
+  `GP_INTAKE_LIMIT`, `GPIF_MISSING`, `GPIF_ROOT_INVALID`, ...) and never
+  throws. Alternate endings, chord diagrams, RSE/effects data, lyrics text
+  and page layout are reported or omitted rather than silently guessed.
+- **Licensing.** The implementation is written from public format
+  descriptions. AlphaTab is MPL-2.0; its source was not copied into this
+  engine, and the reader is not a wrapper around it.
+
+Verification: `npm run verify` passes **293/293** Engine tests, including
+`test/guitar-pro-reader.test.mjs` (GP5, GP4, GP3, GPX/GP, dispatch and
+truncation). The published browser bundle is
+`notation-engine-public.js?v=fde0deb152c1` in `notation-editor.html` and
+`create-video.html`.

@@ -210,13 +210,15 @@ same layout and options.
 readScore(input, options?): ReadResult
 readMusicFile(bytes, options?): ReadResult
 readMusicXml(source, options?): ReadResult
+readGuitarPro(bytes, options?): ReadResult
+readGuitarProPackage(bytes, options?, format?): ReadResult
 midiToScore(midi, options?): ScoreDocument
 ```
 
 `readScore()` accepts text or bytes and dispatches through `readMusicFile()`.
 `ReadResult` carries `format` (`musicxml`, `mxl`, `abc`, `mei`, `mscx`,
-`mscz`, `midi`, or `unknown`), an optional canonical `ScoreDocument`, an
-optional MIDI timeline, and diagnostics. The MusicXML reader is bounded to
+`mscz`, `midi`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`, or `unknown`), an optional
+canonical `ScoreDocument`, an optional MIDI timeline, and diagnostics. The MusicXML reader is bounded to
 partwise and timewise scores; MXL reads the container rootfile or the first
 MusicXML/XML file in the ZIP. `midiToScore()` converts a parsed `MidiFile`
 timeline into a generated notation preview; it does not recover original
@@ -233,11 +235,14 @@ readMei(source, options?): ReadResult
 readMuseScore(source, options?): ReadResult
 readMscz(bytes, options?): ReadResult
 readMidiFile(bytes, options?): ReadResult
+readGuitarPro(bytes, options?): ReadResult
+readGuitarProPackage(bytes, options?, format?): ReadResult
 midiToScore(midi, options?): ScoreDocument
 ```
 
 `readMusicFile` dispatches by signature and extension. `ReadResult.format` is
-one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, or `unknown`.
+one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, `gp3`,
+`gp4`, `gp5`, `gpx`, `gp`, or `unknown`.
 Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
 `midi` (tempo, time signature, key signature, note on/off pairs, and program
 changes), and `midiToScore(midi)` turns that timeline into a generated
@@ -330,10 +335,27 @@ line; a note on the middle line points down.
 per entry.
 
 `NoteEvent.guitarTechniques` and `ChordEvent.guitarTechniques` carry
-`{ kind, alter? }` entries for `bend`, `hammer-on`, `pull-off`, `vibrato`,
-`palm-mute`, `let-ring`, `harmonic` and `tap`. The renderer draws short labels
-(`B`, `H`, `P`, `vib`, `P.M.`, `let ring`, `harm.`, `T`); a bend with
-`<bend-alter>` includes the interval.
+`GuitarTechnique` entries: `{ kind, alter?, type?, number?, direction?, hand?,
+placement?, text? }`. The kinds are `bend`, `hammer-on`, `pull-off`,
+`vibrato`, `slide`, `palm-mute`, `let-ring`, `harmonic`, `dead-note`,
+`ghost-note`, `tap` and `whammy-bar`. A span kind pairs a `type: "start"` note
+with the next `type: "stop"` note of the same `number`; a single mark has no
+`type`. `<bend-alter>` becomes `alter` in semitones, so `alter: 2` is a whole
+tone.
+
+Drawing: a bend and a whammy bar draw a curved arrow with the interval, a
+slide draws a straight line, hammer-on/pull-off/tap draw an arc labelled
+`H`/`P`/`T`, palm mute and let ring draw a dashed span, and vibrato draws a
+wave. `harmonic` turns a normal notehead into the diamond harmonic head and
+keeps the `harm.` label. `<notehead parentheses="yes">` is a ghost note: the
+notehead is drawn in parentheses, or the TAB fret becomes `(5)`. A notehead
+`x` is a dead note: the notation staff draws the X head and TAB draws `x`.
+
+`PlaybackTimeline.techniqueEvents` carries the same marks for the Sound
+Engine: `{ id, sourceId, partId, staffNumber, voiceNumber, measureIndex,
+measureNumber, occurrence, kind, tick, endTick, durationTicks, string?, fret?,
+alter?, number?, type?, direction?, hand?, text? }`. A chord emits one mark per tone so
+each mark keeps that tone's string and fret.
 
 A `<harmony>` may carry `<frame>`; it becomes `ChordSymbol.frame` with
 `strings`, `frets`, optional `firstFret` and `frame-note` entries. The chord

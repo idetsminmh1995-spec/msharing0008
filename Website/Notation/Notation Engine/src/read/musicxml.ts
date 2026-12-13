@@ -1,8 +1,8 @@
 import { unzipBounded } from "./zip.js";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
-  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, VerticalPlacement, Voice, WavyLine,
+  AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
+  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, VerticalPlacement, Voice, WavyLine, GuitarTechnique, GuitarTechniqueKind,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -18,6 +18,7 @@ import { readAbc } from "./abc.js";
 import { readMei } from "./mei.js";
 import { readMscz, readMuseScore } from "./musescore.js";
 import { readMidiFile } from "./midi.js";
+import { readGuitarPro, readGuitarProPackage } from "./guitarpro.js";
 import { profileForInstrumentName, profileForMidiProgram } from "../mapping/instruments.js";
 import { drumDisplayFor, drumDisplayForPitch, drumKeyForPitch } from "../mapping/drums.js";
 import { finalizeStringFrets, resolveStringSetup } from "../mapping/string-setup.js";
@@ -440,8 +441,31 @@ function parseAccidentalDisplay(note: XmlElement): AccidentalDisplay | undefined
   return "normal";
 }
 
+function parseGuitarTechniqueNode(node: XmlElement, kind: GuitarTechniqueKind): GuitarTechnique {
+  const type = attribute(node, "type");
+  const numberText = attribute(node, "number");
+  const direction = attribute(node, "direction");
+  const hand = attribute(node, "hand");
+  const placement = attribute(node, "placement");
+  const text = textOf(node).trim();
+  return {
+    kind,
+    ...(type === "start" || type === "stop" || type === "continue" ? { type } : {}),
+    ...(numberText === undefined ? {} : { number: Math.max(1, integer(numberText, 1)) }),
+    ...(direction === "up" || direction === "down" ? { direction } : {}),
+    ...(hand === "left" || hand === "right" ? { hand } : {}),
+    ...(placement === "above" || placement === "below" ? { placement } : {}),
+    ...(text.length === 0 || /^[0-9.]+$/.test(text) ? {} : { text }),
+  };
+}
+
+function addGuitarTechnique(list: GuitarTechnique[], technique: GuitarTechnique): void {
+  if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
+}
+
 function parseTechnical(note: XmlElement): { string?: number; fret?: number; fingering?: string[]; guitarTechniques?: GuitarTechnique[] } {
-  const technical = child(child(note, "notations"), "technical");
+  const notations = child(note, "notations");
+  const technical = child(notations, "technical");
   const string = textAt(technical, "string");
   const fret = textAt(technical, "fret");
   const fingering = children(technical, "fingering").map((node) => textOf(node).trim()).filter((value) => value.length > 0);
@@ -450,13 +474,42 @@ function parseTechnical(note: XmlElement): { string?: number; fret?: number; fin
   if (bend !== undefined) {
     const alterText = textAt(bend, "bend-alter");
     const alter = alterText === undefined ? undefined : Number(alterText);
-    guitarTechniques.push({ kind: "bend", ...(alter === undefined || !Number.isFinite(alter) ? {} : { alter }) });
+    addGuitarTechnique(guitarTechniques, {
+      ...parseGuitarTechniqueNode(bend, "bend"),
+      ...(alter === undefined || !Number.isFinite(alter) ? {} : { alter }),
+    });
+  }
+  const whammy = child(technical, "whammy");
+  if (whammy !== undefined) {
+    const alterText = textAt(whammy, "whammy-bar");
+    const alter = alterText === undefined ? undefined : Number(alterText);
+    addGuitarTechnique(guitarTechniques, {
+      ...parseGuitarTechniqueNode(whammy, "whammy-bar"),
+      ...(alter === undefined || !Number.isFinite(alter) ? {} : { alter }),
+    });
+  }
+  for (const node of children(technical, "other-technical")) {
+    const label = textOf(node).trim().toLowerCase();
+    const kind = /whammy/.test(label) ? "whammy-bar"
+      : /palm|p\.m\./.test(label) ? "palm-mute"
+        : /let ring/.test(label) ? "let-ring"
+          : /dead/.test(label) ? "dead-note"
+            : /ghost/.test(label) ? "ghost-note"
+              : /harmonic/.test(label) ? "harmonic"
+                : /tap/.test(label) ? "tap"
+                  : /slide/.test(label) ? "slide"
+                    : /vibrato/.test(label) ? "vibrato" : undefined;
+    if (kind !== undefined) addGuitarTechnique(guitarTechniques, { kind, text: textOf(node).trim() });
   }
   for (const [nodeName, kind] of [
     ["hammer-on", "hammer-on"], ["pull-off", "pull-off"], ["vibrato", "vibrato"],
-    ["palm-mute", "palm-mute"], ["let-ring", "let-ring"], ["harmonic", "harmonic"], ["tap", "tap"],
+    ["slide", "slide"], ["palm-mute", "palm-mute"], ["let-ring", "let-ring"],
+    ["harmonic", "harmonic"], ["tap", "tap"], ["dead-note", "dead-note"],
+    ["ghost-note", "ghost-note"], ["whammy", "whammy-bar"], ["whammy-bar", "whammy-bar"],
   ] as const) {
-    if (child(technical, nodeName) !== undefined) guitarTechniques.push({ kind });
+    for (const node of [child(technical, nodeName), ...(nodeName === "slide" ? [child(notations, "slide")] : [])]) {
+      if (node !== undefined) addGuitarTechnique(guitarTechniques, parseGuitarTechniqueNode(node, kind));
+    }
   }
   return {
     ...(string === undefined ? {} : { string: positive(string, 1) }),
@@ -554,7 +607,9 @@ function noteToEvent(
   const midiUnpitched = child(note, "unpitched") === undefined || instrumentId === undefined
     ? undefined
     : midiUnpitchedByInstrument?.get(instrumentId);
+  const noteheadElement = child(note, "notehead");
   const explicitNotehead = textAt(note, "notehead");
+  const noteheadParentheses = attribute(noteheadElement, "parentheses") === "yes";
   if (explicitNotehead !== undefined && !SUPPORTED_NOTEHEADS.has(explicitNotehead)) {
     diagnostics.push({ code: "UNSUPPORTED_NOTEHEAD", severity: "warning", message: `MusicXML notehead ${explicitNotehead} is outside the bounded set` });
   }
@@ -596,6 +651,9 @@ function noteToEvent(
   const cue = child(note, "cue") !== undefined;
   const noteSize = parseNoteSize(note);
   const technical = parseTechnical(note);
+  const guitarTechniques = [...(technical.guitarTechniques ?? [])];
+  if (noteheadParentheses) addGuitarTechnique(guitarTechniques, { kind: "ghost-note" });
+  if ((explicitNotehead === "x" || explicitNotehead === "x-open") && child(note, "unpitched") === undefined) addGuitarTechnique(guitarTechniques, { kind: "dead-note" });
   const accidentalDisplay = parseAccidentalDisplay(note);
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
@@ -615,6 +673,7 @@ function noteToEvent(
     ...(glissando === undefined ? {} : { glissando }),
     ...(stem === "up" || stem === "down" ? { stem } : {}),
     ...(notehead === undefined ? {} : { notehead }),
+    ...(noteheadParentheses ? { noteheadParentheses: true } : {}),
     ...(beam === undefined ? {} : { beam }),
     ...(cue ? { cue: true } : {}),
     ...(noteSize === undefined ? {} : { noteSize }),
@@ -623,7 +682,7 @@ function noteToEvent(
     ...(technical.string === undefined ? {} : { string: technical.string }),
     ...(technical.fret === undefined ? {} : { fret: technical.fret }),
     ...(technical.fingering === undefined ? {} : { fingering: technical.fingering }),
-    ...(technical.guitarTechniques === undefined ? {} : { guitarTechniques: technical.guitarTechniques }),
+    ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
     ...(accidentalDisplay === undefined ? {} : { accidentalDisplay }),
   });
 }
@@ -647,6 +706,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       soundingPitches: [existing.soundingPitch, next.soundingPitch],
       toneTies: [existing.tie, next.tie],
       toneNoteheads: [existing.notehead, next.notehead],
+      toneNoteheadParentheses: [existing.noteheadParentheses, next.noteheadParentheses],
       toneStrings: [existing.string, next.string],
       toneFrets: [existing.fret, next.fret],
       toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
@@ -679,6 +739,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
       toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
       toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
+      toneNoteheadParentheses: [...existing.tones.map((tone) => tone.noteheadParentheses), next.noteheadParentheses],
       toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
       toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
       toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
@@ -1304,18 +1365,28 @@ export function readMusicFile(bytes: Uint8Array | ArrayBuffer, options: ReadOpti
   const filename = options.filename?.toLowerCase() ?? "";
   if (data.byteLength > maxBytes) return { format: "unknown", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
   if (data[0] === 0x4d && data[1] === 0x54 && data[2] === 0x68 && data[3] === 0x64) return readMidiFile(data, options);
+  const header = new TextDecoder("utf-8", { fatal: false }).decode(data.subarray(0, Math.min(data.length, 31)));
+  if (header.includes("FICHIER GUITAR PRO")) return readGuitarPro(data, options);
   if (data[0] === 0x50 && data[1] === 0x4b) {
+    if (filename.endsWith(".gpx")) return readGuitarProPackage(data, options, "gpx");
+    if (filename.endsWith(".gp")) return readGuitarProPackage(data, options, "gp");
     if (filename.endsWith(".mscz")) return readMscz(data, options);
     if (filename.endsWith(".mxl")) return readMxl(data, options);
     const archive = unzipBounded(data, {
       ...(options.maxArchiveEntries === undefined ? {} : { maxEntries: options.maxArchiveEntries }),
       ...(options.maxExpandedBytes === undefined ? {} : { maxExpandedBytes: options.maxExpandedBytes }),
     });
+    if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".gpif"))) {
+      return readGuitarProPackage(data, options);
+    }
     if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".mscx"))) {
       return readMscz(data, options);
     }
     return readMxl(data, options);
   }
+  if (filename.endsWith(".gp3") || filename.endsWith(".gp4") || filename.endsWith(".gp5")) return readGuitarPro(data, options);
+  if (filename.endsWith(".gpx")) return readGuitarProPackage(data, options, "gpx");
+  if (filename.endsWith(".gp")) return readGuitarProPackage(data, options, "gp");
   if (filename.endsWith(".mscz")) return readMscz(data, options);
   if (filename.endsWith(".mxl")) return readMxl(data, options);
   const text = decodeText(data).replace(/^\uFEFF/, "").trimStart();

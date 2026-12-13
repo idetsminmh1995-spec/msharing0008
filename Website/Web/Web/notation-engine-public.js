@@ -16335,6 +16335,8 @@ var MSharingNotationEngine = (() => {
     profileForInstrumentName: () => profileForInstrumentName,
     profileForMidiProgram: () => profileForMidiProgram,
     readAbc: () => readAbc,
+    readGuitarPro: () => readGuitarPro,
+    readGuitarProPackage: () => readGuitarProPackage,
     readMei: () => readMei,
     readMidiFile: () => readMidiFile,
     readMscz: () => readMscz,
@@ -16597,6 +16599,7 @@ var MSharingNotationEngine = (() => {
       ...input.glissando === void 0 ? {} : { glissando: input.glissando },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
+      ...input.noteheadParentheses === true ? { noteheadParentheses: true } : {},
       ...input.beam === void 0 ? {} : { beam: input.beam },
       ...input.cue === void 0 ? {} : { cue: input.cue },
       ...input.noteSize === void 0 ? {} : { noteSize: input.noteSize },
@@ -16630,6 +16633,7 @@ var MSharingNotationEngine = (() => {
         soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
         ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] },
         ...input.toneNoteheads?.[index] === void 0 ? {} : { notehead: input.toneNoteheads[index] },
+        ...input.toneNoteheadParentheses?.[index] === true ? { noteheadParentheses: true } : {},
         ...input.toneStrings?.[index] === void 0 ? {} : { string: input.toneStrings[index] },
         ...input.toneFrets?.[index] === void 0 ? {} : { fret: input.toneFrets[index] },
         ...input.toneAccidentalDisplays?.[index] === void 0 ? {} : { accidentalDisplay: input.toneAccidentalDisplays[index] }
@@ -16715,7 +16719,7 @@ var MSharingNotationEngine = (() => {
     return value.start === true || value.stop === true;
   }
   var ACCIDENTAL_DISPLAYS = /* @__PURE__ */ new Set(["normal", "cautionary", "editorial", "parentheses"]);
-  var GUITAR_TECHNIQUE_KINDS = /* @__PURE__ */ new Set(["bend", "hammer-on", "pull-off", "vibrato", "palm-mute", "let-ring", "harmonic", "tap"]);
+  var GUITAR_TECHNIQUE_KINDS = /* @__PURE__ */ new Set(["bend", "hammer-on", "pull-off", "vibrato", "slide", "palm-mute", "let-ring", "harmonic", "dead-note", "ghost-note", "tap", "whammy-bar"]);
   var Validator = class {
     constructor() {
       __publicField(this, "diagnostics", []);
@@ -16771,8 +16775,25 @@ var MSharingNotationEngine = (() => {
       for (const [index, technique] of value.entries()) {
         if (!isRecord(technique) || !GUITAR_TECHNIQUE_KINDS.has(technique.kind)) {
           this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique must have a supported kind", `${path}[${index}]`);
-        } else if (technique.alter !== void 0 && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
-          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+        } else {
+          if (technique.alter !== void 0 && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+          }
+          if (technique.type !== void 0 && technique.type !== "start" && technique.type !== "stop" && technique.type !== "continue") {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique type must be start, stop or continue", `${path}[${index}].type`);
+          }
+          if (technique.number !== void 0 && (typeof technique.number !== "number" || !Number.isInteger(technique.number) || technique.number < 1)) {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique number must be a positive integer", `${path}[${index}].number`);
+          }
+          if (technique.direction !== void 0 && technique.direction !== "up" && technique.direction !== "down") {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique direction must be up or down", `${path}[${index}].direction`);
+          }
+          if (technique.hand !== void 0 && technique.hand !== "left" && technique.hand !== "right") {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique hand must be left or right", `${path}[${index}].hand`);
+          }
+          if (technique.placement !== void 0 && technique.placement !== "above" && technique.placement !== "below") {
+            this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique placement must be above or below", `${path}[${index}].placement`);
+          }
         }
       }
     }
@@ -17373,7 +17394,21 @@ var MSharingNotationEngine = (() => {
   }
 
   // src/layout/layout.ts
-  var GUITAR_TECHNIQUE_TEXT = { bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T" };
+  var GUITAR_TECHNIQUE_TEXT = {
+    bend: "B",
+    "hammer-on": "H",
+    "pull-off": "P",
+    vibrato: "vib",
+    slide: "sl.",
+    "palm-mute": "P.M.",
+    "let-ring": "let ring",
+    harmonic: "harm.",
+    tap: "T",
+    "dead-note": "x",
+    "ghost-note": "( )",
+    "whammy-bar": "whammy"
+  };
+  var GUITAR_TECHNIQUE_SPANS = /* @__PURE__ */ new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
   var DEFAULT_OPTIONS = {
     pageWidth: 80,
     pageHeight: 110,
@@ -18367,9 +18402,12 @@ var MSharingNotationEngine = (() => {
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
               const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
+              const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
-                const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+                const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+                const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : statedNotehead;
+                const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
                 const toneGlyph = noteheadGlyphFor(base, toneNotehead);
                 const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index].pitch, event.tones[index].soundingPitch);
                 const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
@@ -18380,10 +18418,17 @@ var MSharingNotationEngine = (() => {
                   x: x2,
                   y,
                   bBox: metrics(toneGlyph).bBox,
-                  ...cueScale === 1 ? {} : { scale: cueScale }
+                  ...cueScale === 1 ? {} : { scale: cueScale },
+                  ...toneParentheses === true ? { parentheses: true } : {}
                 };
               });
-              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: String(event.fret), x: x2, y: noteheads[0].y, ...event.tie?.stop === true ? { tied: true } : {} }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: String(tone.fret), x: x2, y: noteheads[index].y, ...tone.tie?.stop === true ? { tied: true } : {} }]) : [];
+              const tabText = (fret) => {
+                const dead = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
+                const ghost = (event.guitarTechniques ?? []).some((technique) => technique.kind === "ghost-note");
+                const value = dead ? "x" : String(fret);
+                return ghost ? `(${value})` : value;
+              };
+              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: tabText(event.fret), x: x2, y: noteheads[0].y, ...event.tie?.stop === true ? { tied: true } : {} }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: tabText(tone.fret), x: x2, y: noteheads[index].y, ...tone.tie?.stop === true ? { tied: true } : {} }]) : [];
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
@@ -18503,10 +18548,40 @@ var MSharingNotationEngine = (() => {
                 marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y, placement, ...glyphName === void 0 ? {} : { glyphName } });
               }
               for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
+                if (technique.kind === "dead-note" || technique.kind === "ghost-note") continue;
+                if (technique.type === "start" || technique.type === "stop") {
+                  if (GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
+                }
+                const label = `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === void 0 ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+                if (technique.kind === "bend" || technique.kind === "whammy-bar") {
+                  const magnitude = Math.max(0.8, Math.min(3, Math.abs(technique.alter ?? 1)));
+                  const down = technique.direction === "down" || (technique.alter ?? 0) < 0;
+                  const startY = topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
+                  marks.push({
+                    kind: "technique",
+                    pageIndex,
+                    value: label,
+                    shape: technique.kind === "bend" ? "bend" : "whammy",
+                    x: x2 + 0.5,
+                    y: startY,
+                    x2: x2 + 1.7,
+                    y2: startY - (down ? -1 : 1) * magnitude * lineSpacing,
+                    placement: "above"
+                  });
+                  continue;
+                }
+                if (technique.kind === "vibrato") {
+                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", x: x2 + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                  continue;
+                }
+                if (technique.kind === "tap") {
+                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", x: x2 + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                  continue;
+                }
                 marks.push({
                   kind: "technique",
                   pageIndex,
-                  value: `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === void 0 ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`,
+                  value: label,
                   x: x2 + techniqueIndex * 0.9,
                   y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing,
                   placement: "above"
@@ -18741,6 +18816,34 @@ var MSharingNotationEngine = (() => {
             });
           }
         }
+      }
+      for (const technique of model.guitarTechniques ?? []) {
+        if (technique.type !== "start" || !GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
+        const number3 = technique.number ?? 1;
+        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && (candidate.guitarTechniques ?? []).some((control) => control.kind === technique.kind && control.type === "stop" && (control.number ?? 1) === number3));
+        const target = next === void 0 ? void 0 : eventLayouts.get(next.event.id);
+        const targetHead = target?.noteheads[0];
+        if (next === void 0 || target === void 0 || targetHead === void 0) {
+          diagnostics.push({ code: "UNMATCHED_GUITAR_TECHNIQUE_START", severity: "warning", message: `${technique.kind} starting at ${model.id} has no matching stop` });
+        }
+        const x2 = target === void 0 ? layout.x + 2 : target.x - 0.4;
+        const y1 = technique.kind === "slide" ? layout.noteheads[0].y : Math.min(...layout.noteheads.map((head) => head.y)) - (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
+        const y2 = technique.kind === "slide" ? targetHead?.y ?? y1 : y1;
+        const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : void 0);
+        spans.push({
+          kind: technique.kind,
+          ...spanText === void 0 ? {} : { text: spanText },
+          pageIndex: layout.pageIndex,
+          fromSourceId: model.id,
+          toSourceId: next?.event.id ?? model.id,
+          x1: layout.x + 0.8,
+          y1,
+          x2,
+          y2,
+          height: technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "tap" ? 1.2 : 0,
+          fromSystemIndex: layout.systemIndex,
+          toSystemIndex: target?.systemIndex ?? layout.systemIndex
+        });
       }
       if (model.tremolo?.type === "start") {
         const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.tremolo?.type === "stop");
@@ -19326,6 +19429,11 @@ var MSharingNotationEngine = (() => {
       if (event.tablature !== true) {
         for (const notehead of event.noteheads) {
           body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+          if (notehead.parentheses === true) {
+            const halfWidth = (notehead.bBox.bBoxNE[0] - notehead.bBox.bBoxSW[0]) / 2 * (notehead.scale ?? 1) + 0.3;
+            body.push(`<text class="ghost-parenthesis" x="${number(notehead.x - halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">(</text>`);
+            body.push(`<text class="ghost-parenthesis" x="${number(notehead.x + halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">)</text>`);
+          }
         }
       }
       if (event.graceSlash === true && event.noteheads[0] !== void 0) {
@@ -19600,6 +19708,32 @@ var MSharingNotationEngine = (() => {
         }
         continue;
       }
+      if (span.kind === "slide") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<line data-span="slide" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        if (span.text !== void 0) parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+        continue;
+      }
+      if (span.kind === "hammer-on" || span.kind === "pull-off" || span.kind === "tap") {
+        if (span.x2 <= span.x1) continue;
+        const label = span.text ?? (span.kind === "hammer-on" ? "H" : span.kind === "pull-off" ? "P" : "T");
+        const mid2 = (span.x1 + span.x2) / 2;
+        parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid2)} ${number(Math.min(span.y1, span.y2) - span.height)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        parts.push(`<text x="${number(mid2)}" y="${number(Math.min(span.y1, span.y2) - span.height - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+        continue;
+      }
+      if (span.kind === "palm-mute" || span.kind === "let-ring") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<line data-span="${span.kind}" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08" stroke-dasharray="0.35 0.25"/>`);
+        const label = span.text ?? (span.kind === "palm-mute" ? "P.M." : "let ring");
+        parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+        continue;
+      }
+      if (span.kind === "vibrato") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<path data-span="vibrato" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        continue;
+      }
       if (span.kind === "glissando") {
         if (span.x2 <= span.x1) continue;
         parts.push(`<line data-span="glissando" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
@@ -19618,7 +19752,14 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const mark of layout.marks) {
       if (mark.pageIndex !== void 0 && mark.pageIndex !== pageIndex) continue;
-      if (mark.glyphName !== void 0) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
+      if (mark.shape !== void 0 && mark.x2 !== void 0 && mark.y2 !== void 0) {
+        const mid = (mark.x + mark.x2) / 2;
+        const controlY = Math.min(mark.y, mark.y2) - 0.45;
+        parts.push(`<path data-technique="${mark.shape}" d="M ${number(mark.x)} ${number(mark.y)} Q ${number(mid)} ${number(controlY)} ${number(mark.x2)} ${number(mark.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        const arrow = mark.y2 <= mark.y ? -1 : 1;
+        parts.push(`<path d="M ${number(mark.x2)} ${number(mark.y2)} L ${number(mark.x2 - 0.28)} ${number(mark.y2 + arrow * 0.45)} L ${number(mark.x2 + 0.28)} ${number(mark.y2 + arrow * 0.45)} Z" fill="${escapeXml(ink)}"/>`);
+        if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+      } else if (mark.glyphName !== void 0) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
       else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
     }
     for (const lyric of layout.lyrics) {
@@ -21659,6 +21800,32 @@ var MSharingNotationEngine = (() => {
     stringsDownBow: ["down-bow"],
     stringsUpBow: ["up-bow"]
   };
+  var MUSESCORE_GUITAR_TECHNIQUES = {
+    hammeron: "hammer-on",
+    hammer: "hammer-on",
+    pulloff: "pull-off",
+    pull: "pull-off",
+    palmmute: "palm-mute",
+    pm: "palm-mute",
+    letring: "let-ring",
+    vibrato: "vibrato",
+    harmonic: "harmonic",
+    harmonics: "harmonic",
+    tap: "tap",
+    deadnote: "dead-note",
+    ghostnote: "ghost-note",
+    slide: "slide",
+    bend: "bend",
+    whammy: "whammy-bar",
+    whammybar: "whammy-bar"
+  };
+  function parseGuitarTechniques(element) {
+    return children(element, "Articulation").flatMap((articulation) => {
+      const subtype = textOf(child(articulation, "subtype")).replace(/(Above|Below)$/i, "").replace(/[^a-z]/gi, "").toLowerCase();
+      const kind = MUSESCORE_GUITAR_TECHNIQUES[subtype];
+      return kind === void 0 ? [] : [{ kind }];
+    });
+  }
   function parseArticulations(element) {
     return children(element, "Articulation").flatMap((articulation) => {
       const subtype = textOf(child(articulation, "subtype"));
@@ -21706,6 +21873,7 @@ var MSharingNotationEngine = (() => {
     }
     const lyrics = [...parseLyrics2(element), ...notes.flatMap(parseLyrics2)];
     const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
+    const guitarTechniques = [...parseGuitarTechniques(element), ...notes.flatMap(parseGuitarTechniques)];
     const articulations = articulationData.map((articulation) => articulation.name);
     const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === void 0 ? [] : [[articulation.name, articulation.placement]]));
     const toneTies = notes.map((note) => parseTie2(note, tieIds));
@@ -21770,6 +21938,7 @@ var MSharingNotationEngine = (() => {
         ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
         ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
         ...glissando === void 0 ? {} : { glissando },
+        ...guitarTechniques.length === 0 ? {} : { guitarTechniques },
         ...grace ? { grace: true } : {}
       });
     }
@@ -21787,6 +21956,7 @@ var MSharingNotationEngine = (() => {
       ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
       ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
       ...glissando === void 0 ? {} : { glissando },
+      ...guitarTechniques.length === 0 ? {} : { guitarTechniques },
       ...grace ? { grace: true } : {}
     });
   }
@@ -22264,6 +22434,891 @@ var MSharingNotationEngine = (() => {
     }
   }
 
+  // src/read/guitarpro.ts
+  var DEFAULT_TUNING = [64, 59, 55, 50, 45, 40, 0];
+  var MAX_BARS = 1e4;
+  var MAX_TRACKS = 256;
+  var MAX_BEATS = 1e4;
+  var GpReader = class {
+    constructor(bytes, diagnostics) {
+      __publicField(this, "bytes", bytes);
+      __publicField(this, "diagnostics", diagnostics);
+      __publicField(this, "offset", 0);
+      __publicField(this, "failed", false);
+    }
+    fail(code, message) {
+      if (this.failed) return;
+      this.failed = true;
+      this.diagnostics.push({ code, severity: "error", message });
+    }
+    ensure(count) {
+      if (this.failed || count < 0 || this.offset + count > this.bytes.length) {
+        this.fail("GP_TRUNCATED", "Guitar Pro data ended before the declared structure");
+        return false;
+      }
+      return true;
+    }
+    u8() {
+      if (!this.ensure(1)) return 0;
+      return this.bytes[this.offset++];
+    }
+    s8() {
+      if (!this.ensure(1)) return 0;
+      const value = this.bytes[this.offset++];
+      return value > 127 ? value - 256 : value;
+    }
+    u16() {
+      if (!this.ensure(2)) return 0;
+      const value = this.bytes[this.offset] | this.bytes[this.offset + 1] << 8;
+      this.offset += 2;
+      return value;
+    }
+    s16() {
+      const value = this.u16();
+      return value > 32767 ? value - 65536 : value;
+    }
+    u32() {
+      if (!this.ensure(4)) return 0;
+      const value = (this.bytes[this.offset] | this.bytes[this.offset + 1] << 8 | this.bytes[this.offset + 2] << 16 | this.bytes[this.offset + 3] << 24) >>> 0;
+      this.offset += 4;
+      return value;
+    }
+    s32() {
+      const value = this.u32();
+      return value > 2147483647 ? value - 4294967296 : value;
+    }
+    f64be() {
+      if (!this.ensure(8)) return 0;
+      const view = new DataView(this.bytes.buffer, this.bytes.byteOffset + this.offset, 8);
+      this.offset += 8;
+      return view.getFloat64(0, false);
+    }
+    bytesOf(count) {
+      if (!this.ensure(count)) return new Uint8Array();
+      const value = this.bytes.subarray(this.offset, this.offset + count);
+      this.offset += count;
+      return value;
+    }
+    skip(count) {
+      if (!this.ensure(count)) return;
+      this.offset += count;
+    }
+    text(count) {
+      return new TextDecoder("utf-8", { fatal: false }).decode(this.bytesOf(count));
+    }
+    stringInt() {
+      const length = this.u32();
+      if (length > this.bytes.length) {
+        this.fail("GP_STRING_LENGTH_INVALID", "Guitar Pro string length exceeds the file");
+        return "";
+      }
+      return this.text(length);
+    }
+    stringIntUnused() {
+      this.u32();
+      return this.text(this.u8());
+    }
+    stringIntByte() {
+      const length = this.u32();
+      if (length === 0) return "";
+      this.u8();
+      return length > 1 ? this.text(length - 1) : "";
+    }
+    stringByteLength(fixed) {
+      const length = this.u8();
+      const value = this.text(length);
+      if (fixed > length) this.skip(fixed - length);
+      return value;
+    }
+    color() {
+      this.skip(4);
+    }
+  };
+  function decodeHeader(bytes) {
+    if (bytes.length < 4) return void 0;
+    const length = bytes[0];
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(1, Math.min(bytes.length, 1 + length)));
+    if (!text.includes("FICHIER GUITAR PRO")) return void 0;
+    const match = /v(\d+)\.(\d+)/.exec(text);
+    const version = match === null ? 500 : Number(match[1]) * 100 + Number(match[2]);
+    return { version, format: version < 400 ? "gp3" : version < 500 ? "gp4" : "gp5" };
+  }
+  function midiToPitch3(midi) {
+    if (!Number.isFinite(midi) || midi < 0 || midi > 127) return void 0;
+    const names = [["C", 0], ["C", 1], ["D", 0], ["D", 1], ["E", 0], ["F", 0], ["F", 1], ["G", 0], ["G", 1], ["A", 0], ["A", 1], ["B", 0]];
+    const [step, alter] = names[midi % 12];
+    return makePitch(step, alter, Math.floor(midi / 12) - 1);
+  }
+  function durationFromGp(duration, dots, tuplet) {
+    const bases = { "-2": 1, "-1": 2, "0": 4, "1": 8, "2": 16, "3": 32, "4": 64 };
+    const base = bases[duration] ?? 4;
+    return makeWrittenDuration(base, { ...dots > 0 ? { dots } : {}, ...tuplet === void 0 ? {} : { tuplet } });
+  }
+  function gpTuplet(numerator) {
+    if (numerator <= 0) return void 0;
+    const normal = { 3: 2, 5: 4, 6: 4, 7: 4, 9: 8, 10: 8, 11: 8, 12: 8, 13: 8 };
+    return { actual: numerator, normal: normal[numerator] ?? 2 };
+  }
+  function addTechnique(list, technique) {
+    if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
+  }
+  function readBend(r) {
+    r.u8();
+    r.s32();
+    const count = r.u32();
+    const safeCount = Math.min(count, 1e4);
+    if (count > safeCount) r.fail("GP_BEND_POINT_LIMIT", "Guitar Pro bend has too many points");
+    let max2 = 0;
+    let min = 0;
+    for (let index = 0; index < safeCount; index += 1) {
+      r.s32();
+      const value = r.s32();
+      r.u8();
+      max2 = Math.max(max2, value);
+      min = Math.min(min, value);
+    }
+    return { max: max2, min, points: safeCount };
+  }
+  function readNoteEffects(r, version, techniques, articulations, ornaments) {
+    const flags = r.u8();
+    const flags2 = version >= 400 ? r.u8() : 0;
+    if ((flags & 1) !== 0) {
+      const bend = readBend(r);
+      const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
+      if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / 2, ...bend.min < 0 ? { direction: "down" } : {} });
+    }
+    if ((flags & 16) !== 0) {
+      r.s8();
+      r.s8();
+      const transition = r.s8();
+      r.u8();
+      if (version >= 500) r.u8();
+      if (transition === 1) addTechnique(techniques, { kind: "hammer-on" });
+      else if (transition === 2) addTechnique(techniques, { kind: "pull-off" });
+      else if (transition === 3) addTechnique(techniques, { kind: "slide" });
+    }
+    if (version >= 400 && (flags2 & 4) !== 0) r.u8();
+    if (version >= 400 && (flags2 & 8) !== 0) {
+      const slideType = r.s8();
+      addTechnique(techniques, { kind: "slide", ...slideType < 0 ? { direction: "down" } : {} });
+    }
+    if (version >= 400 && (flags2 & 16) !== 0) {
+      const harmonicType = r.u8();
+      if (version >= 500 && harmonicType === 2) {
+        r.u8();
+        r.u8();
+        r.u8();
+      } else if (version >= 500 && harmonicType === 3) r.u8();
+      addTechnique(techniques, { kind: "harmonic" });
+    }
+    if (version >= 400 && (flags2 & 32) !== 0) {
+      r.u8();
+      r.u8();
+      ornaments.push("trill");
+    }
+    if (version < 400 && (flags & 4) !== 0) addTechnique(techniques, { kind: "slide" });
+    void articulations;
+  }
+  function readBeatEffects(r, version) {
+    const flags = r.u8();
+    const flags2 = version >= 400 ? r.u8() : 0;
+    if ((flags & 32) !== 0) {
+      r.s8();
+      if (version < 400) r.skip(4);
+    }
+    let whammy;
+    if (version >= 400 && (flags2 & 4) !== 0) {
+      const bend = readBend(r);
+      const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
+      whammy = { kind: "whammy-bar", ...magnitude > 0 ? { alter: magnitude / 2 } : {}, ...bend.min < 0 ? { direction: "down" } : {} };
+    }
+    if ((flags & 64) !== 0) {
+      r.u8();
+      r.u8();
+    }
+    if (version >= 400 && (flags2 & 2) !== 0) r.s8();
+    return whammy;
+  }
+  function readMixTable(r, version) {
+    r.s8();
+    if (version >= 500) r.skip(16);
+    const volume = r.s8();
+    const balance = r.s8();
+    const chorus = r.s8();
+    const reverb = r.s8();
+    const phaser = r.s8();
+    const tremolo = r.s8();
+    if (version >= 500) r.stringIntByte();
+    const tempo = r.s32();
+    if (volume >= 0) r.u8();
+    if (balance >= 0) r.u8();
+    if (chorus >= 0) r.u8();
+    if (reverb >= 0) r.u8();
+    if (phaser >= 0) r.u8();
+    if (tremolo >= 0) r.u8();
+    if (tempo >= 0) {
+      r.s8();
+      if (version >= 510) r.u8();
+    }
+    if (version >= 400) r.u8();
+    if (version >= 500) r.s8();
+    if (version >= 510) {
+      r.stringIntByte();
+      r.stringIntByte();
+    }
+  }
+  function readChord(r, version, stringCount) {
+    if (version >= 500) {
+      r.skip(17);
+      r.stringByteLength(21);
+      r.skip(4);
+      r.s32();
+      for (let index = 0; index < 7; index += 1) r.s32();
+      const barres = r.u8();
+      for (let index = 0; index < 5; index += 1) r.u8();
+      r.skip(26);
+      if (barres > 5) r.fail("GP_CHORD_BARRE_INVALID", "Guitar Pro chord declares too many barres");
+      return;
+    }
+    const format = r.u8();
+    if (format !== 0 && version >= 400) {
+      r.skip(16);
+      r.stringByteLength(21);
+      r.skip(4);
+      r.s32();
+      for (let index = 0; index < 7; index += 1) r.s32();
+      r.u8();
+      for (let index = 0; index < 5; index += 1) r.u8();
+      r.skip(26);
+    } else if (format !== 0) {
+      r.skip(25);
+      r.stringByteLength(34);
+      r.s32();
+      for (let index = 0; index < 6; index += 1) r.s32();
+      r.skip(36);
+    } else {
+      r.stringIntByte();
+      const firstFret = r.s32();
+      const frets = version >= 406 ? 7 : 6;
+      if (firstFret > 0) for (let index = 0; index < Math.min(frets, Math.max(0, stringCount)); index += 1) r.s32();
+    }
+  }
+  function readNote(r, version, stringIndex) {
+    const flags = r.u8();
+    const noteType = (flags & 32) !== 0 ? r.u8() : 1;
+    if (version < 500 && (flags & 1) !== 0) {
+      r.u8();
+      r.u8();
+    }
+    const dynamic = (flags & 16) !== 0 ? r.s8() : 0;
+    const fret = (flags & 32) !== 0 ? r.s8() : 0;
+    if ((flags & 128) !== 0) {
+      r.s8();
+      r.s8();
+    }
+    if (version >= 500 && (flags & 1) !== 0) r.f64be();
+    const flags2 = version >= 500 ? r.u8() : 0;
+    const techniques = [];
+    const articulations = [];
+    const ornaments = [];
+    if ((flags & 8) !== 0) readNoteEffects(r, version, techniques, articulations, ornaments);
+    if ((flags & 2) !== 0 || (flags & 64) !== 0) articulations.push("accent");
+    if ((flags2 & 1) !== 0) articulations.push("staccato");
+    if ((flags2 & 2) !== 0) addTechnique(techniques, { kind: "palm-mute" });
+    if ((flags2 & 64) !== 0) addTechnique(techniques, { kind: "vibrato" });
+    if ((flags & 4) !== 0) addTechnique(techniques, { kind: "ghost-note" });
+    if (noteType === 3) addTechnique(techniques, { kind: "dead-note" });
+    return {
+      stringIndex,
+      fret,
+      velocity: dynamic > 0 ? Math.min(127, dynamic * 16) : 96,
+      tieStop: noteType === 2,
+      dead: noteType === 3,
+      ghost: (flags & 4) !== 0,
+      ...noteType === 3 ? { notehead: "x" } : {},
+      ...(flags & 4) !== 0 ? { noteheadParentheses: true } : {},
+      articulations,
+      ornaments,
+      guitarTechniques: techniques
+    };
+  }
+  function readBeat(r, version, track) {
+    const flags = r.u8();
+    if ((flags & 64) !== 0) r.u8();
+    const duration = r.s8();
+    const tuplet = (flags & 32) !== 0 ? r.u32() : 0;
+    if ((flags & 2) !== 0) readChord(r, version, track.stringCount);
+    const text = (flags & 4) !== 0 ? r.stringIntUnused() : void 0;
+    const whammy = (flags & 8) !== 0 ? readBeatEffects(r, version) : void 0;
+    if ((flags & 16) !== 0) readMixTable(r, version);
+    const stringFlags = r.u8();
+    const notes = [];
+    for (let stringIndex = 0; stringIndex < 7; stringIndex += 1) {
+      if (stringIndex < track.stringCount && (stringFlags & 1 << 6 - stringIndex) !== 0) notes.push(readNote(r, version, stringIndex));
+    }
+    if (version >= 500) {
+      const flags2 = r.u16();
+      if ((flags2 & 2048) !== 0) r.u8();
+    }
+    if (whammy !== void 0) for (const note of notes) note.guitarTechniques.push(whammy);
+    return {
+      position: fraction(0, 1),
+      writtenDuration: durationFromGp(duration, (flags & 1) !== 0 ? 1 : 0, gpTuplet(tuplet)),
+      notes,
+      ...text === void 0 || text.length === 0 ? {} : { text }
+    };
+  }
+  function writtenDurationToFraction2(value) {
+    const dots = value.dots ?? 0;
+    const dotFactor = 2 - 1 / 2 ** dots;
+    const base = fraction(1, value.base);
+    const numerator = base.numerator * Math.round(dotFactor * 2 ** dots);
+    const denominator = base.denominator * 2 ** dots;
+    if (value.tuplet === void 0) return fraction(numerator, denominator);
+    return fraction(numerator * value.tuplet.normal, denominator * value.tuplet.actual);
+  }
+  function parseGpBinary(bytes, options) {
+    const diagnostics = [];
+    const header = decodeHeader(bytes);
+    if (header === void 0) return { format: "unknown", diagnostics: [{ code: "GP_HEADER_INVALID", severity: "error", message: "File does not start with a Guitar Pro 3-5 header" }] };
+    const format = header.format;
+    const version = header.version;
+    if (version < 300 || version > 510) {
+      return { format, diagnostics: [{ code: "GP_VERSION_UNSUPPORTED", severity: "error", message: `Guitar Pro version ${version} is outside the supported 3.00-5.10 range` }] };
+    }
+    const r = new GpReader(bytes, diagnostics);
+    const headerLength = r.u8();
+    r.text(headerLength);
+    r.skip(Math.max(0, 30 - headerLength));
+    const scoreInfo = [];
+    for (let index = 0; index < (version >= 500 ? 9 : 8); index += 1) scoreInfo.push(r.stringIntUnused());
+    const noticeCount = r.u32();
+    if (noticeCount > 1e4) {
+      diagnostics.push({ code: "GP_INTAKE_LIMIT", severity: "error", message: `Guitar Pro file declares ${noticeCount} notice lines, above the supported limit` });
+      return { format, diagnostics };
+    }
+    for (let index = 0; index < noticeCount; index += 1) r.stringIntUnused();
+    if (version < 500) r.u8();
+    if (version >= 400) {
+      r.u32();
+      for (let index = 0; index < 5; index += 1) {
+        r.u32();
+        r.stringInt();
+      }
+    }
+    if (version >= 510) r.skip(19);
+    if (version >= 500) {
+      r.skip(28);
+      r.u16();
+      for (let index = 0; index < 10; index += 1) r.stringIntByte();
+    }
+    if (version >= 500) r.stringIntByte();
+    const tempo = r.u32();
+    if (version >= 510) r.u8();
+    r.u32();
+    if (version >= 400) r.u8();
+    const playbackPrograms = [];
+    for (let index = 0; index < 64; index += 1) {
+      playbackPrograms.push(r.u32());
+      r.skip(8);
+    }
+    if (version >= 500) {
+      r.skip(19 * 2);
+      r.skip(4);
+    }
+    const barCount = r.u32();
+    const trackCount = r.u32();
+    if (barCount > MAX_BARS || trackCount > MAX_TRACKS) {
+      diagnostics.push({ code: "GP_INTAKE_LIMIT", severity: "error", message: `Guitar Pro file declares ${barCount} bars and ${trackCount} tracks, above the supported limit` });
+      return { format, diagnostics };
+    }
+    const masterBars = [];
+    let currentTime;
+    let currentKey;
+    for (let index = 0; index < barCount; index += 1) {
+      const flags = r.u8();
+      const numerator = (flags & 1) !== 0 ? r.u8() : void 0;
+      const denominator = (flags & 2) !== 0 ? r.u8() : void 0;
+      if (numerator !== void 0 || denominator !== void 0) currentTime = makeTime(numerator ?? currentTime?.beats ?? 4, denominator ?? currentTime?.beatUnit ?? 4);
+      const repeatCount = (flags & 8) !== 0 ? r.u8() : void 0;
+      const alternateEndings = version < 500 && (flags & 16) !== 0 ? r.u8() : void 0;
+      const section = (flags & 32) !== 0 ? r.stringIntByte() : void 0;
+      if ((flags & 32) !== 0) r.color();
+      if ((flags & 64) !== 0) {
+        const fifths = r.s8();
+        const mode = r.u8() === 1 ? "minor" : "major";
+        currentKey = makeKey(fifths, mode);
+      }
+      if (version >= 500 && (flags & 3) !== 0) r.skip(4);
+      const alternateEndingsGp5 = version >= 500 ? r.u8() : void 0;
+      const tripletFeel = version >= 500 ? r.u8() : void 0;
+      const unknown = version >= 500 ? r.u8() : void 0;
+      void tripletFeel;
+      void unknown;
+      masterBars.push({
+        ...currentTime === void 0 ? {} : { time: currentTime },
+        ...currentKey === void 0 ? {} : { key: currentKey },
+        ...(flags & 4) !== 0 ? { repeatStart: true } : {},
+        ...repeatCount === void 0 ? {} : { repeatCount: version >= 500 ? repeatCount : repeatCount + 1 },
+        ...alternateEndingsGp5 !== void 0 ? { alternateEndings: alternateEndingsGp5 } : alternateEndings === void 0 ? {} : { alternateEndings },
+        ...section === void 0 || section.length === 0 ? {} : { section },
+        ...(flags & 128) !== 0 ? { doubleBar: true } : {},
+        ...index === 0 && tempo > 0 ? { tempo } : {}
+      });
+    }
+    const tracks = [];
+    for (let index = 0; index < trackCount; index += 1) {
+      const flags = r.u8();
+      const name = r.stringByteLength(40);
+      const stringCount = Math.min(7, Math.max(0, r.u32()));
+      const tunings = [];
+      for (let tuning = 0; tuning < 7; tuning += 1) tunings.push(r.s32());
+      r.s32();
+      const channel = r.s32();
+      r.s32();
+      const fretCount = r.s32();
+      const capo = r.s32();
+      r.color();
+      let showTab = true;
+      let showStandard = false;
+      if (version >= 500) {
+        const staffFlags = r.u8();
+        showTab = (staffFlags & 1) !== 0;
+        showStandard = (staffFlags & 2) !== 0;
+        r.u8();
+        r.u8();
+        r.u8();
+        r.u8();
+        r.s32();
+        r.s32();
+        r.s32();
+        r.skip(10);
+        r.u8();
+        r.u8();
+        r.skip(16);
+        if (version >= 510) {
+          r.skip(4);
+          r.stringIntByte();
+          r.stringIntByte();
+        }
+      }
+      tracks.push({
+        name: name.length === 0 ? `Track ${index + 1}` : name,
+        stringCount,
+        tunings,
+        capo,
+        fretCount,
+        ...channel > 0 ? { channel } : {},
+        ...channel > 0 && playbackPrograms[channel - 1] !== void 0 ? { program: playbackPrograms[channel - 1] } : {},
+        percussion: (flags & 1) !== 0,
+        showTab,
+        showStandard
+      });
+    }
+    const bars = [];
+    for (let barIndex = 0; barIndex < barCount; barIndex += 1) {
+      const perTrack = [];
+      for (const track of tracks) {
+        if (version >= 500) r.u8();
+        const voiceCount = version >= 500 ? 2 : 1;
+        const voices = [];
+        for (let voiceIndex = 0; voiceIndex < voiceCount; voiceIndex += 1) {
+          const beatCount = r.u32();
+          if (beatCount > MAX_BEATS) {
+            diagnostics.push({ code: "GP_INTAKE_LIMIT", severity: "error", message: `Guitar Pro beat count ${beatCount} is above the supported limit` });
+            return { format, diagnostics };
+          }
+          const beats = [];
+          let position = fraction(0, 1);
+          for (let beatIndex = 0; beatIndex < beatCount && !r.failed; beatIndex += 1) {
+            const beat = readBeat(r, version, track);
+            beats.push({ ...beat, position });
+            position = addFractions(position, writtenDurationToFraction2(beat.writtenDuration));
+          }
+          voices.push(beats);
+        }
+        perTrack.push({ voices });
+        if (r.failed) break;
+      }
+      bars.push(perTrack);
+      if (r.failed) break;
+    }
+    if (r.failed) return { format, diagnostics };
+    const file = {
+      version,
+      tempo: tempo > 0 ? tempo : 120,
+      ...scoreInfo[0] === void 0 || scoreInfo[0].length === 0 ? {} : { title: scoreInfo[0] },
+      ...scoreInfo[1] === void 0 || scoreInfo[1].length === 0 ? {} : { subtitle: scoreInfo[1] },
+      ...scoreInfo[2] === void 0 || scoreInfo[2].length === 0 ? {} : { artist: scoreInfo[2] },
+      ...scoreInfo[3] === void 0 || scoreInfo[3].length === 0 ? {} : { album: scoreInfo[3] },
+      ...scoreInfo[6] === void 0 || scoreInfo[6].length === 0 ? {} : { copyright: scoreInfo[6] },
+      tracks,
+      masterBars,
+      bars
+    };
+    return gpFileToResult(file, format, diagnostics, options);
+  }
+  function gpFileToResult(file, format, diagnostics, _options) {
+    const tracks = file.tracks.length === 0 ? [{ name: "Guitar", stringCount: 6, tunings: DEFAULT_TUNING, capo: 0, fretCount: 24, percussion: false, showTab: true, showStandard: false }] : file.tracks;
+    const masterBars = file.masterBars.length === 0 ? [{ time: makeTime(4, 4), key: makeKey(0, "major") }] : file.masterBars;
+    const instruments = tracks.map((track, index) => makeInstrument({
+      id: `gp-instrument-${index + 1}`,
+      name: track.name,
+      ...track.percussion ? { percussion: true } : {},
+      ...track.program === void 0 ? {} : { midiProgram: Math.max(1, Math.min(128, track.program + 1)) },
+      ...track.channel === void 0 ? {} : { midiChannel: Math.max(1, Math.min(16, track.channel)) }
+    }));
+    const parts = tracks.map((track, trackIndex) => {
+      if (track.percussion) diagnostics.push({ code: "GP_PERCUSSION_APPROXIMATED", severity: "warning", message: `Track ${trackIndex + 1} is percussion; the bounded reader keeps its written staff instead of a drum kit map` });
+      const clef = track.percussion ? makeClef("percussion", 3) : track.showTab && !track.showStandard ? makeClef("TAB", 5) : track.name.toLowerCase().includes("bass") ? makeClef("F", 4) : makeClef("G", 2);
+      const tuning = track.tunings.slice(0, Math.max(0, Math.min(track.stringCount, 7))).reverse();
+      const tuningPitches = tuning.flatMap((midi) => {
+        const pitch2 = midiToPitch3(midi);
+        return pitch2 === void 0 ? [] : [pitch2];
+      });
+      const stringSetup = tuningPitches.length > 0 ? makeStringSetup({ count: tuningPitches.length, tuning: tuningPitches, ...track.capo > 0 ? { capo: track.capo } : {} }) : void 0;
+      const measures = masterBars.map((masterBar, barIndex) => {
+        const gpBar = file.bars[barIndex]?.[trackIndex];
+        const voices = (gpBar?.voices ?? [[]]).map((beats, voiceIndex) => {
+          const events = [];
+          let previousNote;
+          for (const [beatIndex, beat] of beats.entries()) {
+            const event = gpBeatToEvent(beat, track, `gp-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}-${beatIndex + 1}`);
+            if (event === void 0) continue;
+            if (event.kind === "note" && beat.notes[0]?.tieStop === true && previousNote !== void 0) {
+              events[previousNote.index] = { ...previousNote.event, tie: { start: true } };
+            }
+            if (event.kind === "note") previousNote = { index: events.length, event };
+            else previousNote = void 0;
+            events.push(event);
+          }
+          return makeVoice({ id: `gp-voice-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}`, number: voiceIndex + 1, events });
+        });
+        const barlines = [];
+        if (masterBar.repeatStart === true) barlines.push(makeBarline({ location: "left", repeat: { direction: "forward" } }));
+        if (masterBar.repeatCount !== void 0) barlines.push(makeBarline({ location: "right", repeat: { direction: "backward", ...masterBar.repeatCount > 0 ? { times: masterBar.repeatCount } : {} } }));
+        if (masterBar.doubleBar === true) barlines.push(makeBarline({ location: "right", style: "double" }));
+        if (masterBar.alternateEndings !== void 0 && masterBar.alternateEndings > 0) diagnostics.push({ code: "GP_ALTERNATE_ENDINGS_APPROXIMATED", severity: "warning", message: `Bar ${barIndex + 1} has alternate-ending data that the bounded reader does not map` });
+        return makeMeasure({
+          id: `gp-measure-${trackIndex + 1}-${barIndex + 1}`,
+          number: String(barIndex + 1),
+          attributes: makeAttributes({
+            clef,
+            ...masterBar.key === void 0 ? {} : { key: masterBar.key },
+            ...masterBar.time === void 0 ? {} : { time: masterBar.time },
+            ...masterBar.tempo === void 0 ? {} : { tempo: makeTempo(masterBar.tempo, 4) }
+          }),
+          voices,
+          ...barlines.length === 0 ? {} : { barlines }
+        });
+      });
+      return makePart({
+        id: `gp-part-${trackIndex + 1}`,
+        name: track.name,
+        instrumentId: `gp-instrument-${trackIndex + 1}`,
+        ...stringSetup === void 0 ? {} : { stringSetup },
+        staves: [makeStaff({ id: `gp-staff-${trackIndex + 1}`, number: 1, ...track.showTab && !track.showStandard && track.stringCount > 0 ? { lines: track.stringCount } : {}, measures })]
+      });
+    });
+    const score = makeScore({
+      id: "guitar-pro-score",
+      ...file.title === void 0 ? {} : { title: file.title },
+      ...file.subtitle === void 0 ? {} : { subtitle: file.subtitle },
+      ...file.artist === void 0 ? {} : { composer: file.artist },
+      ...file.copyright === void 0 ? {} : { copyright: file.copyright },
+      instruments,
+      parts
+    });
+    diagnostics.push(...validateScore(score));
+    return { format, score, diagnostics };
+  }
+  function gpBeatToEvent(beat, track, id) {
+    if (beat.notes.length === 0) return makeRest({ id, position: beat.position, writtenDuration: beat.writtenDuration });
+    const pitches = [];
+    const soundingPitches = [];
+    const toneStrings = [];
+    const toneFrets = [];
+    const toneNoteheads = [];
+    const toneNoteheadParentheses = [];
+    const techniques = [];
+    const articulations = /* @__PURE__ */ new Set();
+    const ornaments = /* @__PURE__ */ new Set();
+    for (const note of beat.notes) {
+      const tuning = track.tunings[note.stringIndex] ?? 0;
+      const pitch2 = midiToPitch3(tuning + note.fret + track.capo);
+      if (pitch2 === void 0) continue;
+      pitches.push(pitch2);
+      soundingPitches.push(pitch2);
+      toneStrings.push(note.stringIndex + 1);
+      toneFrets.push(note.fret);
+      if (note.notehead !== void 0) toneNoteheads.push(note.notehead);
+      if (note.noteheadParentheses === true) toneNoteheadParentheses.push(true);
+      for (const technique of note.guitarTechniques) addTechnique(techniques, technique);
+      for (const articulation of note.articulations) articulations.add(articulation);
+      for (const ornament of note.ornaments) ornaments.add(ornament);
+    }
+    if (pitches.length === 0) return makeRest({ id, position: beat.position, writtenDuration: beat.writtenDuration });
+    const shared = {
+      id,
+      position: beat.position,
+      writtenDuration: beat.writtenDuration,
+      ...beat.notes[0]?.velocity === void 0 ? {} : { velocity: beat.notes[0].velocity },
+      ...articulations.size === 0 ? {} : { articulations: [...articulations] },
+      ...ornaments.size === 0 ? {} : { ornaments: [...ornaments] },
+      ...techniques.length === 0 ? {} : { guitarTechniques: techniques }
+    };
+    if (pitches.length === 1) {
+      return makeNote({
+        ...shared,
+        pitch: pitches[0],
+        soundingPitch: soundingPitches[0],
+        ...beat.notes[0]?.tieStop === true ? { tie: { stop: true } } : {},
+        ...toneStrings[0] === void 0 ? {} : { string: toneStrings[0] },
+        ...toneFrets[0] === void 0 ? {} : { fret: toneFrets[0] },
+        ...toneNoteheads[0] === void 0 ? {} : { notehead: toneNoteheads[0] },
+        ...toneNoteheadParentheses[0] === true ? { noteheadParentheses: true } : {}
+      });
+    }
+    return makeChord({
+      ...shared,
+      pitches,
+      soundingPitches,
+      toneStrings,
+      toneFrets,
+      toneNoteheads,
+      toneNoteheadParentheses,
+      ...beat.notes.some((note) => note.tieStop) ? { toneTies: beat.notes.map((note) => note.tieStop ? { stop: true } : void 0) } : {}
+    });
+  }
+  function numberFromText(value) {
+    if (value === void 0) return void 0;
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : void 0;
+  }
+  function textAtAny(element, names) {
+    if (element === void 0) return void 0;
+    for (const name of names) {
+      const direct = child(element, name);
+      if (direct !== void 0) return textOf(direct);
+    }
+    for (const name of names) {
+      const found = descendants(element, name)[0];
+      if (found !== void 0) return textOf(found);
+    }
+    return void 0;
+  }
+  function parseNoteName(value) {
+    const match = /^([A-Ga-g])([#b]?)(-?\d+)$/.exec(value.trim());
+    if (match === null) return void 0;
+    const steps = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const step = steps[match[1].toUpperCase()];
+    if (step === void 0) return void 0;
+    const alter = match[2] === "#" ? 1 : match[2] === "b" ? -1 : 0;
+    return (Number(match[3]) + 1) * 12 + step + alter;
+  }
+  function parseTuning(element) {
+    if (element === void 0) return [];
+    const values = [];
+    const nodes = descendants(element, "String");
+    const texts = nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element).split(/[\s,]+/);
+    for (const text of texts) {
+      const number3 = numberFromText(text) ?? parseNoteName(text);
+      if (number3 !== void 0 && number3 >= 0 && number3 <= 127) values.push(number3);
+    }
+    return values;
+  }
+  function parseGpifMasterBars(score) {
+    return descendants(score, "MasterBar").map((bar) => {
+      const timeText = textAtAny(bar, ["TimeSignature", "Time"]);
+      let time;
+      if (timeText !== void 0 && timeText.includes("/")) {
+        const [beats, beatUnit] = timeText.split("/").map((part) => Number(part.trim()));
+        if (Number.isFinite(beats) && Number.isFinite(beatUnit)) time = makeTime(beats, beatUnit);
+      }
+      const numerator = numberFromText(textAtAny(bar, ["Numerator"]));
+      const denominator = numberFromText(textAtAny(bar, ["Denominator"]));
+      if (time === void 0 && numerator !== void 0 && denominator !== void 0) time = makeTime(numerator, denominator);
+      const key = numberFromText(textAtAny(bar, ["KeySignature", "Key"]));
+      const repeatStart = child(bar, "RepeatStart") !== void 0 || textAtAny(bar, ["RepeatStart"]) === "true";
+      const repeatCount = numberFromText(textAtAny(bar, ["RepeatCount"]));
+      const alternateEndings = numberFromText(textAtAny(bar, ["AlternateEndings"]));
+      const section = textAtAny(bar, ["Section", "Marker"]);
+      const tempo = numberFromText(textAtAny(bar, ["Tempo"]));
+      return {
+        ...time === void 0 ? {} : { time },
+        ...key === void 0 ? {} : { key: makeKey(key, "major") },
+        ...repeatStart ? { repeatStart: true } : {},
+        ...repeatCount === void 0 ? {} : { repeatCount },
+        ...alternateEndings === void 0 ? {} : { alternateEndings },
+        ...section === void 0 || section.length === 0 ? {} : { section },
+        ...tempo === void 0 ? {} : { tempo }
+      };
+    });
+  }
+  function parseGpifBeat(beat) {
+    const duration = numberFromText(textAtAny(beat, ["Duration"])) ?? 4;
+    const dots = numberFromText(textAtAny(beat, ["Dots"])) ?? 0;
+    const tupletEl = descendants(beat, "Tuplet")[0];
+    let tuplet;
+    if (tupletEl !== void 0) {
+      const actual = numberFromText(textAtAny(tupletEl, ["Num", "Actual", "Number"]));
+      const normal = numberFromText(textAtAny(tupletEl, ["Den", "Normal"]));
+      if (actual !== void 0 && normal !== void 0) tuplet = { actual, normal };
+      else {
+        const [a, n] = textOf(tupletEl).split(":").map((part) => Number(part.trim()));
+        if (Number.isFinite(a) && Number.isFinite(n)) tuplet = { actual: a, normal: n };
+      }
+    }
+    const notes = descendants(beat, "Note").map((note) => {
+      const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
+      const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
+      const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
+      const properties = descendants(note, "Property");
+      const property = (name) => {
+        const found = properties.find((candidate) => (attribute(candidate, "name") ?? "").toLowerCase() === name.toLowerCase());
+        return found === void 0 ? void 0 : textOf(found);
+      };
+      const has = (name) => {
+        const value = property(name);
+        return value !== void 0 && value !== "" && value !== "0" && value.toLowerCase() !== "false";
+      };
+      const techniques = [];
+      if (has("Bend")) {
+        const alter = numberFromText(property("Bend"));
+        addTechnique(techniques, { kind: "bend", ...alter === void 0 ? {} : { alter } });
+      }
+      if (has("HammerOn") || has("Hammer")) addTechnique(techniques, { kind: "hammer-on" });
+      if (has("PullOff") || has("Pull")) addTechnique(techniques, { kind: "pull-off" });
+      if (has("Vibrato")) addTechnique(techniques, { kind: "vibrato" });
+      if (has("Slide")) addTechnique(techniques, { kind: "slide" });
+      if (has("PalmMute")) addTechnique(techniques, { kind: "palm-mute" });
+      if (has("LetRing")) addTechnique(techniques, { kind: "let-ring" });
+      if (has("Harmonic")) addTechnique(techniques, { kind: "harmonic" });
+      if (has("Tap")) addTechnique(techniques, { kind: "tap" });
+      if (has("Whammy") || has("WhammyBar")) addTechnique(techniques, { kind: "whammy-bar" });
+      const element = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
+      const dead = has("Dead") || element === "x";
+      const ghost = has("Ghost");
+      if (dead) addTechnique(techniques, { kind: "dead-note" });
+      if (ghost) addTechnique(techniques, { kind: "ghost-note" });
+      return {
+        stringIndex: Math.max(0, Math.min(6, stringValue)),
+        fret,
+        velocity: Math.max(1, Math.min(127, velocity)),
+        tieStop: has("TieDestination") || has("TieStop"),
+        dead,
+        ghost,
+        ...dead ? { notehead: "x" } : {},
+        ...ghost ? { noteheadParentheses: true } : {},
+        articulations: has("Staccato") ? ["staccato"] : [],
+        ornaments: has("Trill") ? ["trill"] : [],
+        guitarTechniques: techniques
+      };
+    });
+    const text = textAtAny(beat, ["Text", "Lyrics"]);
+    return {
+      position: fraction(0, 1),
+      writtenDuration: durationFromGp(Math.round(Math.log2(Math.max(1, duration))) - 2, dots, tuplet),
+      notes,
+      ...text === void 0 || text.length === 0 ? {} : { text }
+    };
+  }
+  function parseGpifTrack(track) {
+    const name = textAtAny(track, ["Name", "Title"]) ?? "Guitar";
+    const tuning = parseTuning(descendants(track, "Tuning")[0]);
+    const stringCount = Math.max(0, Math.min(7, tuning.length > 0 ? tuning.length : numberFromText(textAtAny(track, ["StringCount"])) ?? 6));
+    const capo = numberFromText(textAtAny(track, ["Capo"])) ?? 0;
+    const program = numberFromText(textAtAny(track, ["Program", "MidiProgram"]));
+    const channel = numberFromText(textAtAny(track, ["Channel", "MidiChannel"]));
+    const tab = (textAtAny(track, ["DisplayTablature", "Tablature"]) ?? "true").toLowerCase() !== "false";
+    const standard = (textAtAny(track, ["DisplayStandard", "StandardNotation"]) ?? "false").toLowerCase() === "true";
+    const bars = descendants(track, "Bar").map((bar) => {
+      const voiceEls = descendants(bar, "Voice");
+      const voices = voiceEls.length === 0 ? [descendants(bar, "Beat").map(parseGpifBeat)] : voiceEls.map((voice) => descendants(voice, "Beat").map(parseGpifBeat));
+      return {
+        voices: voices.map((beats) => {
+          let position = fraction(0, 1);
+          return beats.map((beat) => {
+            const positioned = { ...beat, position };
+            position = addFractions(position, writtenDurationToFraction2(positioned.writtenDuration));
+            return positioned;
+          });
+        })
+      };
+    });
+    return {
+      track: {
+        name,
+        stringCount,
+        tunings: tuning.length > 0 ? tuning : DEFAULT_TUNING,
+        capo,
+        fretCount: 24,
+        ...program === void 0 ? {} : { program },
+        ...channel === void 0 ? {} : { channel },
+        percussion: false,
+        showTab: tab,
+        showStandard: standard
+      },
+      bars
+    };
+  }
+  function parseGpif(source, options) {
+    const parsed = parseXml(source, {
+      ...options.maxElements === void 0 ? {} : { maxElements: options.maxElements },
+      ...options.maxDepth === void 0 ? {} : { maxDepth: options.maxDepth }
+    });
+    const diagnostics = [...parsed.diagnostics];
+    if (parsed.root === void 0) return { format: "gpx", diagnostics };
+    if (localName(parsed.root.name) !== "GPIF") {
+      diagnostics.push({ code: "GPIF_ROOT_INVALID", severity: "error", message: `Guitar Pro package root ${parsed.root.name} is not GPIF` });
+      return { format: "gpx", diagnostics };
+    }
+    const score = child(parsed.root, "Score") ?? parsed.root;
+    const parsedTracks = descendants(score, "Track").map(parseGpifTrack);
+    const masterBars = parseGpifMasterBars(score);
+    const title = textAtAny(score, ["Title", "WorkTitle"]);
+    const subtitle = textAtAny(score, ["Subtitle"]);
+    const artist = textAtAny(score, ["Artist", "Composer"]);
+    const album = textAtAny(score, ["Album"]);
+    const copyright = textAtAny(score, ["Copyright"]);
+    const tempo = numberFromText(textAtAny(score, ["Tempo"])) ?? 120;
+    const file = {
+      version: 600,
+      tempo,
+      ...title === void 0 || title.length === 0 ? {} : { title },
+      ...subtitle === void 0 || subtitle.length === 0 ? {} : { subtitle },
+      ...artist === void 0 || artist.length === 0 ? {} : { artist },
+      ...album === void 0 || album.length === 0 ? {} : { album },
+      ...copyright === void 0 || copyright.length === 0 ? {} : { copyright },
+      tracks: parsedTracks.map((entry) => entry.track),
+      masterBars: masterBars.length === 0 ? [{ time: makeTime(4, 4), key: makeKey(0, "major") }] : masterBars,
+      bars: masterBars.map((_, barIndex) => parsedTracks.map((entry) => entry.bars[barIndex] ?? { voices: [[]] }))
+    };
+    if (file.tracks.length === 0) diagnostics.push({ code: "GPIF_NO_TRACKS", severity: "warning", message: "Guitar Pro package has no Track element; an empty guitar part was generated" });
+    return gpFileToResult(file, "gpx", diagnostics, options);
+  }
+  function readGuitarPro(bytes, options = {}) {
+    return parseGpBinary(bytes, options);
+  }
+  function readGuitarProPackage(bytes, options = {}, format = "gpx") {
+    const archive = unzipBounded(bytes, {
+      ...options.maxArchiveEntries === void 0 ? {} : { maxEntries: options.maxArchiveEntries },
+      ...options.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.maxExpandedBytes }
+    });
+    if ("error" in archive) return { format, diagnostics: [{ code: archive.error === "ZIP_TOO_LARGE" ? "GPX_TOO_LARGE" : "INVALID_GPX_ZIP", severity: "error", message: archive.message }] };
+    const entry = Object.keys(archive.files).find((name) => name.toLowerCase().endsWith("score.gpif") || name.toLowerCase().endsWith(".gpif"));
+    if (entry === void 0) return { format, diagnostics: [{ code: "GPIF_MISSING", severity: "error", message: "Guitar Pro package has no score.gpif member" }] };
+    let source;
+    try {
+      source = new TextDecoder("utf-8", { fatal: true }).decode(archive.files[entry]);
+    } catch {
+      return { format, diagnostics: [{ code: "GPIF_ENCODING_INVALID", severity: "error", message: "score.gpif is not valid UTF-8" }] };
+    }
+    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source)) return { format, diagnostics: [{ code: "XML_DTD_FORBIDDEN", severity: "error", message: "XML DTD and entity declarations are disabled for untrusted score input" }] };
+    const parsed = parseGpif(source, options);
+    return { ...parsed, format };
+  }
+
   // src/read/musicxml.ts
   var DEFAULT_MAX_BYTES = 2e7;
   var TYPE_BASE = {
@@ -22665,8 +23720,29 @@ var MSharingNotationEngine = (() => {
     if (attribute(accidental, "editorial") === "yes") return "editorial";
     return "normal";
   }
+  function parseGuitarTechniqueNode(node, kind) {
+    const type = attribute(node, "type");
+    const numberText = attribute(node, "number");
+    const direction = attribute(node, "direction");
+    const hand = attribute(node, "hand");
+    const placement = attribute(node, "placement");
+    const text = textOf(node).trim();
+    return {
+      kind,
+      ...type === "start" || type === "stop" || type === "continue" ? { type } : {},
+      ...numberText === void 0 ? {} : { number: Math.max(1, integer(numberText, 1)) },
+      ...direction === "up" || direction === "down" ? { direction } : {},
+      ...hand === "left" || hand === "right" ? { hand } : {},
+      ...placement === "above" || placement === "below" ? { placement } : {},
+      ...text.length === 0 || /^[0-9.]+$/.test(text) ? {} : { text }
+    };
+  }
+  function addGuitarTechnique(list, technique) {
+    if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
+  }
   function parseTechnical(note) {
-    const technical = child(child(note, "notations"), "technical");
+    const notations = child(note, "notations");
+    const technical = child(notations, "technical");
     const string2 = textAt(technical, "string");
     const fret = textAt(technical, "fret");
     const fingering = children(technical, "fingering").map((node) => textOf(node).trim()).filter((value) => value.length > 0);
@@ -22675,18 +23751,42 @@ var MSharingNotationEngine = (() => {
     if (bend !== void 0) {
       const alterText2 = textAt(bend, "bend-alter");
       const alter = alterText2 === void 0 ? void 0 : Number(alterText2);
-      guitarTechniques.push({ kind: "bend", ...alter === void 0 || !Number.isFinite(alter) ? {} : { alter } });
+      addGuitarTechnique(guitarTechniques, {
+        ...parseGuitarTechniqueNode(bend, "bend"),
+        ...alter === void 0 || !Number.isFinite(alter) ? {} : { alter }
+      });
+    }
+    const whammy = child(technical, "whammy");
+    if (whammy !== void 0) {
+      const alterText2 = textAt(whammy, "whammy-bar");
+      const alter = alterText2 === void 0 ? void 0 : Number(alterText2);
+      addGuitarTechnique(guitarTechniques, {
+        ...parseGuitarTechniqueNode(whammy, "whammy-bar"),
+        ...alter === void 0 || !Number.isFinite(alter) ? {} : { alter }
+      });
+    }
+    for (const node of children(technical, "other-technical")) {
+      const label = textOf(node).trim().toLowerCase();
+      const kind = /whammy/.test(label) ? "whammy-bar" : /palm|p\.m\./.test(label) ? "palm-mute" : /let ring/.test(label) ? "let-ring" : /dead/.test(label) ? "dead-note" : /ghost/.test(label) ? "ghost-note" : /harmonic/.test(label) ? "harmonic" : /tap/.test(label) ? "tap" : /slide/.test(label) ? "slide" : /vibrato/.test(label) ? "vibrato" : void 0;
+      if (kind !== void 0) addGuitarTechnique(guitarTechniques, { kind, text: textOf(node).trim() });
     }
     for (const [nodeName, kind] of [
       ["hammer-on", "hammer-on"],
       ["pull-off", "pull-off"],
       ["vibrato", "vibrato"],
+      ["slide", "slide"],
       ["palm-mute", "palm-mute"],
       ["let-ring", "let-ring"],
       ["harmonic", "harmonic"],
-      ["tap", "tap"]
+      ["tap", "tap"],
+      ["dead-note", "dead-note"],
+      ["ghost-note", "ghost-note"],
+      ["whammy", "whammy-bar"],
+      ["whammy-bar", "whammy-bar"]
     ]) {
-      if (child(technical, nodeName) !== void 0) guitarTechniques.push({ kind });
+      for (const node of [child(technical, nodeName), ...nodeName === "slide" ? [child(notations, "slide")] : []]) {
+        if (node !== void 0) addGuitarTechnique(guitarTechniques, parseGuitarTechniqueNode(node, kind));
+      }
     }
     return {
       ...string2 === void 0 ? {} : { string: positive(string2, 1) },
@@ -22763,7 +23863,9 @@ var MSharingNotationEngine = (() => {
     if (parsedPitch === void 0) return void 0;
     const instrumentId = attribute(child(note, "instrument"), "id");
     const midiUnpitched = child(note, "unpitched") === void 0 || instrumentId === void 0 ? void 0 : midiUnpitchedByInstrument?.get(instrumentId);
+    const noteheadElement = child(note, "notehead");
     const explicitNotehead = textAt(note, "notehead");
+    const noteheadParentheses = attribute(noteheadElement, "parentheses") === "yes";
     if (explicitNotehead !== void 0 && !SUPPORTED_NOTEHEADS.has(explicitNotehead)) {
       diagnostics.push({ code: "UNSUPPORTED_NOTEHEAD", severity: "warning", message: `MusicXML notehead ${explicitNotehead} is outside the bounded set` });
     }
@@ -22801,6 +23903,9 @@ var MSharingNotationEngine = (() => {
     const cue = child(note, "cue") !== void 0;
     const noteSize = parseNoteSize(note);
     const technical = parseTechnical(note);
+    const guitarTechniques = [...technical.guitarTechniques ?? []];
+    if (noteheadParentheses) addGuitarTechnique(guitarTechniques, { kind: "ghost-note" });
+    if ((explicitNotehead === "x" || explicitNotehead === "x-open") && child(note, "unpitched") === void 0) addGuitarTechnique(guitarTechniques, { kind: "dead-note" });
     const accidentalDisplay = parseAccidentalDisplay(note);
     return makeNote({
       id,
@@ -22823,6 +23928,7 @@ var MSharingNotationEngine = (() => {
       ...glissando === void 0 ? {} : { glissando },
       ...stem === "up" || stem === "down" ? { stem } : {},
       ...notehead === void 0 ? {} : { notehead },
+      ...noteheadParentheses ? { noteheadParentheses: true } : {},
       ...beam === void 0 ? {} : { beam },
       ...cue ? { cue: true } : {},
       ...noteSize === void 0 ? {} : { noteSize },
@@ -22831,7 +23937,7 @@ var MSharingNotationEngine = (() => {
       ...technical.string === void 0 ? {} : { string: technical.string },
       ...technical.fret === void 0 ? {} : { fret: technical.fret },
       ...technical.fingering === void 0 ? {} : { fingering: technical.fingering },
-      ...technical.guitarTechniques === void 0 ? {} : { guitarTechniques: technical.guitarTechniques },
+      ...guitarTechniques.length === 0 ? {} : { guitarTechniques },
       ...accidentalDisplay === void 0 ? {} : { accidentalDisplay }
     });
   }
@@ -22856,6 +23962,7 @@ var MSharingNotationEngine = (() => {
         soundingPitches: [existing.soundingPitch, next.soundingPitch],
         toneTies: [existing.tie, next.tie],
         toneNoteheads: [existing.notehead, next.notehead],
+        toneNoteheadParentheses: [existing.noteheadParentheses, next.noteheadParentheses],
         toneStrings: [existing.string, next.string],
         toneFrets: [existing.fret, next.fret],
         toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
@@ -22890,6 +23997,7 @@ var MSharingNotationEngine = (() => {
         soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
         toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
         toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
+        toneNoteheadParentheses: [...existing.tones.map((tone) => tone.noteheadParentheses), next.noteheadParentheses],
         toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
         toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
         toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
@@ -23521,18 +24629,28 @@ var MSharingNotationEngine = (() => {
     const filename = options.filename?.toLowerCase() ?? "";
     if (data.byteLength > maxBytes) return { format: "unknown", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
     if (data[0] === 77 && data[1] === 84 && data[2] === 104 && data[3] === 100) return readMidiFile(data, options);
+    const header = new TextDecoder("utf-8", { fatal: false }).decode(data.subarray(0, Math.min(data.length, 31)));
+    if (header.includes("FICHIER GUITAR PRO")) return readGuitarPro(data, options);
     if (data[0] === 80 && data[1] === 75) {
+      if (filename.endsWith(".gpx")) return readGuitarProPackage(data, options, "gpx");
+      if (filename.endsWith(".gp")) return readGuitarProPackage(data, options, "gp");
       if (filename.endsWith(".mscz")) return readMscz(data, options);
       if (filename.endsWith(".mxl")) return readMxl(data, options);
       const archive = unzipBounded(data, {
         ...options.maxArchiveEntries === void 0 ? {} : { maxEntries: options.maxArchiveEntries },
         ...options.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.maxExpandedBytes }
       });
+      if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".gpif"))) {
+        return readGuitarProPackage(data, options);
+      }
       if (!("error" in archive) && Object.keys(archive.files).some((name) => name.toLowerCase().endsWith(".mscx"))) {
         return readMscz(data, options);
       }
       return readMxl(data, options);
     }
+    if (filename.endsWith(".gp3") || filename.endsWith(".gp4") || filename.endsWith(".gp5")) return readGuitarPro(data, options);
+    if (filename.endsWith(".gpx")) return readGuitarProPackage(data, options, "gpx");
+    if (filename.endsWith(".gp")) return readGuitarProPackage(data, options, "gp");
     if (filename.endsWith(".mscz")) return readMscz(data, options);
     if (filename.endsWith(".mxl")) return readMxl(data, options);
     const text = decodeText(data).replace(/^\uFEFF/, "").trimStart();
@@ -24236,6 +25354,7 @@ var MSharingNotationEngine = (() => {
     const measureTicks = measures.map((measure) => ticks(measureDuration2(measure), tpq, diagnostics, `measures[${measure.id}]`));
     const occurrences = measureSequence(measures, measureTicks, maxMeasures, diagnostics);
     const notes = [];
+    const techniqueEvents = [];
     const tempoEvents = [];
     const timeSignatureEvents = [];
     const keySignatureEvents = [];
@@ -24247,6 +25366,32 @@ var MSharingNotationEngine = (() => {
       const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
       return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
     }));
+    const addTechniqueEvents = (event, sourceId, partId, staffNumber, voiceNumber, measureIndex, measureNumber, occurrence, startTick, durationTicks2, stringNumber, fret) => {
+      for (const [index, technique] of (event.kind === "rest" ? [] : event.guitarTechniques ?? []).entries()) {
+        techniqueEvents.push({
+          id: `${sourceId}-technique-${index + 1}`,
+          sourceId,
+          partId,
+          staffNumber,
+          voiceNumber,
+          measureIndex,
+          measureNumber,
+          occurrence,
+          kind: technique.kind,
+          tick: startTick,
+          endTick: startTick + durationTicks2,
+          durationTicks: durationTicks2,
+          ...stringNumber === void 0 ? {} : { string: stringNumber },
+          ...fret === void 0 ? {} : { fret },
+          ...technique.alter === void 0 ? {} : { alter: technique.alter },
+          ...technique.number === void 0 ? {} : { number: technique.number },
+          ...technique.type === void 0 ? {} : { type: technique.type },
+          ...technique.direction === void 0 ? {} : { direction: technique.direction },
+          ...technique.hand === void 0 ? {} : { hand: technique.hand },
+          ...technique.text === void 0 ? {} : { text: technique.text }
+        });
+      }
+    };
     let lastTempo = "";
     let lastTime = "";
     let lastKey = "";
@@ -24347,6 +25492,7 @@ var MSharingNotationEngine = (() => {
                   tieStart: event.tie?.start === true,
                   tieStop: event.tie?.stop === true
                 }, diagnostics);
+                addTechniqueEvents(event, event.id, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, event.string, event.fret);
                 continue;
               }
               for (const [toneIndex, tone] of event.tones.entries()) {
@@ -24369,6 +25515,7 @@ var MSharingNotationEngine = (() => {
                   tieStart: tone.tie?.start === true,
                   tieStop: tone.tie?.stop === true
                 }, diagnostics);
+                addTechniqueEvents(event, `${event.id}-tone-${toneIndex + 1}`, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, tone.string, tone.fret);
               }
             }
           }
@@ -24400,7 +25547,8 @@ var MSharingNotationEngine = (() => {
     const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
     const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
     const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
-    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
+    techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
+    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, ...techniqueEvents.length === 0 ? {} : { techniqueEvents }, tracks, notes, diagnostics };
   }
 
   // src/index.ts

@@ -44,6 +44,23 @@ function compareFractions(left, right) {
   return difference === 0n ? 0 : difference > 0n ? 1 : -1;
 }
 
+// ../../Notation/Notation Engine/dist/pitch.js
+var STEPS = ["C", "D", "E", "F", "G", "A", "B"];
+function pitch(step, alter = 0, octave = 4) {
+  if (!STEPS.includes(step))
+    throw new RangeError(`Unsupported pitch step ${step}`);
+  if (!Number.isInteger(alter) || alter < -2 || alter > 2)
+    throw new RangeError("Pitch alter must be an integer from -2 to 2");
+  if (!Number.isInteger(octave) || octave < -1 || octave > 9)
+    throw new RangeError("Pitch octave must be an integer from -1 to 9");
+  return { step, alter, octave };
+}
+
+// ../../Notation/Notation Engine/dist/build.js
+function makeStringSetup(input) {
+  return { count: input.count, tuning: input.tuning, ...input.capo === void 0 ? {} : { capo: input.capo } };
+}
+
 // ../../Notation/Notation Engine/dist/repeats.js
 function parseEndingNumbers(text) {
   const values = (text ?? "").split(/[,\s]+/).map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0);
@@ -99,6 +116,7 @@ var NOTE_SPACING_BY_DURATION = [
 
 // ../../Notation/Notation Engine/dist/mapping/instruments.js
 var treble = { sign: "G", line: 2 };
+var treble8vb = { sign: "G", line: 2, octaveChange: -1 };
 var alto = { sign: "C", line: 3 };
 var bass = { sign: "F", line: 4 };
 var percussionClef = { sign: "percussion" };
@@ -246,13 +264,33 @@ var NAMED_PROFILES = [
   { pattern: /\b(viola)\b/i, profile: { id: "strings.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
   { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
   { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
-  { pattern: /\b(bass guitar|electric bass|acoustic bass|bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
-  { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
+  { pattern: /\b(bass guitar|electric bass|acoustic bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
+  { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7 } },
   { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-  { pattern: /\b(flute|piccolo|recorder|ocarina)\b/i, profile: { id: "woodwind.flute", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-  { pattern: /\b(clarinet|oboe|bassoon|saxophone|sax)\b/i, profile: { id: "woodwind.reed", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-  { pattern: /\b(trumpet|horn|trombone|tuba|brass)\b/i, profile: { id: "brass.ensemble", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-  { pattern: /\b(drum|drums|kit|percussion|cymbal|snare|hi.?hat|tom)\b/i, profile: { id: DRUM_PROFILE.id, family: DRUM_PROFILE.family, clef: percussionClef, transposeChromatic: 0, transposeDiatonic: 0, percussion: true } }
+  { pattern: /\b(piccolo)\b/i, profile: { id: "woodwind.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
+  { pattern: /\b(bass clarinet)\b/i, profile: { id: "woodwind.bass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
+  { pattern: /\b(clarinet)\b/i, profile: { id: "woodwind.clarinet", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+  { pattern: /\b(soprano sax|soprano saxophone)\b/i, profile: { id: "woodwind.soprano-sax", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+  { pattern: /\b(alto sax|alto saxophone)\b/i, profile: { id: "woodwind.alto-sax", family: "woodwind", clef: treble, transposeChromatic: -9, transposeDiatonic: -5 } },
+  { pattern: /\b(tenor sax|tenor saxophone)\b/i, profile: { id: "woodwind.tenor-sax", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
+  { pattern: /\b(baritone sax|baritone saxophone)\b/i, profile: { id: "woodwind.baritone-sax", family: "woodwind", clef: treble, transposeChromatic: -21, transposeDiatonic: -12 } },
+  { pattern: /\b(bass sax|bass saxophone)\b/i, profile: { id: "woodwind.bass-sax", family: "woodwind", clef: treble, transposeChromatic: -21, transposeDiatonic: -12 } },
+  { pattern: /\b(saxophone|sax)\b/i, profile: { id: "woodwind.sax", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(english horn|cor anglais)\b/i, profile: { id: "woodwind.english-horn", family: "woodwind", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 } },
+  { pattern: /\b(flute|recorder|ocarina)\b/i, profile: { id: "woodwind.flute", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(contrabassoon)\b/i, profile: { id: "woodwind.contrabassoon", family: "woodwind", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
+  { pattern: /\b(bassoon)\b/i, profile: { id: "woodwind.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(oboe)\b/i, profile: { id: "woodwind.oboe", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(bass trombone)\b/i, profile: { id: "brass.bass-trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(trumpet)\b/i, profile: { id: "brass.trumpet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+  { pattern: /\b(trombone)\b/i, profile: { id: "brass.trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(tuba)\b/i, profile: { id: "brass.tuba", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(euphonium|baritone horn)\b/i, profile: { id: "brass.euphonium", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(french horn|horn)\b/i, profile: { id: "brass.horn", family: "brass", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 } },
+  { pattern: /\b(timpani)\b/i, profile: { id: "percussion.timpani", family: "percussion", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(brass)\b/i, profile: { id: "brass.ensemble", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+  { pattern: /\b(drum|drums|kit|percussion|cymbal|snare|hi.?hat|tom)\b/i, profile: { id: DRUM_PROFILE.id, family: DRUM_PROFILE.family, clef: percussionClef, transposeChromatic: 0, transposeDiatonic: 0, percussion: true } },
+  { pattern: /\b(bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } }
 ];
 
 // ../../Notation/Notation Engine/dist/mapping/drums.js
@@ -346,6 +384,29 @@ var DRUM_DISPLAY_XG = {
   33: display("F", 4, void 0, "down"),
   34: display("C", 5, "x", "up")
 };
+
+// ../../Notation/Notation Engine/dist/mapping/string-setup.js
+var string = (step, octave, alter = 0) => pitch(step, alter, octave);
+var GUITAR_STANDARD = makeStringSetup({
+  count: 6,
+  tuning: [string("E", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+});
+var GUITAR_DROP_D = makeStringSetup({
+  count: 6,
+  tuning: [string("D", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+});
+var GUITAR_SEVEN_STRING = makeStringSetup({
+  count: 7,
+  tuning: [string("B", 1), string("E", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+});
+var BASS_FOUR_STRING = makeStringSetup({
+  count: 4,
+  tuning: [string("E", 1), string("A", 1), string("D", 2), string("G", 2)]
+});
+var BASS_FIVE_STRING = makeStringSetup({
+  count: 5,
+  tuning: [string("B", 0), string("E", 1), string("A", 1), string("D", 2), string("G", 2)]
+});
 
 // ../../Notation/Notation Engine/dist/playback/dynamics.js
 var DYNAMIC_VELOCITY = {
@@ -620,6 +681,7 @@ function buildPlaybackTimeline(score, options = {}) {
   const measureTicks = measures.map((measure) => ticks(measureDuration(measure), tpq, diagnostics, `measures[${measure.id}]`));
   const occurrences = measureSequence(measures, measureTicks, maxMeasures, diagnostics);
   const notes = [];
+  const techniqueEvents = [];
   const tempoEvents = [];
   const timeSignatureEvents = [];
   const keySignatureEvents = [];
@@ -631,6 +693,32 @@ function buildPlaybackTimeline(score, options = {}) {
     const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
     return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
   }));
+  const addTechniqueEvents = (event, sourceId, partId, staffNumber, voiceNumber, measureIndex, measureNumber, occurrence, startTick, durationTicks2, stringNumber, fret) => {
+    for (const [index, technique] of (event.kind === "rest" ? [] : event.guitarTechniques ?? []).entries()) {
+      techniqueEvents.push({
+        id: `${sourceId}-technique-${index + 1}`,
+        sourceId,
+        partId,
+        staffNumber,
+        voiceNumber,
+        measureIndex,
+        measureNumber,
+        occurrence,
+        kind: technique.kind,
+        tick: startTick,
+        endTick: startTick + durationTicks2,
+        durationTicks: durationTicks2,
+        ...stringNumber === void 0 ? {} : { string: stringNumber },
+        ...fret === void 0 ? {} : { fret },
+        ...technique.alter === void 0 ? {} : { alter: technique.alter },
+        ...technique.number === void 0 ? {} : { number: technique.number },
+        ...technique.type === void 0 ? {} : { type: technique.type },
+        ...technique.direction === void 0 ? {} : { direction: technique.direction },
+        ...technique.hand === void 0 ? {} : { hand: technique.hand },
+        ...technique.text === void 0 ? {} : { text: technique.text }
+      });
+    }
+  };
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -738,6 +826,7 @@ function buildPlaybackTimeline(score, options = {}) {
                 tieStart: event.tie?.start === true,
                 tieStop: event.tie?.stop === true
               }, diagnostics);
+              addTechniqueEvents(event, event.id, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, event.string, event.fret);
               continue;
             }
             for (const [toneIndex, tone] of event.tones.entries()) {
@@ -760,6 +849,7 @@ function buildPlaybackTimeline(score, options = {}) {
                 tieStart: tone.tie?.start === true,
                 tieStop: tone.tie?.stop === true
               }, diagnostics);
+              addTechniqueEvents(event, `${event.id}-tone-${toneIndex + 1}`, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, tone.string, tone.fret);
             }
           }
         }
@@ -791,7 +881,8 @@ function buildPlaybackTimeline(score, options = {}) {
   const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
   const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
   const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
+  techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, ...techniqueEvents.length === 0 ? {} : { techniqueEvents }, tracks, notes, diagnostics };
 }
 
 // node_modules/stb-vorbis/dist/index.js
@@ -955,31 +1046,31 @@ var IndexedByteArray = class extends Uint8Array {
   }
 };
 function readBinaryString(dataArray, bytes = dataArray.length, offset = 0) {
-  let string = "";
+  let string2 = "";
   for (let i = 0; i < bytes; i++) {
     const byte = dataArray[offset + i];
-    if (byte === 0) return string;
-    string += String.fromCharCode(byte);
+    if (byte === 0) return string2;
+    string2 += String.fromCharCode(byte);
   }
-  return string;
+  return string2;
 }
 function readBinaryStringIndexed(dataArray, bytes) {
   const startIndex = dataArray.currentIndex;
   dataArray.currentIndex += bytes;
   return readBinaryString(dataArray, bytes, startIndex);
 }
-function getStringBytes(string, addZero = false, ensureEven = false) {
-  let len = string.length;
+function getStringBytes(string2, addZero = false, ensureEven = false) {
+  let len = string2.length;
   if (addZero) len++;
   if (ensureEven && len % 2 !== 0) len++;
   const arr = new IndexedByteArray(len);
-  writeBinaryStringIndexed(arr, string);
+  writeBinaryStringIndexed(arr, string2);
   return arr;
 }
-function writeBinaryStringIndexed(outArray, string, padLength = 0) {
-  if (padLength > 0 && string.length > padLength) string = string.slice(0, padLength);
-  for (let i = 0; i < string.length; i++) outArray[outArray.currentIndex++] = string.charCodeAt(i);
-  if (padLength > string.length) for (let i = 0; i < padLength - string.length; i++) outArray[outArray.currentIndex++] = 0;
+function writeBinaryStringIndexed(outArray, string2, padLength = 0) {
+  if (padLength > 0 && string2.length > padLength) string2 = string2.slice(0, padLength);
+  for (let i = 0; i < string2.length; i++) outArray[outArray.currentIndex++] = string2.charCodeAt(i);
+  if (padLength > string2.length) for (let i = 0; i < padLength - string2.length; i++) outArray[outArray.currentIndex++] = 0;
   return outArray;
 }
 function readVariableLengthQuantity(midiByteArray) {
@@ -2548,10 +2639,10 @@ var MIDIPatchTools = class MIDIPatchTools2 {
   * Gets {@link MIDIPatch} from a given string.
   * @param string The string in the {@link MIDIPatchTools.toMIDIString} format.
   */
-  static fromMIDIString(string) {
-    const parts = string.split(":");
-    if (string.startsWith("DRUM")) {
-      if (parts.length !== 4 && parts.length !== 2) throw new Error(`Invalid MIDI string: ${string}`);
+  static fromMIDIString(string2) {
+    const parts = string2.split(":");
+    if (string2.startsWith("DRUM")) {
+      if (parts.length !== 4 && parts.length !== 2) throw new Error(`Invalid MIDI string: ${string2}`);
       const long = parts.length === 4;
       return {
         bankMSB: long ? Number.parseInt(parts[1]) : 0,
@@ -2560,7 +2651,7 @@ var MIDIPatchTools = class MIDIPatchTools2 {
         isGMGSDrum: true
       };
     }
-    if (parts.length !== 3) throw new Error(`Invalid MIDI string: ${string}`);
+    if (parts.length !== 3) throw new Error(`Invalid MIDI string: ${string2}`);
     return {
       bankLSB: Number.parseInt(parts[0]),
       bankMSB: Number.parseInt(parts[1]),
@@ -2582,13 +2673,13 @@ var MIDIPatchTools = class MIDIPatchTools2 {
   * Gets {@link MIDIPatchFull} from a given string.
   * @param string The string in the {@link MIDIPatchTools.toFullMIDIString} format.
   */
-  static fromFullMIDIString(string) {
-    const firstSpace = string.indexOf(" ");
-    const secondSpace = string.indexOf(" ", firstSpace + 1);
-    if (firstSpace === -1 || secondSpace === -1) throw new Error(`Invalid named MIDI string: ${string}`);
-    const midiPart = string.slice(0, firstSpace);
-    const drumMode = string.slice(firstSpace + 1, secondSpace);
-    const name = string.slice(Math.max(0, secondSpace + 1));
+  static fromFullMIDIString(string2) {
+    const firstSpace = string2.indexOf(" ");
+    const secondSpace = string2.indexOf(" ", firstSpace + 1);
+    if (firstSpace === -1 || secondSpace === -1) throw new Error(`Invalid named MIDI string: ${string2}`);
+    const midiPart = string2.slice(0, firstSpace);
+    const drumMode = string2.slice(firstSpace + 1, secondSpace);
+    const name = string2.slice(Math.max(0, secondSpace + 1));
     return {
       ...MIDIPatchTools2.fromMIDIString(midiPart),
       isDrum: drumMode === "D",
@@ -22658,7 +22749,7 @@ var VELOCITY_BY_DYNAMIC = {
 function rationalToNumber(value) {
   return value.numerator / value.denominator;
 }
-function pitchToMidi(pitch2, transposition) {
+function pitchToMidi2(pitch2, transposition) {
   const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   return 12 * (pitch2.octave + 1) + (semitones[pitch2.step] ?? 0) + pitch2.alter + transposition;
 }
@@ -23127,6 +23218,33 @@ function buildPlaybackEventsFromTimeline(score, options) {
       }
     }
   }
+  const techniquesBySource = /* @__PURE__ */ new Map();
+  for (const technique of timeline.techniqueEvents ?? []) {
+    const list = techniquesBySource.get(technique.sourceId) ?? [];
+    list.push(technique);
+    techniquesBySource.set(technique.sourceId, list);
+  }
+  const techniquePlayback = (sourceId, durationSeconds, velocity) => {
+    const techniques = techniquesBySource.get(sourceId) ?? [];
+    let nextDuration = durationSeconds;
+    let nextVelocity = velocity;
+    for (const technique of techniques) {
+      if (technique.kind === "dead-note") {
+        nextDuration = Math.min(nextDuration, 0.08);
+        nextVelocity *= 0.45;
+      } else if (technique.kind === "ghost-note") {
+        nextVelocity *= 0.6;
+      } else if (technique.kind === "palm-mute") {
+        nextVelocity *= 0.55;
+      } else if (technique.kind === "let-ring") {
+        nextDuration = Math.max(nextDuration, Math.min(4, nextDuration * 1.5));
+      } else if (technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "slide" || technique.kind === "tap") {
+        if (technique.type === "stop")
+          nextVelocity *= 0.7;
+      }
+    }
+    return { durationSeconds: nextDuration, velocity: Math.max(0.05, Math.min(1, nextVelocity)) };
+  };
   const events = [];
   for (const note of timeline.notes) {
     const part = partById.get(note.partId);
@@ -23152,8 +23270,9 @@ function buildPlaybackEventsFromTimeline(score, options) {
     const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
     const rollOffset = arpeggio === void 0 ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
     const pushTone = (player, eventId, timeSeconds2, durationSeconds, noteVelocity) => {
-      events.push({ type: "note-on", partId: player.partId, eventId, channel, program, ...bank === void 0 ? {} : { bank }, ...volume === void 0 ? {} : { volume }, ...pan === void 0 ? {} : { pan }, midiNote: player.midiNote, timeSeconds: timeSeconds2, durationSeconds, velocity: noteVelocity });
-      events.push({ type: "note-off", partId: player.partId, eventId, channel, program, ...bank === void 0 ? {} : { bank }, midiNote: player.midiNote, timeSeconds: timeSeconds2 + durationSeconds, durationSeconds, velocity: 0 });
+      const played2 = techniquePlayback(player.sourceId, durationSeconds, noteVelocity);
+      events.push({ type: "note-on", partId: player.partId, eventId, channel, program, ...bank === void 0 ? {} : { bank }, ...volume === void 0 ? {} : { volume }, ...pan === void 0 ? {} : { pan }, midiNote: player.midiNote, timeSeconds: timeSeconds2, durationSeconds: played2.durationSeconds, velocity: played2.velocity });
+      events.push({ type: "note-off", partId: player.partId, eventId, channel, program, ...bank === void 0 ? {} : { bank }, midiNote: player.midiNote, timeSeconds: timeSeconds2 + played2.durationSeconds, durationSeconds: played2.durationSeconds, velocity: 0 });
     };
     if (tremolo?.type === "single") {
       const stepTicks = Math.max(1, timeline.ticksPerQuarter / 2 ** Math.max(1, tremolo.marks));
@@ -23302,6 +23421,39 @@ function buildPlaybackEventsFromTimeline(score, options) {
       events.push({ ...base, type: "pitch-bend", value: Math.max(-1, Math.min(1, performance2.value)) });
     }
   }
+  for (const technique of timeline.techniqueEvents ?? []) {
+    const part = partById.get(technique.partId);
+    if (part === void 0)
+      continue;
+    const instrument = instrumentFor(score, part);
+    if (instrument?.percussion === true)
+      continue;
+    const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+    const program = programFor(instrument);
+    const bank = instrument?.midiBank;
+    const base = {
+      partId: part.id,
+      channel,
+      program,
+      ...bank === void 0 ? {} : { bank },
+      midiNote: 0,
+      durationSeconds: 0,
+      velocity: 0
+    };
+    const start = atTick(technique.tick);
+    const end = atTick(technique.endTick);
+    if (technique.kind === "bend" || technique.kind === "whammy-bar") {
+      const value = Math.max(-1, Math.min(1, (technique.alter ?? 1) / 2));
+      events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-start`, value: 0, timeSeconds: start });
+      events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-peak`, value, timeSeconds: Math.min(end, start + 0.12) });
+      events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-end`, value: 0, timeSeconds: end });
+    } else if (technique.kind === "vibrato" && technique.type !== "stop") {
+      const stop = (timeline.techniqueEvents ?? []).find((candidate) => candidate.kind === "vibrato" && candidate.type === "stop" && candidate.partId === technique.partId && (candidate.number ?? 1) === (technique.number ?? 1) && candidate.tick >= technique.tick);
+      const vibratoEnd = stop === void 0 ? end : atTick(stop.endTick);
+      events.push({ ...base, type: "controller-change", eventId: `${technique.id}-start`, controller: 1, value: 64, timeSeconds: start });
+      events.push({ ...base, type: "controller-change", eventId: `${technique.id}-end`, controller: 1, value: 0, timeSeconds: vibratoEnd });
+    }
+  }
   const typeRank = (event) => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
@@ -23363,7 +23515,7 @@ function legacyBuildPlaybackEvents(score, options = {}) {
             const pitches = event.kind === "unpitched" ? [void 0] : eventPitches(event);
             for (const [index, pitch2] of pitches.entries()) {
               const tie = eventTies(event, index);
-              const midiNote = event.kind === "unpitched" ? percussionMidiNote(event, part) : pitchToMidi(pitch2, transposition);
+              const midiNote = event.kind === "unpitched" ? percussionMidiNote(event, part) : pitchToMidi2(pitch2, transposition);
               if (midiNote === void 0) {
                 diagnostics.push({ severity: "warning", code: "UNSUPPORTED_PERCUSSION_MAPPING", message: `Unpitched event ${event.id} has no deterministic General MIDI drum-key mapping`, partId: part.id, eventId: event.id });
                 continue;

@@ -666,6 +666,37 @@ function buildPlaybackEventsFromTimeline(score, options) {
             }
         }
     }
+    const techniquesBySource = new Map();
+    for (const technique of timeline.techniqueEvents ?? []) {
+        const list = techniquesBySource.get(technique.sourceId) ?? [];
+        list.push(technique);
+        techniquesBySource.set(technique.sourceId, list);
+    }
+    const techniquePlayback = (sourceId, durationSeconds, velocity) => {
+        const techniques = techniquesBySource.get(sourceId) ?? [];
+        let nextDuration = durationSeconds;
+        let nextVelocity = velocity;
+        for (const technique of techniques) {
+            if (technique.kind === "dead-note") {
+                nextDuration = Math.min(nextDuration, 0.08);
+                nextVelocity *= 0.45;
+            }
+            else if (technique.kind === "ghost-note") {
+                nextVelocity *= 0.6;
+            }
+            else if (technique.kind === "palm-mute") {
+                nextVelocity *= 0.55;
+            }
+            else if (technique.kind === "let-ring") {
+                nextDuration = Math.max(nextDuration, Math.min(4, nextDuration * 1.5));
+            }
+            else if (technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "slide" || technique.kind === "tap") {
+                if (technique.type === "stop")
+                    nextVelocity *= 0.7;
+            }
+        }
+        return { durationSeconds: nextDuration, velocity: Math.max(0.05, Math.min(1, nextVelocity)) };
+    };
     const events = [];
     for (const note of timeline.notes) {
         const part = partById.get(note.partId);
@@ -693,8 +724,9 @@ function buildPlaybackEventsFromTimeline(score, options) {
         const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
         const rollOffset = arpeggio === undefined ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
         const pushTone = (player, eventId, timeSeconds, durationSeconds, noteVelocity) => {
-            events.push({ type: "note-on", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: player.midiNote, timeSeconds, durationSeconds, velocity: noteVelocity });
-            events.push({ type: "note-off", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: player.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+            const played = techniquePlayback(player.sourceId, durationSeconds, noteVelocity);
+            events.push({ type: "note-on", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: player.midiNote, timeSeconds, durationSeconds: played.durationSeconds, velocity: played.velocity });
+            events.push({ type: "note-off", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: player.midiNote, timeSeconds: timeSeconds + played.durationSeconds, durationSeconds: played.durationSeconds, velocity: 0 });
         };
         if (tremolo?.type === "single") {
             const stepTicks = Math.max(1, timeline.ticksPerQuarter / 2 ** Math.max(1, tremolo.marks));
@@ -824,6 +856,37 @@ function buildPlaybackEventsFromTimeline(score, options) {
         }
         else {
             events.push({ ...base, type: "pitch-bend", value: Math.max(-1, Math.min(1, performance.value)) });
+        }
+    }
+    for (const technique of timeline.techniqueEvents ?? []) {
+        const part = partById.get(technique.partId);
+        if (part === undefined)
+            continue;
+        const instrument = instrumentFor(score, part);
+        if (instrument?.percussion === true)
+            continue;
+        const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+        const program = programFor(instrument);
+        const bank = instrument?.midiBank;
+        const base = {
+            partId: part.id, channel, program,
+            ...(bank === undefined ? {} : { bank }), midiNote: 0, durationSeconds: 0, velocity: 0,
+        };
+        const start = atTick(technique.tick);
+        const end = atTick(technique.endTick);
+        if (technique.kind === "bend" || technique.kind === "whammy-bar") {
+            const value = Math.max(-1, Math.min(1, (technique.alter ?? 1) / 2));
+            events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-start`, value: 0, timeSeconds: start });
+            events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-peak`, value, timeSeconds: Math.min(end, start + 0.12) });
+            events.push({ ...base, type: "pitch-bend", eventId: `${technique.id}-end`, value: 0, timeSeconds: end });
+        }
+        else if (technique.kind === "vibrato" && technique.type !== "stop") {
+            const stop = (timeline.techniqueEvents ?? []).find((candidate) => candidate.kind === "vibrato"
+                && candidate.type === "stop" && candidate.partId === technique.partId
+                && (candidate.number ?? 1) === (technique.number ?? 1) && candidate.tick >= technique.tick);
+            const vibratoEnd = stop === undefined ? end : atTick(stop.endTick);
+            events.push({ ...base, type: "controller-change", eventId: `${technique.id}-start`, controller: 1, value: 64, timeSeconds: start });
+            events.push({ ...base, type: "controller-change", eventId: `${technique.id}-end`, controller: 1, value: 0, timeSeconds: vibratoEnd });
         }
     }
     const typeRank = (event) => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;

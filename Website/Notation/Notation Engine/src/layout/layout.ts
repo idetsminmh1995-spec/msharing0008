@@ -13,7 +13,12 @@ import type {
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
 
-const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = { bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T" };
+const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = {
+  bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", slide: "sl.",
+  "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T",
+  "dead-note": "x", "ghost-note": "( )", "whammy-bar": "whammy",
+};
+const GUITAR_TECHNIQUE_SPANS = new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
 
 const DEFAULT_OPTIONS = {
   pageWidth: 80,
@@ -1008,9 +1013,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
+            const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
-              const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+              const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+              const toneNotehead = harmonic && (statedNotehead === undefined || statedNotehead === "normal") ? "harmonic" : statedNotehead;
+              const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
               const toneGlyph = noteheadGlyphFor(base, toneNotehead);
               const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
               const y = tablature && stringNumber !== undefined
@@ -1024,12 +1032,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 y,
                 bBox: metrics(toneGlyph).bBox,
                 ...(cueScale === 1 ? {} : { scale: cueScale }),
+                ...(toneParentheses === true ? { parentheses: true } : {}),
               };
             });
+            const tabText = (fret: number): string => {
+              const dead = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
+              const ghost = (event.guitarTechniques ?? []).some((technique) => technique.kind === "ghost-note");
+              const value = dead ? "x" : String(fret);
+              return ghost ? `(${value})` : value;
+            };
             const fretTexts: FretTextLayout[] = tablature
               ? event.kind === "note"
-                ? event.fret === undefined ? [] : [{ text: String(event.fret), x, y: noteheads[0]!.y, ...(event.tie?.stop === true ? { tied: true } : {}) }]
-                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: String(tone.fret), x, y: noteheads[index]!.y, ...(tone.tie?.stop === true ? { tied: true } : {}) }])
+                ? event.fret === undefined ? [] : [{ text: tabText(event.fret), x, y: noteheads[0]!.y, ...(event.tie?.stop === true ? { tied: true } : {}) }]
+                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: tabText(tone.fret), x, y: noteheads[index]!.y, ...(tone.tie?.stop === true ? { tied: true } : {}) }])
               : [];
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
@@ -1137,8 +1152,31 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
+              if (technique.kind === "dead-note" || technique.kind === "ghost-note") continue;
+              if (technique.type === "start" || technique.type === "stop") {
+                if (GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
+              }
+              const label = `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+              if (technique.kind === "bend" || technique.kind === "whammy-bar") {
+                const magnitude = Math.max(0.8, Math.min(3, Math.abs(technique.alter ?? 1)));
+                const down = technique.direction === "down" || (technique.alter ?? 0) < 0;
+                const startY = topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
+                marks.push({
+                  kind: "technique", pageIndex, value: label, shape: technique.kind === "bend" ? "bend" : "whammy",
+                  x: x + 0.5, y: startY, x2: x + 1.7, y2: startY - (down ? -1 : 1) * magnitude * lineSpacing, placement: "above",
+                });
+                continue;
+              }
+              if (technique.kind === "vibrato") {
+                marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                continue;
+              }
+              if (technique.kind === "tap") {
+                marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                continue;
+              }
               marks.push({
-                kind: "technique", pageIndex, value: `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`,
+                kind: "technique", pageIndex, value: label,
                 x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above",
               });
             }
@@ -1385,6 +1423,35 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           });
         }
       }
+    }
+    for (const technique of model.guitarTechniques ?? []) {
+      if (technique.type !== "start" || !GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
+      const number = technique.number ?? 1;
+      const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest"
+        && (candidate.guitarTechniques ?? []).some((control) => control.kind === technique.kind && control.type === "stop" && (control.number ?? 1) === number));
+      const target = next === undefined ? undefined : eventLayouts.get(next.event.id);
+      const targetHead = target?.noteheads[0];
+      if (next === undefined || target === undefined || targetHead === undefined) {
+        diagnostics.push({ code: "UNMATCHED_GUITAR_TECHNIQUE_START", severity: "warning", message: `${technique.kind} starting at ${model.id} has no matching stop` });
+      }
+      const x2 = target === undefined ? layout.x + 2 : target.x - 0.4;
+      const y1 = technique.kind === "slide" ? layout.noteheads[0]!.y : Math.min(...layout.noteheads.map((head) => head.y)) - (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
+      const y2 = technique.kind === "slide" ? targetHead?.y ?? y1 : y1;
+      const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : undefined);
+      spans.push({
+        kind: technique.kind as SpanLayout["kind"],
+        ...(spanText === undefined ? {} : { text: spanText }),
+        pageIndex: layout.pageIndex,
+        fromSourceId: model.id,
+        toSourceId: next?.event.id ?? model.id,
+        x1: layout.x + 0.8,
+        y1,
+        x2,
+        y2,
+        height: technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "tap" ? 1.2 : 0,
+        fromSystemIndex: layout.systemIndex,
+        toSystemIndex: target?.systemIndex ?? layout.systemIndex,
+      });
     }
     if (model.tremolo?.type === "start") {
       const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.tremolo?.type === "stop");

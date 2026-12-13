@@ -1,6 +1,6 @@
 import { unzipBounded } from "./zip.js";
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, Direction, Glissando, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
+import type { Clef, Diagnostic, Direction, Glissando, GuitarTechnique, GuitarTechniqueKind, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -124,6 +124,21 @@ const ARTICULATION_NAMES: Readonly<Record<string, readonly string[]>> = {
   stringsUpBow: ["up-bow"],
 };
 
+const MUSESCORE_GUITAR_TECHNIQUES: Readonly<Record<string, GuitarTechniqueKind>> = {
+  hammeron: "hammer-on", hammer: "hammer-on", pulloff: "pull-off", pull: "pull-off",
+  palmmute: "palm-mute", pm: "palm-mute", letring: "let-ring", vibrato: "vibrato",
+  harmonic: "harmonic", harmonics: "harmonic", tap: "tap", deadnote: "dead-note",
+  ghostnote: "ghost-note", slide: "slide", bend: "bend", whammy: "whammy-bar", whammybar: "whammy-bar",
+};
+
+function parseGuitarTechniques(element: XmlElement): GuitarTechnique[] {
+  return children(element, "Articulation").flatMap((articulation) => {
+    const subtype = textOf(child(articulation, "subtype")).replace(/(Above|Below)$/i, "").replace(/[^a-z]/gi, "").toLowerCase();
+    const kind = MUSESCORE_GUITAR_TECHNIQUES[subtype];
+    return kind === undefined ? [] : [{ kind }];
+  });
+}
+
 function parseArticulations(element: XmlElement): readonly { readonly name: string; readonly placement?: VerticalPlacement }[] {
   return children(element, "Articulation").flatMap((articulation) => {
     const subtype = textOf(child(articulation, "subtype"));
@@ -174,6 +189,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   }
   const lyrics = [...parseLyrics(element), ...notes.flatMap(parseLyrics)];
   const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
+  const guitarTechniques = [...parseGuitarTechniques(element), ...notes.flatMap(parseGuitarTechniques)];
   const articulations = articulationData.map((articulation) => articulation.name);
   const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === undefined ? [] : [[articulation.name, articulation.placement]]));
   const toneTies = notes.map((note) => parseTie(note, tieIds));
@@ -234,6 +250,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
       ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
       ...(glissando === undefined ? {} : { glissando }),
+      ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
       ...(grace ? { grace: true } : {}),
     });
   }
@@ -248,6 +265,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
     ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
     ...(glissando === undefined ? {} : { glissando }),
+    ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
     ...(grace ? { grace: true } : {}),
   });
 }
