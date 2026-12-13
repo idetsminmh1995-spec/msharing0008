@@ -195,6 +195,27 @@ test("clef octave changes use the octave clef glyphs", () => {
   }
 });
 
+test("clef octave changes shift the staff reference by an octave", () => {
+  const plain = makeClef("G", 2);
+  const lower = makeClef("G", 2, -1);
+  const upper = makeClef("G", 2, 1);
+  assert.equal(staffY(makePitch("C", 0, 4), lower, 10, 4), staffY(makePitch("C", 0, 5), plain, 10, 4));
+  assert.equal(staffY(makePitch("C", 0, 4), upper, 10, 4), staffY(makePitch("C", 0, 3), plain, 10, 4));
+});
+
+test("a guitar clef draws the octave glyph and places notes in written octave", () => {
+  const clef = makeClef("G", 2, -1);
+  const measure = makeMeasure({
+    id: "guitar-octave", number: "1",
+    attributes: makeAttributes({ clef, key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "guitar-v", number: 1, events: [makeNote({ id: "guitar-n", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 2) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "guitar-p", name: "Guitar", staves: [staff("guitar-s", 1, [measure], clef)] })]));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "clef" && symbol.glyphName === "gClef8vb"));
+  const head = result.events[0].noteheads[0];
+  assert.equal(head.y, staffY(makePitch("E", 0, 3), makeClef("G", 2), result.staves[0].y, result.staves[0].height));
+});
+
 test("beams, ties, slurs, articulations, dynamics, and lyrics are laid out", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

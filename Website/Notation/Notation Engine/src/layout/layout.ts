@@ -84,14 +84,27 @@ function rhythmicWidth(onsets: readonly Fraction[], length: Fraction, minimum: n
   return total;
 }
 
+function samePitchForClef(left: Pitch, right: Pitch): boolean {
+  return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+}
+
+/** A sounding pitch uses the clef's octave shift; a written pitch already includes it. */
+function clefForPitchBasis(clef: Clef | undefined, pitch: Pitch, soundingPitch: Pitch): Clef | undefined {
+  if (clef?.octaveChange === undefined || clef.octaveChange === 0) return clef;
+  return samePitchForClef(pitch, soundingPitch) ? clef : { sign: clef.sign, ...(clef.line === undefined ? {} : { line: clef.line }) };
+}
+
 function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staffTop: number, staffHeight: number): number {
   let top = Number.POSITIVE_INFINITY;
   if (measure === undefined) return top;
   for (const voice of measure.voices) {
     for (const event of voice.events) {
       if (event.kind === "rest") continue;
-      const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
-      for (const value of pitches) top = Math.min(top, staffY(value, clef, staffTop, staffHeight));
+      if (event.kind === "note") {
+        top = Math.min(top, staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), staffTop, staffHeight));
+      } else {
+        for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
+      }
     }
   }
   return top;
@@ -989,9 +1002,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
               const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
               const toneGlyph = noteheadGlyphFor(base, toneNotehead);
+              const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
               const y = tablature && stringNumber !== undefined
                 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
-                : staffY(pitchValue, clef, staffTop, staffHeight);
+                : staffY(pitchValue, toneClef, staffTop, staffHeight);
               return {
                 sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -1029,18 +1043,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
               dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
             }
-            const accidentalTones: { pitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = event.kind === "note"
-              ? [{ pitch: event.pitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
+            const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = event.kind === "note"
+              ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
               : event.kind === "chord"
-                ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }))
+                ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }))
                 : [];
             const accidentals: AccidentalLayout[] = [];
             const accidentalColumns: number[] = [];
-            for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, staffHeight) - staffY(right.pitch, clef, staffTop, staffHeight))) {
+            const accidentalY = (tone: { readonly pitch: Pitch; readonly soundingPitch: Pitch }): number => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
+            for (const tone of [...accidentalTones].sort((left, right) => accidentalY(left) - accidentalY(right))) {
               if (accidentalNeeds.get(tone.sourceId) !== true) continue;
               const glyphName = accidentalGlyph(tone.pitch.alter);
               if (glyphName === undefined) continue;
-              const toneY = staffY(tone.pitch, clef, staffTop, staffHeight);
+              const toneY = accidentalY(tone);
               let column = 0;
               while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < 2 * lineSpacing) column += 1;
               accidentalColumns[column] = toneY;

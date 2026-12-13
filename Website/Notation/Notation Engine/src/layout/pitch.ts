@@ -14,7 +14,7 @@ function clefBottomDiatonic(clef: Clef | undefined): number {
   const statedLine = clef?.line;
   const line = statedLine !== undefined && statedLine > 0 ? statedLine : (sign === "F" ? 4 : sign === "C" ? 3 : 2);
   const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
-  return reference - 2 * (line - 1);
+  return reference - 2 * (line - 1) + 7 * (clef?.octaveChange ?? 0);
 }
 
 /** Vertical staff position in staff spaces above the bottom line. */

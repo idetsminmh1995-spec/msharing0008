@@ -1977,9 +1977,14 @@ layout but the wrong SMuFL glyph (or no glyph) was drawn:
   whole X used the black X.
 - **TAB clef.** A four-line TAB staff draws `4stringTabClef`; a six-line staff
   keeps `6stringTabClef`. The clef is vertically centred for any line count.
-- **Octave clefs.** `<clef-octave-change>` now selects `gClef8vb`/`gClef8va`/
+- **Octave clefs.** `<clef-octave-change>` selects `gClef8vb`/`gClef8va`/
   `gClef15mb`/`gClef15ma`, `fClef8vb`/`fClef8va`/`fClef15mb`/`fClef15ma` and
-  `cClef8vb`; a plain clef keeps the plain glyph.
+  `cClef8vb`; a plain clef keeps the plain glyph. The same octave now moves
+  the staff reference, so a sounding pitch is drawn in the written octave
+  (guitar's G2 8vb maps sounding E2 to written E3). A pitch that already
+  differs from its sounding pitch is written notation and is not shifted a
+  second time. The guitar profile defaults to G2 8vb, and MuseScore reads its
+  written `clefType` before `concertClefType` so the printed 8 is not lost.
 - **Accidentals.** Pitch alterations ±3 now draw `accidentalTripleSharp`/
   `accidentalTripleFlat`. Below-staff breath marks and caesuras now have their
   glyphs in the below map.
@@ -1990,7 +1995,7 @@ accidentals.
 
 This continues the P0 semantic audit; score authoring and editing remain Writer
 Engine responsibilities. `FORMAT_SUPPORT.md` and `API.md` state the supported
-subset. Verification: `npm run verify` passes **242/242** Engine tests;
+subset. Verification: `npm run verify` passes **252/252** Engine tests;
 `test-create-video-browser` and `test-notation-open-browser` pass.
 
 ### 2026-12-13 — mapping accuracy audit (meter, noteheads, clefs, instruments)
@@ -2018,12 +2023,14 @@ reader or mapping test:
 - **Clefs.** A `none` clef no longer asks for a missing `none` glyph: layout
   emits no clef symbol and no `MISSING_GLYPH` diagnostic. MuseScore C-clefs
   keep their stated line, an absent octave is normalised to `undefined`, and
-  `concertClefType` is preferred over `clefType`.
+  the written `clefType` is preferred over `concertClefType`, with the latter
+  used only when no written clef is present.
 - **Instrument mapping.** Named and GM-program profiles now carry the
   written→sounding transposition and clef for bass/guitar/contrabass,
   piccolo, clarinet, the saxophone family (including bass sax), horn, trumpet
   and muted trumpet. Trombone, tuba, euphonium and timpani default to bass
-  clef. Mapping still never changes drawn pitch or playback.
+  clef. Mapping never changes sounding pitch or playback; a profile's octave
+  clef is a display convention and only affects the staff reference.
 - **Unmeasured tremolo.** `<tremolo>0</tremolo>` is preserved as zero marks
   and draws `unmeasuredTremolo`; measured marks above five use the five-beam
   glyph instead of asking for a missing `tremolo6`–`tremolo8`.

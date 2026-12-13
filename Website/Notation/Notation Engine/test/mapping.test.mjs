@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DRUM_DISPLAY, GM_PROGRAM_NAMES, accidentalGlyph, buildPlaybackTimeline, drumDisplayFor, drumKeyForPitch, layoutScore,
-  midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml,
+  midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml, staffY,
 } from "../dist/index.js";
 
 function midiFile(overrides = {}) {
@@ -42,6 +42,7 @@ test("GM program profiles choose names, clefs, and written transposition", () =>
   assert.equal(profileForInstrumentName("Bass Drum")?.percussion, true);
   assert.equal(profileForInstrumentName("Piccolo")?.transposeChromatic, 12);
   assert.equal(profileForInstrumentName("Bass Guitar")?.transposeChromatic, -12);
+  assert.equal(profileForInstrumentName("Guitar")?.clef.octaveChange, -1);
   assert.equal(profileForInstrumentName("Bass")?.transposeChromatic, -12);
 });
 
@@ -207,6 +208,14 @@ test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   assert.equal(event.soundingPitch.octave, 3);
   const timeline = buildPlaybackTimeline(score);
   assert.equal(timeline.notes[0].midiNote, 48);
+});
+
+test("a MIDI guitar keeps written note positions under its octave clef", () => {
+  const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
+  const layout = layoutScore(score);
+  const staff = layout.staves[0];
+  const written = score.parts[0].staves[0].measures[0].voices[0].events[0].pitch;
+  assert.equal(layout.events[0].noteheads[0].y, staffY(written, { sign: "G", line: 2 }, staff.y, staff.height));
 });
 
 test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {

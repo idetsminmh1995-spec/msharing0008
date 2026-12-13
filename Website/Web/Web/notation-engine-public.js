@@ -17098,7 +17098,7 @@ var MSharingNotationEngine = (() => {
     const statedLine = clef?.line;
     const line2 = statedLine !== void 0 && statedLine > 0 ? statedLine : sign === "F" ? 4 : sign === "C" ? 3 : 2;
     const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
-    return reference - 2 * (line2 - 1);
+    return reference - 2 * (line2 - 1) + 7 * (clef?.octaveChange ?? 0);
   }
   function staffStep(value, clef) {
     return (diatonicIndex(value) - clefBottomDiatonic(clef)) * 0.5;
@@ -17392,14 +17392,24 @@ var MSharingNotationEngine = (() => {
     }
     return total;
   }
+  function samePitchForClef(left, right) {
+    return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+  }
+  function clefForPitchBasis(clef, pitch2, soundingPitch) {
+    if (clef?.octaveChange === void 0 || clef.octaveChange === 0) return clef;
+    return samePitchForClef(pitch2, soundingPitch) ? clef : { sign: clef.sign, ...clef.line === void 0 ? {} : { line: clef.line } };
+  }
   function topmostNoteY(measure, clef, staffTop, staffHeight) {
     let top = Number.POSITIVE_INFINITY;
     if (measure === void 0) return top;
     for (const voice of measure.voices) {
       for (const event of voice.events) {
         if (event.kind === "rest") continue;
-        const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
-        for (const value of pitches) top = Math.min(top, staffY(value, clef, staffTop, staffHeight));
+        if (event.kind === "note") {
+          top = Math.min(top, staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), staffTop, staffHeight));
+        } else {
+          for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
+        }
       }
     }
     return top;
@@ -18308,7 +18318,8 @@ var MSharingNotationEngine = (() => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
                 const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
                 const toneGlyph = noteheadGlyphFor(base, toneNotehead);
-                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, clef, staffTop, staffHeight);
+                const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index].pitch, event.tones[index].soundingPitch);
+                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
                 return {
                   sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                   pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -18340,14 +18351,15 @@ var MSharingNotationEngine = (() => {
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 dots.push({ glyphName: "augmentationDot", x: x2 + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0].y });
               }
-              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
+              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
               const accidentals = [];
               const accidentalColumns = [];
-              for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, staffHeight) - staffY(right.pitch, clef, staffTop, staffHeight))) {
+              const accidentalY = (tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
+              for (const tone of [...accidentalTones].sort((left, right) => accidentalY(left) - accidentalY(right))) {
                 if (accidentalNeeds.get(tone.sourceId) !== true) continue;
                 const glyphName = accidentalGlyph(tone.pitch.alter);
                 if (glyphName === void 0) continue;
-                const toneY = staffY(tone.pitch, clef, staffTop, staffHeight);
+                const toneY = accidentalY(tone);
                 let column = 0;
                 while (accidentalColumns[column] !== void 0 && Math.abs(accidentalColumns[column] - toneY) < 2 * lineSpacing) column += 1;
                 accidentalColumns[column] = toneY;
@@ -19666,6 +19678,7 @@ var MSharingNotationEngine = (() => {
 
   // src/mapping/instruments.ts
   var treble = { sign: "G", line: 2 };
+  var treble8vb = { sign: "G", line: 2, octaveChange: -1 };
   var alto = { sign: "C", line: 3 };
   var bass = { sign: "F", line: 4 };
   var percussionClef = { sign: "percussion" };
@@ -19682,7 +19695,7 @@ var MSharingNotationEngine = (() => {
     { id: "piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [0, 7] },
     { id: "chromatic-percussion", family: "percussion", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [8, 15] },
     { id: "organ", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [16, 23] },
-    { id: "guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
+    { id: "guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
     { id: "bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7, programs: [32, 39] },
     { id: "strings", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [40, 47] },
     { id: "ensemble", family: "ensemble", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [48, 55] },
@@ -19832,7 +19845,7 @@ var MSharingNotationEngine = (() => {
     { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(bass guitar|electric bass|acoustic bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
-    { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(piccolo)\b/i, profile: { id: "woodwind.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
     { pattern: /\b(bass clarinet)\b/i, profile: { id: "woodwind.bass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
@@ -21271,7 +21284,7 @@ var MSharingNotationEngine = (() => {
   }
   function parseClef2(element) {
     if (element === void 0) return void 0;
-    const type = (textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"))).toUpperCase();
+    const type = (textOf(child(element, "clefType")) || textOf(child(element, "concertClefType"))).toUpperCase();
     if (type.length === 0) return void 0;
     if (type.startsWith("TAB")) return makeClef("TAB");
     if (type.startsWith("PERC")) return makeClef("percussion");

@@ -58,7 +58,7 @@ function notePitch(note: XmlElement): Pitch | undefined {
 
 function parseClef(element: XmlElement | undefined): Clef | undefined {
   if (element === undefined) return undefined;
-  const type = (textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"))).toUpperCase();
+  const type = (textOf(child(element, "clefType")) || textOf(child(element, "concertClefType"))).toUpperCase();
   if (type.length === 0) return undefined;
   if (type.startsWith("TAB")) return makeClef("TAB");
   if (type.startsWith("PERC")) return makeClef("percussion");

@@ -11,6 +11,7 @@ export interface InstrumentProfile {
 }
 
 const treble: Clef = { sign: "G", line: 2 };
+const treble8vb: Clef = { sign: "G", line: 2, octaveChange: -1 };
 const alto: Clef = { sign: "C", line: 3 };
 const bass: Clef = { sign: "F", line: 4 };
 const percussionClef: Clef = { sign: "percussion" };
@@ -38,7 +39,7 @@ const FAMILIES: readonly ProfileFamily[] = [
   { id: "piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [0, 7] },
   { id: "chromatic-percussion", family: "percussion", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [8, 15] },
   { id: "organ", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [16, 23] },
-  { id: "guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
+  { id: "guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
   { id: "bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7, programs: [32, 39] },
   { id: "strings", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [40, 47] },
   { id: "ensemble", family: "ensemble", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [48, 55] },
@@ -94,7 +95,7 @@ const NAMED_PROFILES: readonly { readonly pattern: RegExp; readonly profile: Omi
   { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
   { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
   { pattern: /\b(bass guitar|electric bass|acoustic bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
-  { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
+  { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7 } },
   { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
   { pattern: /\b(piccolo)\b/i, profile: { id: "woodwind.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
   { pattern: /\b(bass clarinet)\b/i, profile: { id: "woodwind.bass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },

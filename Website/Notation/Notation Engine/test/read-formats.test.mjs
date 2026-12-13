@@ -135,6 +135,12 @@ test("MuseScore clef types keep C-clef lines and octave changes", () => {
   assert.deepEqual(measures[2].attributes.clef, { sign: "G", line: 2, octaveChange: 1 });
 });
 
+test("MuseScore prefers the written clef over the concert clef", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><Clef><clefType>G8vb</clefType><concertClefType>G</concertClefType></Clef><voice><Chord><durationType>quarter</durationType><Note><pitch>40</pitch><tpc>18</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const clef = readMuseScore(source).score.parts[0].staves[0].measures[0].attributes.clef;
+  assert.deepEqual(clef, { sign: "G", line: 2, octaveChange: -1 });
+});
+
 test("MuseScore reads composer metadata", () => {
   const source = `<?xml version="1.0"?><museScore><Score><metaTag name="workTitle">Title</metaTag><metaTag name="composer">Composer</metaTag><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
   const result = readMuseScore(source);
