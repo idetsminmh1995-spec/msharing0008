@@ -206,6 +206,13 @@ export function validateScore(score: unknown): readonly Diagnostic[] {
     if (!validator.id(part.id, `${partPath}.id`)) continue;
     if (!isNonEmptyString(part.name)) validator.add("MISSING_PART_NAME", "Part name is required", `${partPath}.name`);
     if (part.instrumentId !== undefined && !validator.instrumentIds.has(part.instrumentId)) validator.add("BROKEN_INSTRUMENT_REFERENCE", "Part instrumentId is not declared", `${partPath}.instrumentId`);
+    if (part.stringSetup !== undefined) {
+      const setup = part.stringSetup;
+      if (!Number.isInteger(setup.count) || setup.count < 1 || setup.count > 24) validator.add("INVALID_STRING_SETUP", "String setup count must be an integer from 1 to 24", `${partPath}.stringSetup.count`);
+      if (!Array.isArray(setup.tuning) || setup.tuning.length !== setup.count) validator.add("INVALID_STRING_SETUP", "String setup tuning must list one pitch per string", `${partPath}.stringSetup.tuning`);
+      else for (const [toneIndex, tone] of setup.tuning.entries()) validator.pitch(tone, `${partPath}.stringSetup.tuning[${toneIndex}]`);
+      if (setup.capo !== undefined && (!Number.isInteger(setup.capo) || setup.capo < 0 || setup.capo > 24)) validator.add("INVALID_STRING_SETUP", "String setup capo must be an integer from 0 to 24", `${partPath}.stringSetup.capo`);
+    }
     if (!Array.isArray(part.staves)) {
       validator.add("INVALID_SCORE", "Part.staves must be an array", `${partPath}.staves`);
       continue;

@@ -2183,3 +2183,47 @@ passes now treat TAB as its own presentation:
 Verification: `npm run verify` passes **269/269** Engine tests. The rebuilt
 browser bundle key is `edfe182104ca` in `notation-editor.html` and
 `create-video.html`.
+
+## 2026-12-14 — TAB tuning, capo and automatic string/fret
+
+**Status:** Complete for guitar and bass parts.
+
+A TAB staff can now carry the instrument's own string setup, and a part that
+has no written string/fret gets one from its sounding pitch:
+
+- **`Part.stringSetup`.** A `StringSetup` is `{ count, tuning, capo? }`, with
+  `tuning` ordered low string first in sounding pitch. `makeStringSetup()`
+  builds one; `validateScore()` reports `INVALID_STRING_SETUP` when the count,
+  tuning length or capo is outside the model (1-24 strings, 0-24 capo).
+- **Presets.** `GUITAR_STANDARD`, `GUITAR_DROP_D`, `GUITAR_SEVEN_STRING`,
+  `BASS_FOUR_STRING` and `BASS_FIVE_STRING` cover the requested cases.
+  `resolveStringSetup()` reads names such as `7-string`, `drop D` and
+  `capo 2`, and falls back to the MIDI program (24-31 guitar, 32-39 bass).
+- **MusicXML.** `<staff-details><staff-tuning>` becomes the tuning,
+  `<staff-lines>` the count and `<capo>` the capo. If the first staff has no
+  real tuning (for example a comment-only staff-details block), the first
+  staff that does state one supplies the part. A TAB staff with no stated
+  lines uses the setup's count.
+- **MIDI and ABC.** A guitar/bass track gets its setup from the GM program or
+  the track name; ABC reads `%%MIDI program`, `%%instrument`, `%%guitar` and a
+  guitar/bass `V:` voice name. `finalizeStringFrets()` assigns a playable
+  string and fret to every note and chord tone that has neither, choosing the
+  lowest fret and a distinct string per chord tone. MIDI exposes the result
+  and its diagnostics through `midiToScoreWithDiagnostics()`; `midiToScore()`
+  keeps its `ScoreDocument` return.
+- **Diagnostics.** `STRING_FRET_PITCH_MISMATCH` reports a file's string/fret
+  that does not sound its written pitch (including capo), and
+  `STRING_FRET_OUT_OF_RANGE` reports a string outside the tuning. The note is
+  kept; a recovery never drops the measure.
+- **A staff is as tall as its strings.** In TAB, `layoutScore()` uses
+  `Part.stringSetup.count` when the staff has no explicit line count, so a
+  seven-string part gets seven lines instead of the five-line default.
+- **Transpose stays on its staff.** MusicXML `<transpose number="2">` no
+  longer leaks onto staff 1, and a staff with no transpose is not given
+  staff 1's transpose. The 30-file corpus caught this: the guitar TAB staff
+  was being transposed twice, which made every string/fret look wrong.
+
+Verification: `npm run verify` passes **280/280** Engine tests. The 30-file
+corpus is **30/30 clean** for reader, validation and layout diagnostics. The
+rebuilt browser bundle key is `3c90ce68a5bb` in `notation-editor.html` and
+`create-video.html`.

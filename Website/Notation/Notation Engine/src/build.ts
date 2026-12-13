@@ -4,7 +4,7 @@ import { writtenDurationToFraction, type DurationBase, type TupletRatio, type Wr
 import type {
   AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
-  Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
+  Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
 import { SCHEMA_VERSION } from "./model.js";
 
@@ -14,6 +14,10 @@ export function makePitch(step: Pitch["step"], alter = 0, octave = 4): Pitch {
 
 export function makeWrittenDuration(base: DurationBase, options: { readonly dots?: number; readonly tuplet?: TupletRatio } = {}): WrittenDuration {
   return { base, ...(options.dots === undefined ? {} : { dots: options.dots }), ...(options.tuplet === undefined ? {} : { tuplet: options.tuplet }) };
+}
+
+export function makeStringSetup(input: { readonly count: number; readonly tuning: readonly Pitch[]; readonly capo?: number }): StringSetup {
+  return { count: input.count, tuning: input.tuning, ...(input.capo === undefined ? {} : { capo: input.capo }) };
 }
 
 export function makeInstrument(input: {
@@ -270,8 +274,8 @@ export function makeStaff(input: { readonly id: string; readonly number: number;
   return { id: input.id, number: input.number, ...(input.lines === undefined ? {} : { lines: input.lines }), measures: input.measures };
 }
 
-export function makePart(input: { readonly id: string; readonly name: string; readonly instrumentId?: string; readonly staves: readonly Staff[] }): Part {
-  return { id: input.id, name: input.name, ...(input.instrumentId === undefined ? {} : { instrumentId: input.instrumentId }), staves: input.staves };
+export function makePart(input: { readonly id: string; readonly name: string; readonly instrumentId?: string; readonly stringSetup?: StringSetup; readonly staves: readonly Staff[] }): Part {
+  return { id: input.id, name: input.name, ...(input.instrumentId === undefined ? {} : { instrumentId: input.instrumentId }), ...(input.stringSetup === undefined ? {} : { stringSetup: input.stringSetup }), staves: input.staves };
 }
 
 export function makeScore(input: {

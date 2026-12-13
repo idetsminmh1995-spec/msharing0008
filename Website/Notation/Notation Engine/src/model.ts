@@ -24,6 +24,13 @@ export interface Instrument {
   readonly midiPan?: number;
 }
 
+/** A fretted instrument's open strings, low string first, in sounding pitch. */
+export interface StringSetup {
+  readonly count: number;
+  readonly tuning: readonly Pitch[];
+  readonly capo?: number;
+}
+
 export interface Clef {
   readonly sign: "G" | "F" | "C" | "percussion" | "TAB" | "none";
   readonly line?: number;
@@ -327,6 +334,7 @@ export interface Part {
   readonly id: string;
   readonly name: string;
   readonly instrumentId?: string;
+  readonly stringSetup?: StringSetup;
   readonly staves: readonly Staff[];
 }
 

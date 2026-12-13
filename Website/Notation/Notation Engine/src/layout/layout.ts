@@ -392,7 +392,9 @@ function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
         });
       }
       const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+      const tablature = clefs.some((candidate) => candidate?.sign === "TAB");
+      const lines = staff.lines ?? (tablature ? part.stringSetup?.count ?? 6 : 5);
+      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
     }
   }
   return entries;

@@ -1791,12 +1791,12 @@ var MSharingNotationEngine = (() => {
         Parser.prototype.parseString = function(length) {
           const dataView = this.data;
           const offset = this.offset + this.relativeOffset;
-          let string = "";
+          let string2 = "";
           this.relativeOffset += length;
           for (let i2 = 0; i2 < length; i2++) {
-            string += String.fromCharCode(dataView.getUint8(offset + i2));
+            string2 += String.fromCharCode(dataView.getUint8(offset + i2));
           }
-          return string;
+          return string2;
         };
         Parser.prototype.parseTag = function() {
           return this.parseString(4);
@@ -16241,6 +16241,8 @@ var MSharingNotationEngine = (() => {
   // src/index.ts
   var index_exports = {};
   __export(index_exports, {
+    BASS_FIVE_STRING: () => BASS_FIVE_STRING,
+    BASS_FOUR_STRING: () => BASS_FOUR_STRING,
     BEAT_UNITS: () => BEAT_UNITS,
     BRAVURA_METADATA: () => BRAVURA_METADATA,
     DRUM_DISPLAY: () => DRUM_DISPLAY,
@@ -16248,6 +16250,10 @@ var MSharingNotationEngine = (() => {
     DRUM_PROFILE: () => DRUM_PROFILE,
     DURATION_BASES: () => DURATION_BASES,
     GM_PROGRAM_NAMES: () => GM_PROGRAM_NAMES,
+    GUITAR_DROP_D: () => GUITAR_DROP_D,
+    GUITAR_SEVEN_STRING: () => GUITAR_SEVEN_STRING,
+    GUITAR_STANDARD: () => GUITAR_STANDARD,
+    MAX_AUTO_FRET: () => MAX_AUTO_FRET,
     MissingGlyphError: () => MissingGlyphError,
     PUBLIC_API_VERSION: () => PUBLIC_API_VERSION,
     SCHEMA_VERSION: () => SCHEMA_VERSION,
@@ -16277,6 +16283,7 @@ var MSharingNotationEngine = (() => {
     drumKeyForPitch: () => drumKeyForPitch,
     endingPasses: () => endingPasses,
     endingSpans: () => endingSpans,
+    finalizeStringFrets: () => finalizeStringFrets,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
     fractionEquals: () => fractionEquals,
@@ -16308,11 +16315,14 @@ var MSharingNotationEngine = (() => {
     makeRest: () => makeRest,
     makeScore: () => makeScore,
     makeStaff: () => makeStaff,
+    makeStringSetup: () => makeStringSetup,
     makeTempo: () => makeTempo,
     makeTime: () => makeTime,
     makeVoice: () => makeVoice,
     makeWrittenDuration: () => makeWrittenDuration,
+    midiToPitch: () => midiToPitch,
     midiToScore: () => midiToScore,
+    midiToScoreWithDiagnostics: () => midiToScoreWithDiagnostics,
     multiplyFractions: () => multiplyFractions,
     noteheadGlyph: () => noteheadGlyph,
     noteheadGlyphFor: () => noteheadGlyphFor,
@@ -16321,6 +16331,7 @@ var MSharingNotationEngine = (() => {
     pitch: () => pitch,
     pitchAtStaffY: () => pitchAtStaffY,
     pitchName: () => pitchName,
+    pitchToMidi: () => pitchToMidi,
     profileForInstrumentName: () => profileForInstrumentName,
     profileForMidiProgram: () => profileForMidiProgram,
     readAbc: () => readAbc,
@@ -16337,10 +16348,12 @@ var MSharingNotationEngine = (() => {
     renderScore: () => renderScore,
     renderScoreSvg: () => renderScoreSvg,
     renderSvg: () => renderSvg,
+    resolveStringSetup: () => resolveStringSetup,
     restGlyph: () => restGlyph,
     serializeScore: () => serializeScore,
     staffStep: () => staffStep,
     staffY: () => staffY,
+    stringSetupForPart: () => stringSetupForPart,
     subtractFractions: () => subtractFractions,
     textOf: () => textOf,
     transposePitch: () => transposePitch,
@@ -16437,6 +16450,27 @@ var MSharingNotationEngine = (() => {
     const candidate = value;
     return typeof candidate.step === "string" && STEPS.includes(candidate.step) && Number.isInteger(candidate.alter) && candidate.alter >= -2 && candidate.alter <= 2 && Number.isInteger(candidate.octave) && candidate.octave >= -1 && candidate.octave <= 9;
   }
+  function pitchToMidi(value) {
+    return (value.octave + 1) * 12 + STEP_SEMITONES[value.step] + value.alter;
+  }
+  function midiToPitch(value) {
+    const spellings = [
+      ["C", 0],
+      ["C", 1],
+      ["D", 0],
+      ["E", -1],
+      ["E", 0],
+      ["F", 0],
+      ["F", 1],
+      ["G", 0],
+      ["A", -1],
+      ["A", 0],
+      ["B", -1],
+      ["B", 0]
+    ];
+    const [step, alter] = spellings[(value % 12 + 12) % 12];
+    return pitch(step, alter, Math.floor(value / 12) - 1);
+  }
   function pitchName(value) {
     const accidental = value.alter === 2 ? "##" : value.alter === 1 ? "#" : value.alter === -1 ? "b" : value.alter === -2 ? "bb" : "";
     return `${value.step}${accidental}${value.octave}`;
@@ -16494,6 +16528,9 @@ var MSharingNotationEngine = (() => {
   }
   function makeWrittenDuration(base, options = {}) {
     return { base, ...options.dots === void 0 ? {} : { dots: options.dots }, ...options.tuplet === void 0 ? {} : { tuplet: options.tuplet } };
+  }
+  function makeStringSetup(input) {
+    return { count: input.count, tuning: input.tuning, ...input.capo === void 0 ? {} : { capo: input.capo } };
   }
   function makeInstrument(input) {
     return {
@@ -16644,7 +16681,7 @@ var MSharingNotationEngine = (() => {
     return { id: input.id, number: input.number, ...input.lines === void 0 ? {} : { lines: input.lines }, measures: input.measures };
   }
   function makePart(input) {
-    return { id: input.id, name: input.name, ...input.instrumentId === void 0 ? {} : { instrumentId: input.instrumentId }, staves: input.staves };
+    return { id: input.id, name: input.name, ...input.instrumentId === void 0 ? {} : { instrumentId: input.instrumentId }, ...input.stringSetup === void 0 ? {} : { stringSetup: input.stringSetup }, staves: input.staves };
   }
   function makeScore(input) {
     return {
@@ -16852,6 +16889,13 @@ var MSharingNotationEngine = (() => {
       if (!validator.id(part.id, `${partPath}.id`)) continue;
       if (!isNonEmptyString(part.name)) validator.add("MISSING_PART_NAME", "Part name is required", `${partPath}.name`);
       if (part.instrumentId !== void 0 && !validator.instrumentIds.has(part.instrumentId)) validator.add("BROKEN_INSTRUMENT_REFERENCE", "Part instrumentId is not declared", `${partPath}.instrumentId`);
+      if (part.stringSetup !== void 0) {
+        const setup = part.stringSetup;
+        if (!Number.isInteger(setup.count) || setup.count < 1 || setup.count > 24) validator.add("INVALID_STRING_SETUP", "String setup count must be an integer from 1 to 24", `${partPath}.stringSetup.count`);
+        if (!Array.isArray(setup.tuning) || setup.tuning.length !== setup.count) validator.add("INVALID_STRING_SETUP", "String setup tuning must list one pitch per string", `${partPath}.stringSetup.tuning`);
+        else for (const [toneIndex, tone] of setup.tuning.entries()) validator.pitch(tone, `${partPath}.stringSetup.tuning[${toneIndex}]`);
+        if (setup.capo !== void 0 && (!Number.isInteger(setup.capo) || setup.capo < 0 || setup.capo > 24)) validator.add("INVALID_STRING_SETUP", "String setup capo must be an integer from 0 to 24", `${partPath}.stringSetup.capo`);
+      }
       if (!Array.isArray(part.staves)) {
         validator.add("INVALID_SCORE", "Part.staves must be an array", `${partPath}.staves`);
         continue;
@@ -17660,7 +17704,9 @@ var MSharingNotationEngine = (() => {
           });
         }
         const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+        const tablature = clefs.some((candidate) => candidate?.sign === "TAB");
+        const lines = staff.lines ?? (tablature ? part.stringSetup?.count ?? 6 : 5);
+        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
       }
     }
     return entries;
@@ -19368,8 +19414,8 @@ var MSharingNotationEngine = (() => {
     const top = placement === "below" ? y + 1.4 : y - 1.4 - height;
     const firstFret = frame.firstFret ?? 1;
     const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" data-source-id="${escapeXml(sourceId)}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
-    for (let string = 0; string < frame.strings; string += 1) {
-      const stringX = x2 + string * spacing;
+    for (let string2 = 0; string2 < frame.strings; string2 += 1) {
+      const stringX = x2 + string2 * spacing;
       parts.push(`<line x1="${number(stringX)}" y1="${number(top)}" x2="${number(stringX)}" y2="${number(top + height)}" stroke-width="0.08"/>`);
     }
     for (let fret = 0; fret <= frame.frets; fret += 1) {
@@ -20068,6 +20114,225 @@ var MSharingNotationEngine = (() => {
     return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
   }
 
+  // src/mapping/string-setup.ts
+  var MAX_AUTO_FRET = 24;
+  var string = (step, octave, alter = 0) => pitch(step, alter, octave);
+  var GUITAR_STANDARD = makeStringSetup({
+    count: 6,
+    tuning: [string("E", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+  });
+  var GUITAR_DROP_D = makeStringSetup({
+    count: 6,
+    tuning: [string("D", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+  });
+  var GUITAR_SEVEN_STRING = makeStringSetup({
+    count: 7,
+    tuning: [string("B", 1), string("E", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)]
+  });
+  var BASS_FOUR_STRING = makeStringSetup({
+    count: 4,
+    tuning: [string("E", 1), string("A", 1), string("D", 2), string("G", 2)]
+  });
+  var BASS_FIVE_STRING = makeStringSetup({
+    count: 5,
+    tuning: [string("B", 0), string("E", 1), string("A", 1), string("D", 2), string("G", 2)]
+  });
+  function isBassName(value) {
+    if (/\b(double bass|upright bass|contrabass|bass clarinet|bass trombone|bass sax|bass flute|bassoon)\b/i.test(value)) return false;
+    return /\b(bass guitar|electric bass|acoustic bass|bass)\b/i.test(value);
+  }
+  function isGuitarName(value) {
+    return /\b(guitar|7[- ]string|seven[- ]string|drop[- ]?d)\b/i.test(value);
+  }
+  function withCount(setup, count) {
+    if (count >= setup.count) return setup;
+    return makeStringSetup({ count, tuning: setup.tuning.slice(0, count) });
+  }
+  function setupForCount(count, bass2) {
+    if (bass2) {
+      if (count >= 6) return withCount(makeStringSetup({ count: 6, tuning: [string("B", 0), string("E", 1), string("A", 1), string("D", 2), string("G", 2), string("C", 3)] }), count);
+      if (count === 5) return BASS_FIVE_STRING;
+      return withCount(BASS_FOUR_STRING, count);
+    }
+    if (count >= 8) return withCount(makeStringSetup({ count: 8, tuning: [string("F", 1, 1), string("B", 1), string("E", 2), string("A", 2), string("D", 3), string("G", 3), string("B", 3), string("E", 4)] }), count);
+    if (count === 7) return GUITAR_SEVEN_STRING;
+    return withCount(GUITAR_STANDARD, count);
+  }
+  function withCapo(setup, capo) {
+    return makeStringSetup({ count: setup.count, tuning: setup.tuning, ...capo === void 0 || capo === 0 ? {} : { capo } });
+  }
+  function resolveStringSetup(name, program, options = {}) {
+    const value = name ?? "";
+    const bass2 = isBassName(value) || program !== void 0 && program >= 32 && program <= 39;
+    const guitar = isGuitarName(value) || program !== void 0 && program >= 24 && program <= 31;
+    if (!bass2 && !guitar) return void 0;
+    if (options.tuning !== void 0 && options.tuning.length > 0) {
+      return makeStringSetup({
+        count: options.tuning.length,
+        tuning: options.tuning,
+        ...options.capo === void 0 ? {} : { capo: options.capo }
+      });
+    }
+    const countMatch = /\b(\d+)[- ]string\b/i.exec(value);
+    const explicitCount = options.count ?? (countMatch === null ? void 0 : Number(countMatch[1]));
+    let setup = setupForCount(explicitCount ?? (bass2 ? 4 : 6), bass2);
+    if (guitar && !bass2 && /\bdrop[- ]?d\b/i.test(value) && (explicitCount ?? 6) === 6) setup = GUITAR_DROP_D;
+    const capoMatch = /\bcapo\s*(\d+)\b/i.exec(value);
+    const capo = options.capo ?? (capoMatch === null ? void 0 : Number(capoMatch[1]));
+    return withCapo(setup, capo);
+  }
+  function stringSetupForPart(part, program) {
+    return part.stringSetup ?? resolveStringSetup(part.name, program);
+  }
+  function positionsFor(midi, setup) {
+    const capo = setup.capo ?? 0;
+    const positions = [];
+    for (const [index, open] of setup.tuning.entries()) {
+      const fret = midi - pitchToMidi(open) - capo;
+      if (fret >= 0 && fret <= MAX_AUTO_FRET) positions.push({ string: setup.count - index, fret });
+    }
+    return positions.sort((left, right) => left.fret - right.fret || left.string - right.string);
+  }
+  function bestPosition(midi, setup) {
+    return positionsFor(midi, setup)[0];
+  }
+  function bestChordPositions(midis, setup) {
+    const options = midis.map((midi) => positionsFor(midi, setup));
+    const chosen = new Array(midis.length);
+    const used = /* @__PURE__ */ new Set();
+    const search = (index) => {
+      if (index >= midis.length) return true;
+      for (const position of options[index] ?? []) {
+        if (used.has(position.string)) continue;
+        used.add(position.string);
+        chosen[index] = position;
+        if (search(index + 1)) return true;
+        used.delete(position.string);
+        chosen[index] = void 0;
+      }
+      return false;
+    };
+    return search(0) ? chosen : midis.map((midi) => bestPosition(midi, setup));
+  }
+  function expectedMidi(setup, stringNumber, fret) {
+    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > setup.count) return void 0;
+    const open = setup.tuning[setup.count - stringNumber];
+    return open === void 0 ? void 0 : pitchToMidi(open) + (setup.capo ?? 0) + fret;
+  }
+  function checkPosition(id, midi, stringNumber, fret, setup, diagnostics) {
+    if (!Number.isInteger(fret) || fret < 0 || fret > MAX_AUTO_FRET) {
+      diagnostics.push({ code: "STRING_FRET_OUT_OF_RANGE", severity: "warning", message: `Note ${id} uses fret ${fret}; frets must be 0-${MAX_AUTO_FRET}` });
+      return;
+    }
+    const expected = expectedMidi(setup, stringNumber, fret);
+    if (expected === void 0) {
+      diagnostics.push({ code: "STRING_FRET_OUT_OF_RANGE", severity: "warning", message: `Note ${id} uses string ${stringNumber}, but ${setup.count}-string tuning has strings 1-${setup.count}` });
+      return;
+    }
+    if (expected !== midi) {
+      diagnostics.push({
+        code: "STRING_FRET_PITCH_MISMATCH",
+        severity: "warning",
+        message: `Note ${id}: string ${stringNumber} fret ${fret} sounds ${pitchName(midiToPitch(expected))} but the file pitch is ${pitchName(midiToPitch(midi))}`
+      });
+    }
+  }
+  function assignNote(event, setup, diagnostics) {
+    if (event.kind === "rest") return event;
+    if (event.kind === "note") {
+      const midi = pitchToMidi(event.soundingPitch);
+      if (event.string !== void 0 && event.fret !== void 0) {
+        checkPosition(event.id, midi, event.string, event.fret, setup, diagnostics);
+        return event;
+      }
+      if (event.string !== void 0) {
+        const open = setup.tuning[setup.count - event.string];
+        const fret = open === void 0 ? void 0 : midi - pitchToMidi(open) - (setup.capo ?? 0);
+        if (fret === void 0 || fret < 0 || fret > MAX_AUTO_FRET) {
+          diagnostics.push({ code: "UNPLAYABLE_STRING_PITCH", severity: "warning", message: `Note ${event.id} cannot be placed on string ${event.string}` });
+          return event;
+        }
+        return { ...event, fret };
+      }
+      if (event.fret !== void 0) {
+        const match = positionsFor(midi, setup).find((position2) => position2.fret === event.fret);
+        if (match === void 0) {
+          diagnostics.push({ code: "STRING_FRET_PITCH_MISMATCH", severity: "warning", message: `Note ${event.id} has fret ${event.fret}, which does not sound ${pitchName(event.soundingPitch)} in this tuning` });
+          return event;
+        }
+        return { ...event, string: match.string };
+      }
+      const position = bestPosition(midi, setup);
+      if (position === void 0) {
+        diagnostics.push({ code: "UNPLAYABLE_STRING_PITCH", severity: "warning", message: `Note ${event.id} (${pitchName(event.soundingPitch)}) is outside the ${setup.count}-string range` });
+        return event;
+      }
+      return { ...event, string: position.string, fret: position.fret };
+    }
+    const midis = event.tones.map((tone) => pitchToMidi(tone.soundingPitch));
+    const allExplicit = event.tones.every((tone) => tone.string !== void 0 && tone.fret !== void 0);
+    if (allExplicit) {
+      for (const tone of event.tones) checkPosition(tone.id, pitchToMidi(tone.soundingPitch), tone.string, tone.fret, setup, diagnostics);
+      return event;
+    }
+    const positions = bestChordPositions(midis, setup);
+    return {
+      ...event,
+      tones: event.tones.map((tone, index) => {
+        const midi = midis[index];
+        if (tone.string !== void 0 && tone.fret !== void 0) {
+          checkPosition(tone.id, midi, tone.string, tone.fret, setup, diagnostics);
+          return tone;
+        }
+        if (tone.string !== void 0) {
+          const open = setup.tuning[setup.count - tone.string];
+          const fret = open === void 0 ? void 0 : midi - pitchToMidi(open) - (setup.capo ?? 0);
+          if (fret === void 0 || fret < 0 || fret > MAX_AUTO_FRET) {
+            diagnostics.push({ code: "UNPLAYABLE_STRING_PITCH", severity: "warning", message: `Note ${tone.id} cannot be placed on string ${tone.string}` });
+            return tone;
+          }
+          return { ...tone, fret };
+        }
+        if (tone.fret !== void 0) {
+          const match = positionsFor(midi, setup).find((position2) => position2.fret === tone.fret);
+          if (match === void 0) {
+            diagnostics.push({ code: "STRING_FRET_PITCH_MISMATCH", severity: "warning", message: `Note ${tone.id} has fret ${tone.fret}, which does not sound ${pitchName(tone.soundingPitch)} in this tuning` });
+            return tone;
+          }
+          return { ...tone, string: match.string };
+        }
+        const position = positions[index];
+        if (position === void 0) {
+          diagnostics.push({ code: "UNPLAYABLE_STRING_PITCH", severity: "warning", message: `Note ${tone.id} (${pitchName(tone.soundingPitch)}) is outside the ${setup.count}-string range` });
+          return tone;
+        }
+        return { ...tone, string: position.string, fret: position.fret };
+      })
+    };
+  }
+  function finalizeStringFrets(score, programs = /* @__PURE__ */ new Map()) {
+    const diagnostics = [];
+    const parts = score.parts.map((part) => {
+      const setup = stringSetupForPart(part, programs.get(part.id));
+      if (setup === void 0) return part;
+      return {
+        ...part,
+        stringSetup: setup,
+        staves: part.staves.map((staff) => ({
+          ...staff,
+          measures: staff.measures.map((measure) => ({
+            ...measure,
+            voices: measure.voices.map((voice) => ({
+              ...voice,
+              events: voice.events.map((event) => assignNote(event, setup, diagnostics))
+            }))
+          }))
+        }))
+      };
+    });
+    return { score: { ...score, parts }, diagnostics };
+  }
+
   // node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
   var u16 = Uint16Array;
@@ -20732,12 +20997,28 @@ var MSharingNotationEngine = (() => {
     if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || numerator <= 0 || denominator <= 0) return void 0;
     return fraction(numerator, denominator);
   }
+  function abcStringSetup(source) {
+    let name;
+    let program;
+    for (const line2 of source.split(/\r?\n/)) {
+      const midi = /^%%\s*MIDI\s+program\s+(\d+)\b/i.exec(line2.trim());
+      if (midi !== null) program = Number(midi[1]);
+      const instrument = /^(?:%%|I:)\s*instrument\s+(.+)$/i.exec(line2.trim());
+      if (instrument !== null) name = instrument[1].trim();
+      if (/^%%\s*guitar\b/i.test(line2.trim())) name = "Guitar";
+      const voice = /^V:\s*([^\s]+.*)$/i.exec(line2.trim());
+      if (voice !== null && /\b(guitar|bass)\b/i.test(voice[1])) name = voice[1].trim();
+    }
+    return resolveStringSetup(name, program);
+  }
   function parseHeader(source) {
     const headers = /* @__PURE__ */ new Map();
     const body = [];
     const diagnostics = [];
     let inBody = false;
     for (const line2 of source.split(/\r?\n/)) {
+      const trimmed = line2.trim();
+      if (trimmed.startsWith("%%") || /^I:/.test(trimmed)) continue;
       const match = /^([A-Za-z]):\s*(.*)$/.exec(line2);
       if (!inBody && match !== null) {
         headers.set(match[1].toUpperCase(), match[2].trim());
@@ -20901,7 +21182,8 @@ var MSharingNotationEngine = (() => {
       }));
     }
     if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(meter.beats, meter.beatUnit), attributes: makeAttributes({ clef: makeClef("G", 2), key, time: meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
-    const part = makePart({ id: "abc-part", name: "Melody", instrumentId: "instrument-abc", staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
+    const stringSetup = abcStringSetup(source);
+    const part = makePart({ id: "abc-part", name: "Melody", instrumentId: "instrument-abc", ...stringSetup === void 0 ? {} : { stringSetup }, staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
     const composer = headers.get("C");
     const score = makeScore({
       id: "abc-score",
@@ -20911,7 +21193,9 @@ var MSharingNotationEngine = (() => {
       parts: [part]
     });
     diagnostics.push(...validateScore(score));
-    return { format: "abc", score, diagnostics };
+    const finalized = finalizeStringFrets(score);
+    diagnostics.push(...finalized.diagnostics);
+    return { format: "abc", score: finalized.score, diagnostics };
   }
 
   // src/read/mei.ts
@@ -21277,7 +21561,7 @@ var MSharingNotationEngine = (() => {
   };
   var STEP_BY_TPC = ["C", "G", "D", "A", "E", "B", "F"];
   var NATURAL_TPC = { C: 14, G: 15, D: 16, A: 17, E: 18, B: 19, F: 13 };
-  function midiToPitch(midi) {
+  function midiToPitch2(midi) {
     const steps = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"];
     const alters = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
     const octave = Math.floor(midi / 12) - 1;
@@ -21321,7 +21605,7 @@ var MSharingNotationEngine = (() => {
     const midi = Number(textOf(child(note, "pitch")));
     if (!Number.isFinite(midi)) return void 0;
     const tpc = Number(textOf(child(note, "tpc")));
-    return Number.isFinite(tpc) ? tpcToPitch(tpc, midi) ?? midiToPitch(midi) : midiToPitch(midi);
+    return Number.isFinite(tpc) ? tpcToPitch(tpc, midi) ?? midiToPitch2(midi) : midiToPitch2(midi);
   }
   function parseClef2(element) {
     if (element === void 0) return void 0;
@@ -22001,24 +22285,7 @@ var MSharingNotationEngine = (() => {
     return false;
   }
   function midiPitchFromNumber(note) {
-    const octave = Math.floor(note / 12) - 1;
-    const pitchClass = (note % 12 + 12) % 12;
-    const spellings = [
-      ["C", 0],
-      ["C", 1],
-      ["D", 0],
-      ["E", -1],
-      ["E", 0],
-      ["F", 0],
-      ["F", 1],
-      ["G", 0],
-      ["A", -1],
-      ["A", 0],
-      ["B", -1],
-      ["B", 0]
-    ];
-    const [step, alter] = spellings[pitchClass];
-    return pitch(step, alter, octave);
+    return midiToPitch(note);
   }
   function integer(value, fallback) {
     if (value === void 0) return fallback;
@@ -22130,10 +22397,34 @@ var MSharingNotationEngine = (() => {
       current.clefs.set(number3, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
     }
     for (const details of children(element, "staff-details")) {
-      const lines = textAt(details, "staff-lines");
-      if (lines === void 0) continue;
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
-      current.staffLines.set(number3, Math.max(1, Math.min(12, positive(lines, 5))));
+      const lines = textAt(details, "staff-lines");
+      if (lines !== void 0) current.staffLines.set(number3, Math.max(1, Math.min(12, positive(lines, 5))));
+      const tuning = children(details, "staff-tuning").flatMap((node, index) => {
+        const step = textAt(node, "tuning-step");
+        if (step === void 0 || !["A", "B", "C", "D", "E", "F", "G"].includes(step)) {
+          diagnostics.push({ code: "INVALID_STAFF_TUNING", severity: "warning", message: `MusicXML staff-tuning has an unsupported step ${step ?? "(missing)"}` });
+          return [];
+        }
+        const line2 = Math.max(1, integer(attribute(node, "line"), index + 1));
+        const octave = integer(textAt(node, "tuning-octave"), 4);
+        const alter = integer(textAt(node, "tuning-alter"), 0);
+        try {
+          return [{ line: line2, pitch: pitch(step, Math.max(-2, Math.min(2, alter)), Math.max(-1, Math.min(9, octave))) }];
+        } catch {
+          diagnostics.push({ code: "INVALID_STAFF_TUNING", severity: "warning", message: `MusicXML staff-tuning line ${line2} is outside the pitch range` });
+          return [];
+        }
+      }).sort((left, right) => left.line - right.line);
+      if (tuning.length > 0) {
+        const capoText = textAt(details, "capo");
+        const capo = capoText === void 0 ? void 0 : Math.max(0, Math.min(24, integer(capoText, 0)));
+        current.staffSetups.set(number3, makeStringSetup({
+          count: tuning.length,
+          tuning: tuning.map((item) => item.pitch),
+          ...capo === void 0 || capo === 0 ? {} : { capo }
+        }));
+      }
     }
     const transpose = child(element, "transpose");
     if (transpose !== void 0) {
@@ -22376,7 +22667,7 @@ var MSharingNotationEngine = (() => {
   }
   function parseTechnical(note) {
     const technical = child(child(note, "notations"), "technical");
-    const string = textAt(technical, "string");
+    const string2 = textAt(technical, "string");
     const fret = textAt(technical, "fret");
     const fingering = children(technical, "fingering").map((node) => textOf(node).trim()).filter((value) => value.length > 0);
     const guitarTechniques = [];
@@ -22398,7 +22689,7 @@ var MSharingNotationEngine = (() => {
       if (child(technical, nodeName) !== void 0) guitarTechniques.push({ kind });
     }
     return {
-      ...string === void 0 ? {} : { string: positive(string, 1) },
+      ...string2 === void 0 ? {} : { string: positive(string2, 1) },
       ...fret === void 0 ? {} : { fret: Math.max(0, integer(fret, 0)) },
       ...fingering.length === 0 ? {} : { fingering },
       ...guitarTechniques.length === 0 ? {} : { guitarTechniques }
@@ -22775,10 +23066,10 @@ var MSharingNotationEngine = (() => {
     const firstFretText = textAt(frame, "first-fret");
     const firstFret = firstFretText === void 0 ? void 0 : Math.max(1, integer(firstFretText, 1));
     const notes = children(frame, "frame-note").flatMap((node) => {
-      const string = textAt(node, "string");
+      const string2 = textAt(node, "string");
       const fret = textAt(node, "fret");
-      if (string === void 0 || fret === void 0) return [];
-      const stringNumber = Math.max(1, Math.min(strings, positive(string, 1)));
+      if (string2 === void 0 || fret === void 0) return [];
+      const stringNumber = Math.max(1, Math.min(strings, positive(string2, 1)));
       const fretNumber = Math.max(0, integer(fret, 0));
       const fingering = textAt(node, "fingering");
       return [{ string: stringNumber, fret: fretNumber, ...fingering === void 0 ? {} : { fingering } }];
@@ -22868,7 +23159,8 @@ var MSharingNotationEngine = (() => {
       keys: /* @__PURE__ */ new Map([[1, makeKey(0)]]),
       times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]]),
       transposes: /* @__PURE__ */ new Map(),
-      staffLines: /* @__PURE__ */ new Map()
+      staffLines: /* @__PURE__ */ new Map(),
+      staffSetups: /* @__PURE__ */ new Map()
     };
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
@@ -22941,13 +23233,13 @@ var MSharingNotationEngine = (() => {
         if (isChord) {
           const previous = list[list.length - 1];
           if (previous !== void 0) {
-            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
+            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
             if (next !== void 0) list[list.length - 1] = addChordTone(previous, next, diagnostics);
           } else {
             diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
           }
         } else {
-          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
           if (next !== void 0) {
             list.push(next);
             eventCount += 1;
@@ -23010,7 +23302,16 @@ var MSharingNotationEngine = (() => {
       const lines = current.staffLines.get(staffNumber);
       staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, ...lines === void 0 ? {} : { lines }, measures: staffMeasures.get(staffNumber) ?? [] }));
     }
-    return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
+    const staffLines2 = current.staffLines.get(1);
+    const explicitSetup = current.staffSetups.get(1) ?? current.staffSetups.values().next().value;
+    const inferredSetup = resolveStringSetup(
+      info.name,
+      info.midiProgram === void 0 ? void 0 : info.midiProgram - 1,
+      staffLines2 === void 0 ? {} : { count: staffLines2 }
+    );
+    const tablature = current.clefs.get(1)?.sign === "TAB";
+    const stringSetup = explicitSetup ?? inferredSetup ?? (tablature ? resolveStringSetup("Guitar", void 0, staffLines2 === void 0 ? {} : { count: staffLines2 }) : void 0);
+    return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, ...stringSetup === void 0 ? {} : { stringSetup }, staves });
   }
   function partwisePartElements(root) {
     if (localName(root.name) === "score-partwise") return children(root, "part");
@@ -23177,7 +23478,9 @@ var MSharingNotationEngine = (() => {
       ...partGroups.length === 0 ? {} : { partGroups }
     });
     diagnostics.push(...validateScore(score));
-    return { format: "musicxml", score, diagnostics };
+    const finalized = finalizeStringFrets(score, new Map(parts.map((part) => [part.id, (partInfo.get(part.id)?.midiProgram ?? 1) - 1])));
+    diagnostics.push(...finalized.diagnostics);
+    return { format: "musicxml", score: finalized.score, diagnostics };
   }
   function decodeText(bytes) {
     return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
@@ -23345,14 +23648,17 @@ var MSharingNotationEngine = (() => {
           const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
           const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
           const programSuffix = programGroups.size > 1 ? ` \xB7 Prog ${(program ?? 0) + 1}` : "";
+          const name = percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`;
+          const stringSetup = percussion ? void 0 : resolveStringSetup(name, effectiveProgram);
           groups.push({
             track: trackIndex,
             channel,
-            name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
+            name,
             percussion,
             profile,
             ...percussion || effectiveProgram === void 0 ? {} : { program: effectiveProgram },
             ...percussion || bank === void 0 ? {} : { bank },
+            ...stringSetup === void 0 ? {} : { stringSetup },
             notes: notes2
           });
         }
@@ -23556,7 +23862,7 @@ var MSharingNotationEngine = (() => {
     }
     return events;
   }
-  function midiToScore(midi, options = {}) {
+  function midiToScoreWithDiagnostics(midi, options = {}) {
     const mode = midi.drumMode ?? "gm";
     const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
     const defaultTime = { numerator: 4, denominator: 4 };
@@ -23651,11 +23957,12 @@ var MSharingNotationEngine = (() => {
         id: `midi-p${partIndex}`,
         name: group.name,
         instrumentId: `midi-instrument-${partIndex}`,
+        ...group.stringSetup === void 0 ? {} : { stringSetup: group.stringSetup },
         staves: [makeStaff({ id: `midi-p${partIndex}-s1`, number: 1, measures })]
       });
     });
     const performance = groups.flatMap((group, index) => performanceForGroup(midi, group, `midi-p${index}`)).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
-    return makeScore({
+    const score = makeScore({
       id: "midi-score",
       title: options.title ?? "MIDI preview",
       instruments: parts.map((part, index) => {
@@ -23672,6 +23979,11 @@ var MSharingNotationEngine = (() => {
       parts,
       ...performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }
     });
+    const finalized = finalizeStringFrets(score, new Map(groups.map((group, index) => [`midi-p${index}`, group.program ?? 0])));
+    return { score: finalized.score, diagnostics: finalized.diagnostics };
+  }
+  function midiToScore(midi, options = {}) {
+    return midiToScoreWithDiagnostics(midi, options).score;
   }
 
   // src/playback/dynamics.ts

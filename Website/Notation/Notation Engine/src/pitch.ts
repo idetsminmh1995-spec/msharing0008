@@ -29,6 +29,19 @@ export function isValidPitch(value: unknown): value is Pitch {
     && (candidate.octave as number) <= 9;
 }
 
+export function pitchToMidi(value: Pitch): number {
+  return (value.octave + 1) * 12 + STEP_SEMITONES[value.step] + value.alter;
+}
+
+export function midiToPitch(value: number): Pitch {
+  const spellings: readonly (readonly [Pitch["step"], number])[] = [
+    ["C", 0], ["C", 1], ["D", 0], ["E", -1], ["E", 0], ["F", 0],
+    ["F", 1], ["G", 0], ["A", -1], ["A", 0], ["B", -1], ["B", 0],
+  ];
+  const [step, alter] = spellings[((value % 12) + 12) % 12]!;
+  return pitch(step, alter, Math.floor(value / 12) - 1);
+}
+
 export function pitchName(value: Pitch): string {
   const accidental = value.alter === 2 ? "##" : value.alter === 1 ? "#" : value.alter === -1 ? "b" : value.alter === -2 ? "bb" : "";
   return `${value.step}${accidental}${value.octave}`;

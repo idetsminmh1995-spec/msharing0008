@@ -1,9 +1,10 @@
 import { addFractions, fraction, multiplyFractions, type Fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
+import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, StringSetup, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import type { DurationBase, WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
 import { validateScore } from "../validate.js";
+import { finalizeStringFrets, resolveStringSetup } from "../mapping/string-setup.js";
 import type { ReadOptions, ReadResult } from "./types.js";
 
 const KEY_FIFTHS: Readonly<Record<string, number>> = {
@@ -23,12 +24,29 @@ function parseLength(value: string): Fraction | undefined {
   return fraction(numerator, denominator);
 }
 
+function abcStringSetup(source: string): StringSetup | undefined {
+  let name: string | undefined;
+  let program: number | undefined;
+  for (const line of source.split(/\r?\n/)) {
+    const midi = /^%%\s*MIDI\s+program\s+(\d+)\b/i.exec(line.trim());
+    if (midi !== null) program = Number(midi[1]);
+    const instrument = /^(?:%%|I:)\s*instrument\s+(.+)$/i.exec(line.trim());
+    if (instrument !== null) name = instrument[1]!.trim();
+    if (/^%%\s*guitar\b/i.test(line.trim())) name = "Guitar";
+    const voice = /^V:\s*([^\s]+.*)$/i.exec(line.trim());
+    if (voice !== null && /\b(guitar|bass)\b/i.test(voice[1]!)) name = voice[1]!.trim();
+  }
+  return resolveStringSetup(name, program);
+}
+
 function parseHeader(source: string): { headers: Map<string, string>; body: string; diagnostics: Diagnostic[] } {
   const headers = new Map<string, string>();
   const body: string[] = [];
   const diagnostics: Diagnostic[] = [];
   let inBody = false;
   for (const line of source.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("%%") || /^I:/.test(trimmed)) continue;
     const match = /^([A-Za-z]):\s*(.*)$/.exec(line);
     if (!inBody && match !== null) {
       headers.set(match[1]!.toUpperCase(), match[2]!.trim());
@@ -203,12 +221,15 @@ export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
     }));
   }
   if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(meter.beats, meter.beatUnit), attributes: makeAttributes({ clef: makeClef("G", 2), key, time: meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
-  const part = makePart({ id: "abc-part", name: "Melody", instrumentId: "instrument-abc", staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
+  const stringSetup = abcStringSetup(source);
+  const part = makePart({ id: "abc-part", name: "Melody", instrumentId: "instrument-abc", ...(stringSetup === undefined ? {} : { stringSetup }), staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
   const composer = headers.get("C");
   const score: ScoreDocument = makeScore({
     id: "abc-score", title, ...(composer === undefined ? {} : { composer }),
     instruments: [makeInstrument({ id: "instrument-abc", name: "Melody" })], parts: [part],
   });
   diagnostics.push(...validateScore(score));
-  return { format: "abc", score, diagnostics };
+  const finalized = finalizeStringFrets(score);
+  diagnostics.push(...finalized.diagnostics);
+  return { format: "abc", score: finalized.score, diagnostics };
 }

@@ -17,11 +17,33 @@ makeVoice(input): Voice
 makeNote(input): NoteEvent
 makeRest(input): RestEvent
 makeChord(input): ChordEvent
+makeStringSetup(input): StringSetup
 
 validateScore(score): readonly Diagnostic[]
 serializeScore(score): string
 deserializeScore(text): { score?, diagnostics }
 ```
+
+`Part.stringSetup` is `{ count, tuning, capo? }`: `tuning` is ordered low
+string first in sounding pitch. `makeStringSetup()` builds one; the engine
+presets are `GUITAR_STANDARD`, `GUITAR_DROP_D`, `GUITAR_SEVEN_STRING`,
+`BASS_FOUR_STRING` and `BASS_FIVE_STRING`.
+
+## String and fret
+
+```ts
+resolveStringSetup(name?, program?, options?): StringSetup | undefined
+finalizeStringFrets(score, programs?): { score, diagnostics }
+midiToScoreWithDiagnostics(midi, options?): { score, diagnostics }
+```
+
+`resolveStringSetup()` reads names such as `7-string`, `drop D` and `capo 2`,
+and falls back to a GM program (24-31 guitar, 32-39 bass).
+`finalizeStringFrets()` adds a playable string/fret to notes and chord tones
+that have none, and reports `STRING_FRET_PITCH_MISMATCH`,
+`STRING_FRET_OUT_OF_RANGE` or `UNPLAYABLE_STRING_PITCH` without dropping the
+note. `midiToScoreWithDiagnostics()` exposes the same diagnostics for a MIDI
+preview; `midiToScore()` still returns only the score.
 
 ## SMuFL / Bravura
 

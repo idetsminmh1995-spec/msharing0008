@@ -5,10 +5,11 @@ import {
   makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeRest, makeScore,
   makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
-import type { Direction, MeasureAttributes, PerformanceEvent, ScoreDocument, ScoreEvent, Voice } from "../model.js";
+import type { Diagnostic, Direction, MeasureAttributes, PerformanceEvent, ScoreDocument, ScoreEvent, StringSetup, Voice } from "../model.js";
 import type { MidiFile, MidiNote } from "./midi.js";
 import { DRUM_PROFILE, profileForInstrumentName, profileForMidiProgram, type InstrumentProfile } from "../mapping/instruments.js";
 import { drumDisplayFor, drumDisplayKey, type DrumMode } from "../mapping/drums.js";
+import { finalizeStringFrets, resolveStringSetup } from "../mapping/string-setup.js";
 
 export interface MidiScoreOptions {
   readonly title?: string;
@@ -23,6 +24,7 @@ interface NoteGroup {
   readonly profile: InstrumentProfile;
   readonly program?: number;
   readonly bank?: number;
+  readonly stringSetup?: StringSetup;
   readonly notes: readonly MidiNote[];
 }
 
@@ -116,14 +118,17 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
         const genericName = trackName === undefined || /^Track \d+$/i.test(trackName);
         const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
         const programSuffix = programGroups.size > 1 ? ` · Prog ${(program ?? 0) + 1}` : "";
+        const name = percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`;
+        const stringSetup = percussion ? undefined : resolveStringSetup(name, effectiveProgram);
         groups.push({
           track: trackIndex,
           channel,
-          name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
+          name,
           percussion,
           profile,
           ...(percussion || effectiveProgram === undefined ? {} : { program: effectiveProgram }),
           ...(percussion || bank === undefined ? {} : { bank }),
+          ...(stringSetup === undefined ? {} : { stringSetup }),
           notes,
         });
       }
@@ -347,8 +352,13 @@ function performanceForGroup(midi: MidiFile, group: NoteGroup, partId: string): 
   return events;
 }
 
-/** Convert a bounded MIDI timeline into a notation preview. */
-export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): ScoreDocument {
+export interface MidiScoreResult {
+  readonly score: ScoreDocument;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/** Convert a bounded MIDI timeline into a notation preview and report its diagnostics. */
+export function midiToScoreWithDiagnostics(midi: MidiFile, options: MidiScoreOptions = {}): MidiScoreResult {
   const mode: DrumMode = midi.drumMode ?? "gm";
   const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
   const defaultTime = { numerator: 4, denominator: 4 };
@@ -440,13 +450,14 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
       id: `midi-p${partIndex}`,
       name: group.name,
       instrumentId: `midi-instrument-${partIndex}`,
+      ...(group.stringSetup === undefined ? {} : { stringSetup: group.stringSetup }),
       staves: [makeStaff({ id: `midi-p${partIndex}-s1`, number: 1, measures })],
     });
   });
   const performance = groups
     .flatMap((group, index) => performanceForGroup(midi, group, `midi-p${index}`))
     .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
-  return makeScore({
+  const score = makeScore({
     id: "midi-score",
     title: options.title ?? "MIDI preview",
     instruments: parts.map((part, index) => {
@@ -463,4 +474,11 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
     parts,
     ...(performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }),
   });
+  const finalized = finalizeStringFrets(score, new Map(groups.map((group, index) => [`midi-p${index}`, group.program ?? 0])));
+  return { score: finalized.score, diagnostics: finalized.diagnostics };
+}
+
+/** Convert a bounded MIDI timeline into a notation preview. */
+export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): ScoreDocument {
+  return midiToScoreWithDiagnostics(midi, options).score;
 }
