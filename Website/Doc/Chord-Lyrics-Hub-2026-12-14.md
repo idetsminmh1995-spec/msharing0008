@@ -5,8 +5,9 @@
 - The landing view is now only two boxes: Artists and သီချင်းများ.
 - Artists opens circular artist boxes. Choosing one shows that artist's songs.
 - Songs opens 1:1 square song boxes.
-- A song opens its own view with a sticky bottom bar: Play/Stop, status,
-  volume, Chords toggle and instrument selector.
+- A song opens its own view with a bottom bar fixed to the viewport bottom:
+  Play/Stop, status, volume, Chords toggle and instrument selector. The
+  footer clears the bar when scrolled to the end.
 - The chord rack changes with the instrument: guitar/ukulele fretboards,
   bass neck, piano keyboard and violin string tones.
 - Playback uses Web Audio chord tones on a bar-based timeline. The chord
@@ -28,6 +29,6 @@
 - Browser: two hub boxes, three artists, one artist song, four 1:1 songs,
   guitar → piano → ukulele, chord toggle, key G → A, active highlight,
   volume 35, no page errors.
-- Cache keys: `chord-lyrics.css?v=f7ac0c3b8843`,
+- Cache keys: `chord-lyrics.css?v=47fce194a952`,
   `chord-lyrics.js?v=53f552dadbc9`,
   `chord-lyrics-core.js?v=101ebe883f93`.
