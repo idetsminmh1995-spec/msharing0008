@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **416/416** Engine
-tests; published browser bundle `notation-engine-public.js?v=4f080155015f`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **417/417** Engine
+tests; published browser bundle `notation-engine-public.js?v=ba215062adf6`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,11 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Multiple parts reserve a left gutter for their names (2026-12-06).**
+  When a score has more than one part, the longest part name sets a left
+  gutter; systems and measures start after it and the part label sits in the
+  margin. The system width is reduced by the same gutter so the right margin
+  is unchanged. `layout.test.mjs` checks the Voice/Piano case.
 - **An initial tempo clears the header composer line (2026-12-06).** The
   first tempo's top padding now includes the header height, so the tempo sits
   below the composer/lyricist line instead of on top of it. A tempo direction

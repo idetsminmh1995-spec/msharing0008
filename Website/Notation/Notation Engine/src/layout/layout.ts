@@ -581,7 +581,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const pageWidth = continuous
     ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0)
     : settings.pageWidth;
-  const availableWidth = pageWidth - settings.margin * 2;
+  const showPartNames = score.parts.length > 1;
+  const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => (part.name?.trim().length ?? 0) * 0.62)) : 0;
+  const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
+  const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
   let group: number[] = [];
   let groupWidth = 0;
   // A measure's natural width is its readable width; pack by that, not by the
@@ -606,7 +609,6 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const lyricist = score.lyricist?.trim();
   const copyright = score.copyright?.trim();
   const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
-  const showPartNames = score.parts.length > 1;
   const headerHeight = headerVisible ? 12 : 0;
   const firstMeasure = staffEntries[0]?.measures[0];
   const firstClef = staffEntries[0]?.clefs[0];
@@ -747,7 +749,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const system: SystemLayout = {
       index: systemIndex,
       pageIndex,
-      x: settings.margin,
+      x: settings.margin + partNameGutter,
       y: cursorY,
       width: systemWidth,
       height: systemHeight,
@@ -767,7 +769,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         staffNumber: entry.staffNumber,
         systemIndex,
         pageIndex,
-        x: settings.margin,
+        x: settings.margin + partNameGutter,
         y: top,
         width: systemWidth,
         height: entryBodyHeights[entryIndex]!,
@@ -777,10 +779,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       });
     }
 
-    let measureX = settings.margin;
+    let measureX = settings.margin + partNameGutter;
     for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
       const width = positionInSystem === measureIndexes.length - 1
-        ? settings.margin + systemWidth - measureX
+        ? settings.margin + partNameGutter + systemWidth - measureX
         : widthFor(measureIndex);
       for (const entry of staffEntries) {
         const measure = entry.measures[measureIndex];
@@ -891,7 +893,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (entry.staffNumber === 1) {
           if (showPartNames && !shownPartNames.has(entry.partId)) {
             shownPartNames.add(entry.partId);
-            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
+            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
           }
           if (positionInSystem === 0 && measureIndex > 0) {
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });

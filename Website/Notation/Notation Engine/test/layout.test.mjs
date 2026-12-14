@@ -172,6 +172,30 @@ test("an above lyric on the lower staff clears the upper staff", () => {
   assert.ok(upper.y + upper.height <= lyric.y - 1.5, "the above lyric must clear the upper staff");
 });
 
+test("multiple parts reserve a left gutter for their names", () => {
+  const makePartMeasure = (id) => makeMeasure({
+    id: `${id}-m`, number: "1", attributes,
+    voices: [makeVoice({ id: `${id}-v`, number: 1, events: [makeNote({ id: `${id}-n`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(makeScore({
+    id: "parts-score", title: "Parts",
+    parts: [
+      makePart({ id: "voice", name: "Voice", staves: [staff("voice-staff", 1, [makePartMeasure("voice")])] }),
+      makePart({ id: "piano", name: "Piano", staves: [staff("piano-staff", 1, [makePartMeasure("piano")])] }),
+    ],
+  }));
+  const partNames = result.symbols.filter((symbol) => symbol.kind === "part");
+  assert.deepEqual(partNames.map((symbol) => symbol.text), ["Voice", "Piano"]);
+  const system = result.systems[0];
+  const staffLayout = result.staves[0];
+  assert.ok(system !== undefined && staffLayout !== undefined);
+  assert.ok(partNames.every((symbol) => symbol.x === 4), "parts start in the left margin");
+  assert.ok(staffLayout.x > 4, "the staff begins after the part-name gutter");
+  assert.equal(staffLayout.x, system.x);
+  assert.equal(result.measures[0].x, system.x);
+  assert.ok(system.x + system.width <= 76, "the gutter must not push the system past the right margin");
+});
+
 test("clef and key are restated at every system start; time only repeats when it changes", () => {
   const measuresFor = (clef) => Array.from({ length: 8 }, (_, index) => makeMeasure({
     id: `${clef.sign}${index}`,

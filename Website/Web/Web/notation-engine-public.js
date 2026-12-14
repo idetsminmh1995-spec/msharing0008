@@ -17950,7 +17950,10 @@ var MSharingNotationEngine = (() => {
       return 0;
     });
     const pageWidth = continuous ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0) : settings.pageWidth;
-    const availableWidth = pageWidth - settings.margin * 2;
+    const showPartNames = score.parts.length > 1;
+    const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => (part.name?.trim().length ?? 0) * 0.62)) : 0;
+    const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
+    const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
     let group = [];
     let groupWidth = 0;
     const packingTolerance = 1.08;
@@ -17972,7 +17975,6 @@ var MSharingNotationEngine = (() => {
     const lyricist = score.lyricist?.trim();
     const copyright = score.copyright?.trim();
     const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
-    const showPartNames = score.parts.length > 1;
     const headerHeight = headerVisible ? 12 : 0;
     const firstMeasure = staffEntries[0]?.measures[0];
     const firstClef = staffEntries[0]?.clefs[0];
@@ -18102,7 +18104,7 @@ var MSharingNotationEngine = (() => {
       const system = {
         index: systemIndex,
         pageIndex,
-        x: settings.margin,
+        x: settings.margin + partNameGutter,
         y: cursorY,
         width: systemWidth,
         height: systemHeight,
@@ -18121,7 +18123,7 @@ var MSharingNotationEngine = (() => {
           staffNumber: entry.staffNumber,
           systemIndex,
           pageIndex,
-          x: settings.margin,
+          x: settings.margin + partNameGutter,
           y: top,
           width: systemWidth,
           height: entryBodyHeights[entryIndex],
@@ -18130,9 +18132,9 @@ var MSharingNotationEngine = (() => {
           ...entry.display === "standard" ? {} : { display: entry.display }
         });
       }
-      let measureX = settings.margin;
+      let measureX = settings.margin + partNameGutter;
       for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
-        const width = positionInSystem === measureIndexes.length - 1 ? settings.margin + systemWidth - measureX : widthFor(measureIndex);
+        const width = positionInSystem === measureIndexes.length - 1 ? settings.margin + partNameGutter + systemWidth - measureX : widthFor(measureIndex);
         for (const entry of staffEntries) {
           const measure = entry.measures[measureIndex];
           if (measure === void 0) continue;
@@ -18234,7 +18236,7 @@ var MSharingNotationEngine = (() => {
           if (entry.staffNumber === 1) {
             if (showPartNames && !shownPartNames.has(entry.partId)) {
               shownPartNames.add(entry.partId);
-              symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
+              symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
             }
             if (positionInSystem === 0 && measureIndex > 0) {
               symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
