@@ -615,7 +615,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const pageWidth = continuous
     ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0)
     : settings.pageWidth;
-  const showPartNames = score.parts.length > 1;
+  const showPartNames = score.parts.length > 1 || score.parts.some((part) => part.staves.length > 1);
   const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => (part.name?.trim().length ?? 0) * 0.62)) : 0;
   const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
   const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
@@ -928,9 +928,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           }
         }
         if (entry.staffNumber === 1) {
-          if (showPartNames && !shownPartNames.has(entry.partId)) {
+          if (showPartNames && entry.partName.trim().length > 0 && !shownPartNames.has(entry.partId)) {
             shownPartNames.add(entry.partId);
-            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
+            const partStaves = staves.filter((staff) => staff.systemIndex === systemIndex && staff.partId === entry.partId);
+            const partTop = partStaves.length === 0 ? staffTop : Math.min(...partStaves.map((staff) => staff.y));
+            const partBottom = partStaves.length === 0 ? staffTop : Math.max(...partStaves.map((staff) => staff.y + staff.height));
+            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: entry.partName });
           }
           if (positionInSystem === 0 && measureIndex > 0) {
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });

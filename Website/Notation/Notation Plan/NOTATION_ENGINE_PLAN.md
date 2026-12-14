@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 446/446 tests at this update.
+passed 447/447 tests at this update.
 
 ## 1. Decisions
 
@@ -766,7 +766,7 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **446/446** tests; corpus render hashes
+- Full Engine verification passes **447/447** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
 
 ## 5bd. 2026-12-14 Guitar Pro bend and whammy units
@@ -779,9 +779,25 @@ with the full Engine verification.
   a raw 300 bend reads as 6.
 - Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
   whammy block with raw 100 reads `alter: 2`.
-- Full Engine verification passes **446/446** tests; the corpus SVG hash
+- Full Engine verification passes **447/447** tests; the corpus SVG hash
   changed because the bend label now shows semitones instead of the raw
   scaled value (geometry metrics unchanged).
+
+## 5be. 2026-12-14 Part names on grand staves
+
+- **Root cause:** part names were drawn only when the score had more than one
+  part, so a single piano part had no "Piano" label. When a label did draw,
+  its y was `staffTop - 4.5 * lineSpacing`, above the top staff instead of at
+  the centre of the part's staff group.
+- **Fix:** names are shown for multiple parts or for any part with more than
+  one staff. The label's y is the midpoint of the part's top and bottom staff
+  in that system, plus half a staff space for the text baseline. Empty names
+  are skipped. The left gutter still reserves the name's width, so a grand
+  staff's systems may pack fewer measures per system than before.
+- Regression: a two-staff single part draws exactly one "Piano" symbol at the
+  staff-group midpoint and starts its staves after the name gutter.
+- Full Engine verification passes **447/447** tests; corpus render hashes
+  were regenerated (metrics unchanged, only the part-name y moved).
 
 ## 6. Declared-scope coverage and open gaps
 

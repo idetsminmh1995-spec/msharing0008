@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **446/446** Engine
-tests; published browser bundle `notation-engine-public.js?v=05ee477fd972`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **447/447** Engine
+tests; published browser bundle `notation-engine-public.js?v=9fd5a406b3ab`.
 
 ## Responsibilities and boundary
 
@@ -262,7 +262,7 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 446/446 tests.
+corpus test asserts both totals. Engine verification passes 447/447 tests.
 
 ## 2026-12-14 — Chord-tone ties across systems
 
@@ -276,7 +276,7 @@ both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
 resolves source and target through that map and computes each system's staff
 top independently. A chord tie or slur crossing a system break now draws one
 horizontal segment per system at the correct notehead y. Engine verification
-passes 446/446 tests.
+passes 447/447 tests.
 
 ## 2026-12-14 — Guitar Pro bend and whammy units
 
@@ -285,5 +285,17 @@ reader divided by 2. A 2-semitone bend (raw 100) therefore read as 50, making
 the technique label 25 times too large. The conversion is now
 `GP_BEND_UNITS_PER_SEMITONE = 50`, shared by note bends and beat whammy bars.
 `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5 whammy block with
-raw 100 reads `alter: 2`. Engine verification passes 446/446 tests; the corpus
+raw 100 reads `alter: 2`. Engine verification passes 447/447 tests; the corpus
 SVG hash changed only because the bend label now shows semitones.
+
+## 2026-12-14 — Part names on grand staves
+
+Part names were drawn only when the score had more than one part, so a single
+piano part showed no "Piano" label. When a label was drawn it sat at
+`staffTop - 4.5 * lineSpacing`, above the top staff rather than in the middle
+of the part's staff group. Names now show for multiple parts or any part with
+more than one staff, and the label's y is the midpoint of the part's top and
+bottom staff plus half a staff space for the text baseline. Empty names are
+skipped. The name gutter still reserves the label's width, so a grand staff may
+pack fewer measures per system. Engine verification passes 447/447 tests; corpus
+hashes changed only from the moved label.

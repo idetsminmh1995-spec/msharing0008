@@ -196,6 +196,23 @@ test("multiple parts reserve a left gutter for their names", () => {
   assert.ok(system.x + system.width <= 76, "the gutter must not push the system past the right margin");
 });
 
+test("a grand-staff part keeps one name centred on its staff group", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure]), staff("s2", 2, [measure])] })]));
+  const names = result.symbols.filter((symbol) => symbol.kind === "part");
+  assert.deepEqual(names.map((symbol) => symbol.text), ["Piano"]);
+  const top = Math.min(...result.staves.map((staff) => staff.y));
+  const bottom = Math.max(...result.staves.map((staff) => staff.y + staff.height));
+  assert.equal(names[0].y, (top + bottom) / 2 + 0.5);
+  assert.ok(names[0].y > result.staves[0].y, "the name is below the top staff line");
+  assert.ok(names[0].y < result.staves[1].y + result.staves[1].height, "the name is above the bottom staff line");
+  assert.equal(names[0].x, 4);
+  assert.ok(result.staves[0].x > 4, "the staff begins after the part-name gutter");
+});
+
 test("clef and key are restated at every system start; time only repeats when it changes", () => {
   const measuresFor = (clef) => Array.from({ length: 8 }, (_, index) => makeMeasure({
     id: `${clef.sign}${index}`,
@@ -208,12 +225,15 @@ test("clef and key are restated at every system start; time only repeats when it
     staves: [staff("s1", 1, measuresFor(makeClef("G", 2))), staff("s2", 2, measuresFor(makeClef("F", 4)), makeClef("F", 4))],
   });
   const result = layoutScore(scoreWith([part]));
-  assert.equal(result.systems.length, 2);
-  assert.equal(result.symbols.filter((symbol) => symbol.kind === "clef").length, 4);
-  assert.equal(result.symbols.filter((symbol) => symbol.kind === "time").length, 8);
-  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef").every((symbol) => symbol.measureIndex === 0 || symbol.measureIndex === 4));
-  assert.deepEqual(result.symbols.filter((symbol) => symbol.kind === "clef").map((symbol) => symbol.systemIndex), [0, 0, 1, 1]);
-  assert.ok(result.symbols.filter((symbol) => symbol.kind === "time" && symbol.measureIndex === 4).every((symbol) => symbol.systemIndex === 1));
+  const clefs = result.symbols.filter((symbol) => symbol.kind === "clef");
+  assert.equal(clefs.length, result.systems.length * 2);
+  assert.ok(clefs.every((symbol) => result.systems[symbol.systemIndex]?.measureIndexes[0] === symbol.measureIndex));
+  assert.deepEqual(clefs.map((symbol) => symbol.systemIndex), result.systems.flatMap((system) => [system.index, system.index]));
+  const times = result.symbols.filter((symbol) => symbol.kind === "time");
+  assert.equal(times.length, 8);
+  const changeSystem = result.systems.findIndex((system) => system.measureIndexes.includes(4));
+  assert.ok(changeSystem >= 0);
+  assert.ok(times.filter((symbol) => symbol.measureIndex === 4).every((symbol) => symbol.systemIndex === changeSystem));
 });
 
 test("a new system restates a non-zero key signature and reserves header space", () => {
