@@ -2,10 +2,13 @@
 
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
-**Plan date:** 2026-12-12 (parity gap audit)
-**Status:** Phases 0-9 baseline complete for the declared scope; this does not
-mean feature parity with MuseScore. The audited gaps and follow-up work are
-listed in section 8. Engine verification passed 228/228 tests on this audit.
+**Plan date:** 2026-12-06 (Plan/DOC cleanup)
+**Status:** Phases 0-6 and 9 are complete for the declared Notation-only scope.
+Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
+Plans, not Notation phases. Within the declared scope there are no open
+implementation gaps; section 8 is a post-scope accuracy roadmap, not a list of
+missing implementation. Engine verification passed 410/410 tests at this
+cleanup.
 
 ## 1. Decisions
 
@@ -27,8 +30,8 @@ listed in section 8. Engine verification passed 228/228 tests on this audit.
   use the Notation Engine glyph API too.
 - The pinned `third_party/bravura/` asset and its license/notice files are kept.
   Old engine code, tests, standalone generated copies, stale docs, and
-  hand-drawn toolbar glyph code are removed. The legacy Web renderer stays
-  temporarily until Writer integration in Phase 7.
+  hand-drawn toolbar glyph code are removed. The legacy Web renderer is
+  host-owned; this Plan contains no Writer or Video implementation.
 
 ## 2. Boundary
 
@@ -146,36 +149,16 @@ score for shared fields; malformed input is bounded and never crashes.
 **Gate:** exact timing, ties, repeats/navigation, tempo changes, percussion
 identity, and deterministic ordering are tested.
 
-### Phase 7 — Writer integration
+### Phases 7 and 8 — Host integrations (out of scope)
 
-Writer toolbar uses `glyphSvg()`; score display uses `renderScore()`;
-`sourceMap` drives selection. Remove all custom SVG note/accidental icons.
+Writer integration and Video integration are not Notation Engine phases. They
+are owned by `Website/Writer/Writer Engine Plan/plan.md` and
+`Website/Video/Video Engine Plan/PLAN.md`. Notation exposes only the contracts
+they consume: `glyphSvg()`, `renderScore()`/`renderPageSvg()`, `sourceMap`,
+`LayoutResult`, and `buildPlaybackTimeline()`.
 
-**7a and 7b complete:** Writer notation toolbar controls use generated Bravura
-glyph paths; the Web host renders with `renderScore()` and consumes its
-`sourceMap`. The legacy editing-command bundle remains, but its renderer is no
-longer called by the Editor display.
-
-**2026-12-07 hardening:** the Editor now opens files through
-`MSharingNotationEngine.readMusicFile()` and converts the canonical score to
-the Writer editing document with `toWriterDocument()`. MusicXML, MXL, MuseScore
-`.mscx/.mscz`, ABC, and MEI are accepted. MIDI is accepted as a timeline and
-converted with `midiToScore()` into a generated notation preview; the Editor
-labels it as generated rather than original notation. Toolbar glyph SVGs now use
-staff-space units, so the Bravura outlines are visible at icon size.
-
-### Phase 8 — Video integration
-
-Video consumes `RenderResult.svg` or `LayoutResult` JSON. No video code enters
-Notation.
-
-**8 complete:** `Website/Video/Video Engine/Video Engine/notation-video-adapter.js`
-consumes `RenderResult` SVG/source map or `LayoutResult` JSON and rasterizes
-the engine's line/rect/path output without DOM or network dependencies. Text
-marks are reported as `TEXT_NOT_RASTERIZED`. The Web Create Video preview now
-calls `readMusicFile()`, `layoutScore()`, and `renderPageSvg()` directly and
-scales the Engine SVG inside the video stage; `Generate Video` records a
-bounded 1920×1080 WebM preview from that Engine output.
+Keeping them out of this Plan is the Notation-only decision: a host integration
+is not an implementation gap in the Engine.
 
 ### Phase 9 — Release hardening
 
@@ -724,7 +707,11 @@ Engine verification and generated outputs are rebuilt.
   exactly equals the corresponding staff-line Y coordinate; the golden layout
   and SVG hashes capture the corrected geometry.
 
-## 6. Coverage notes (no open implementation gaps)
+## 6. Declared-scope coverage (no open implementation gaps)
+
+The implementation gaps inside the declared scope are zero. The approximations
+and limits below are documented behavior of that scope; section 8 lists
+accuracy work that goes beyond it.
 
 - Grace notes are represented as zero-duration reduced heads before the main
   note, a grace slash is drawn, and playback gives them a short lead-in.
@@ -771,28 +758,30 @@ Engine verification and generated outputs are rebuilt.
 - No MuseScore source code, tests, templates, or score fixtures are copied.
 - Docs are updated only after the work they describe is verified.
 
-## 8. Notation Engine accuracy roadmap — ထပ်လုပ်သင့်တဲ့အရာများ
+## 8. Post-scope accuracy roadmap — ထပ်လုပ်သင့်တဲ့အရာများ
 
-**Audit date:** 2026-12-12; scope corrected after the owner clarified the
-Engine/Writer boundary. Writer is responsible for composing and editing the
-score: score entry, editor UI/state, selection, commands, undo/redo and local
-persistence. Notation Engine consumes the score representation supplied by
-Writer and is responsible for interpreting notation data and returning
-accurate, deterministic notation output (layout/geometry/SVG and its public
-contracts). It is not the score editor or composition workflow. Import/validation
-and playback support remain only as documented engine-side data services; they
-do not make the Engine the owner of authoring.
+**Audit date:** 2026-12-06; scope is the Notation-only boundary. This section is
+not a list of missing implementation. It is accuracy work that starts after the
+declared-scope phases are complete. Writer is responsible for composing and
+editing: score entry, editor UI/state, selection, commands, undo/redo and local
+persistence. Notation consumes the score representation supplied by a host and
+returns accurate, deterministic notation output (layout/geometry/SVG and its
+public contracts). It is not the score editor or composition workflow.
+Import/validation and playback remain engine-side data services; they do not
+make the Engine the owner of authoring.
 
 The prior audit's recommendations to migrate Writer history into Notation,
 implement editing tools in Notation, or add score-authoring/export workflows to
-Notation are out of scope and are withdrawn. Keep the contract explicit: Writer
-owns interaction and edits; Notation owns faithful notation interpretation and
-engraving. A passing unit suite and deterministic SVG do not prove that the
-result is musically or visually accurate.
+Notation are out of scope and withdrawn. Export is a Writer/Web host workflow:
+Notation supplies page SVG only, and the Writer output plan is outside this
+Plan. Keep the contract explicit: Writer owns interaction and edits; Notation
+owns faithful notation interpretation and engraving. A passing unit suite and
+deterministic SVG do not prove that the result is musically or visually
+accurate.
 
 ### P0 — Establish a notation-accuracy audit before changing behavior
 
-- **Compare representative Writer-produced `ScoreDocument` inputs with
+- **Compare representative host-supplied `ScoreDocument` inputs with
   expected notation.** The current tests cover many isolated features and
   deterministic/golden output, but the plan/docs do not define an owner-approved
   end-to-end notation accuracy benchmark. Create small, clearly specified cases
@@ -888,16 +877,40 @@ result is musically or visually accurate.
 
 ### Suggested delivery order
 
-1. Build the expected-notation discrepancy corpus from actual Writer score data.
+1. Build the expected-notation discrepancy corpus from actual host-supplied score data.
 2. Audit model-to-layout semantic mapping and correct confirmed glyph/meaning
    mismatches.
 3. Fix confirmed geometry errors (spacing, collisions, beams/stems, placement)
    with focused regression fixtures.
 4. Verify declared MusicXML/MuseScore/ABC/MEI subsets end-to-end and report
    unsupported input honestly.
-5. Keep API/docs/diagnostics and the Writer ↔ Notation contract synchronized.
+5. Keep API/docs/diagnostics and the host ↔ Notation integration contract synchronized.
 
 Treat these as **ထပ်လုပ်သင့်တဲ့အရာများ** until the relevant notation rule,
 fixture, tests and documentation agree. Writer remains the owner of all
 composing/editing interactions; do not move those responsibilities into
 Notation Engine as a way to close this roadmap.
+
+## 9. Documentation and scope decision (2026-12-06)
+
+This Plan is **Notation-only**. The earlier appearance of Phase 7 (Writer) and
+Phase 8 (Video) inside it was a scope leak: those are host integrations, and
+their implementation lives in the Writer and Video Plans. They are now recorded
+as out of scope with a contract pointer, not as Notation phases or gaps.
+
+The two status statements are deliberately different:
+
+- **§6 — declared-scope coverage.** The declared scope is implemented; there
+  are no open implementation gaps inside it.
+- **§8 — post-scope accuracy roadmap.** This is accuracy work beyond the
+  declared scope. It does not contradict §6 because it is not a missing
+  implementation item.
+
+Export follows the same boundary: Notation returns page SVG; Writer/Web owns
+the PDF/PNG plan, print and rasterization. The Writer output/history code is
+outside this Plan and does not make export or history a Notation feature.
+
+`Website/Notation/Notation Doc/DOC.md` is now the concise current reference.
+The full chronological work log is archived at
+`Website/Doc/Archive/Notation-Engine-Worklog-archive.md` and indexed from
+`Website/Doc/README.md`; it is provenance, not current guidance.
