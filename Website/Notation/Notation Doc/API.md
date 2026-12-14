@@ -22,6 +22,9 @@ makeStringSetup(input): StringSetup
 validateScore(score): readonly Diagnostic[]
 serializeScore(score): string
 deserializeScore(text): { score?, diagnostics }
+exportMusicXml(score, options?): { text?, diagnostics }
+exportMidi(score, options?): { bytes?, diagnostics }
+exportScore(score, format, options?): { data?, diagnostics }
 ```
 
 `Part.stringSetup` is `{ count, tuning, capo? }`: `tuning` is ordered low
@@ -381,6 +384,42 @@ swing, so a swung note keeps its swung onset.
 eighth swing) and `unit` is `8` or `16`. Off-beat notes are delayed to the
 swung position and shortened to the remaining pair; straight playback is the
 default, so the timeline is unchanged without the option.
+
+## Score export
+
+```ts
+exportMusicXml(score, { divisions? }?): { text?, diagnostics }
+exportMidi(score, playbackOptions?): { bytes?, diagnostics }
+exportScore(score, "musicxml" | "midi" | "json", options?): { data?, diagnostics }
+```
+
+`exportMusicXml()` writes deterministic MusicXML 4.0 partwise. It writes the
+work title, creators, rights, layout distances, part groups, parts/staves,
+key/time/clef/tempo changes, staff tuning and capo, note and rest durations,
+chords, voices, ties/slurs, lyrics, articulations, ornaments and wavy lines,
+note-attached dynamics, technical marks and guitar techniques, chord symbols
+with frames, figured bass, barlines/repeats/endings, print breaks, multiple
+rests and navigation marks. The read → write → read contract is tested on the
+partwise, grand-staff, timewise and drum fixtures; tests compare semantic
+score content rather than regenerated IDs.
+Percussion is written as `<unpitched>` with one `midi-instrument` per sounding
+GM key, so both its display pitch and its sounding pitch survive. A staff whose
+notes share one written/sounding interval gets a single `<transpose>`; a mixed
+interval is reported as `MUSICXML_EXPORT_TRANSPOSE_MIXED` and is not guessed.
+Performance automation is not represented in MusicXML; it is reported as
+`MUSICXML_EXPORT_PERFORMANCE_OMITTED`.
+
+`exportMidi()` writes a Standard MIDI File (format 0) from
+`buildPlaybackTimeline()`, so ties, repeats and navigation use the playback
+timing. It writes tempo, time signature and key signature meta events, part
+program/bank and volume/pan controllers, percussion on channel 10, and one
+note-on/note-off pair per sounding note. A score with validation errors returns
+diagnostics and no bytes, never a malformed file.
+
+`serializeScore()`/`deserializeScore()` remain the canonical JSON storage path.
+PDF/print is not an engine writer yet; `renderScore()` returns the SVG that a
+future print/PDF host can paginate. `exportScore()` is only a dispatcher for the
+three implemented formats.
 
 ## Guitar marks, chord diagrams and cross-staff beams
 

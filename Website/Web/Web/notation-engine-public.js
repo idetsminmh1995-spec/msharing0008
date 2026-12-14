@@ -6429,11 +6429,11 @@ var MSharingNotationEngine = (() => {
           }
           return index;
         }
-        function interpretDict(dict, meta, strings) {
+        function interpretDict(dict, meta2, strings) {
           const newDict = {};
           let value;
-          for (let i2 = 0; i2 < meta.length; i2 += 1) {
-            const m = meta[i2];
+          for (let i2 = 0; i2 < meta2.length; i2 += 1) {
+            const m = meta2[i2];
             if (Array.isArray(m.type)) {
               const values = [];
               values.length = m.type.length;
@@ -7406,10 +7406,10 @@ var MSharingNotationEngine = (() => {
           }
           return t;
         }
-        function makeDict(meta, attrs, strings) {
+        function makeDict(meta2, attrs, strings) {
           const m = {};
-          for (let i2 = 0; i2 < meta.length; i2 += 1) {
-            const entry = meta[i2];
+          for (let i2 = 0; i2 < meta2.length; i2 += 1) {
+            const entry = meta2[i2];
             let value = attrs[entry.name];
             if (value !== void 0 && !equals(value, entry.value)) {
               if (entry.type === "SID") {
@@ -9914,10 +9914,10 @@ var MSharingNotationEngine = (() => {
           let low = 0, high = array.length - 1;
           while (low <= high) {
             const mid = Math.floor((low + high) / 2);
-            const element = array[mid];
-            if (element[key] < value) {
+            const element2 = array[mid];
+            if (element2[key] < value) {
               low = mid + 1;
-            } else if (element[key] > value) {
+            } else if (element2[key] > value) {
               high = mid - 1;
             } else {
               return mid;
@@ -16287,6 +16287,9 @@ var MSharingNotationEngine = (() => {
     drumKeyForPitch: () => drumKeyForPitch,
     endingPasses: () => endingPasses,
     endingSpans: () => endingSpans,
+    exportMidi: () => exportMidi,
+    exportMusicXml: () => exportMusicXml,
+    exportScore: () => exportScore,
     finalizeStringFrets: () => finalizeStringFrets,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
@@ -21300,14 +21303,14 @@ var MSharingNotationEngine = (() => {
           diagnostics.push({ code: "XML_TOO_MANY_ELEMENTS", severity: "error", message: `XML exceeds ${settings.maxElements} elements` });
           return { ...root === void 0 ? {} : { root }, diagnostics };
         }
-        const element = { name, attributes, children: [], text: "" };
+        const element2 = { name, attributes, children: [], text: "" };
         if (selfClosing) {
           const parent = stack[stack.length - 1];
-          if (parent === void 0) root = element;
-          else parent.children.push(element);
+          if (parent === void 0) root = element2;
+          else parent.children.push(element2);
           continue;
         }
-        stack.push({ element, children: [], text: "" });
+        stack.push({ element: element2, children: [], text: "" });
         depth += 1;
         if (depth > settings.maxDepth) {
           diagnostics.push({ code: "XML_TOO_DEEP", severity: "error", message: `XML exceeds ${settings.maxDepth} levels` });
@@ -21329,30 +21332,30 @@ var MSharingNotationEngine = (() => {
     const colon = name.indexOf(":");
     return colon === -1 ? name : name.slice(colon + 1);
   }
-  function child(element, name) {
-    if (element === void 0) return void 0;
-    return element.children.find((node) => typeof node !== "string" && localName(node.name) === name);
+  function child(element2, name) {
+    if (element2 === void 0) return void 0;
+    return element2.children.find((node) => typeof node !== "string" && localName(node.name) === name);
   }
-  function children(element, name) {
-    if (element === void 0) return [];
-    return element.children.filter((node) => typeof node !== "string" && localName(node.name) === name);
+  function children(element2, name) {
+    if (element2 === void 0) return [];
+    return element2.children.filter((node) => typeof node !== "string" && localName(node.name) === name);
   }
-  function descendants(element, name) {
-    if (element === void 0) return [];
+  function descendants(element2, name) {
+    if (element2 === void 0) return [];
     const found = [];
-    for (const node of element.children) {
+    for (const node of element2.children) {
       if (typeof node === "string") continue;
       if (localName(node.name) === name) found.push(node);
       found.push(...descendants(node, name));
     }
     return found;
   }
-  function textOf(element) {
-    if (element === void 0) return "";
-    return `${element.text}${element.children.map((node) => typeof node === "string" ? node : textOf(node)).join("")}`.trim();
+  function textOf(element2) {
+    if (element2 === void 0) return "";
+    return `${element2.text}${element2.children.map((node) => typeof node === "string" ? node : textOf(node)).join("")}`.trim();
   }
-  function attribute(element, name) {
-    return element?.attributes[name];
+  function attribute(element2, name) {
+    return element2?.attributes[name];
   }
 
   // src/read/abc.ts
@@ -21606,28 +21609,28 @@ var MSharingNotationEngine = (() => {
     if (mapped === void 0) return void 0;
     return makeClef(mapped === "perc" ? "percussion" : mapped, line2 === void 0 ? void 0 : Number(line2));
   }
-  function parseDuration(element, tuplet) {
-    const dur = attribute(element, "dur");
+  function parseDuration(element2, tuplet) {
+    const dur = attribute(element2, "dur");
     if (dur === void 0) return void 0;
     const base = DURATION[dur];
     if (base === void 0) return void 0;
-    const dots = attribute(element, "dots");
+    const dots = attribute(element2, "dots");
     return makeWrittenDuration(base, { ...dots === void 0 ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) }, ...tuplet === void 0 ? {} : { tuplet } });
   }
-  function parseTuplet(element) {
-    const actual = Number(attribute(element, "num"));
-    const normal = Number(attribute(element, "numbase"));
+  function parseTuplet(element2) {
+    const actual = Number(attribute(element2, "num"));
+    const normal = Number(attribute(element2, "numbase"));
     if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return void 0;
     return { actual, normal };
   }
-  function parseLyrics(element) {
-    return children(element, "verse").flatMap((verse) => children(verse, "syl").flatMap((syl) => {
+  function parseLyrics(element2) {
+    return children(element2, "verse").flatMap((verse) => children(verse, "syl").flatMap((syl) => {
       const text = textOf(syl).trim();
       return text.length === 0 ? [] : [{ verse: attribute(verse, "n") ?? "1", text }];
     }));
   }
-  function parseSlur(element) {
-    const value = attribute(element, "slur");
+  function parseSlur(element2) {
+    const value = attribute(element2, "slur");
     if (value === void 0) return void 0;
     const start = value.includes("i");
     const stop = value.includes("t");
@@ -21650,20 +21653,20 @@ var MSharingNotationEngine = (() => {
       ...primary.stop || secondary.stop ? { stop: true } : {}
     };
   }
-  function parseTie(element) {
-    const value = attribute(element, "tie");
+  function parseTie(element2) {
+    const value = attribute(element2, "tie");
     if (value === void 0) return void 0;
     const start = value.includes("i");
     const stop = value.includes("t");
     return start || stop ? { start, stop } : void 0;
   }
-  function parsePitch(element) {
-    const pname = attribute(element, "pname");
-    const oct = attribute(element, "oct");
+  function parsePitch(element2) {
+    const pname = attribute(element2, "pname");
+    const oct = attribute(element2, "oct");
     if (pname === void 0 || oct === void 0) return void 0;
     const step = pname.toUpperCase();
     if (!"ABCDEFG".includes(step)) return void 0;
-    return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
+    return makePitch(step, ACCIDENTAL[attribute(element2, "accid") ?? ""] ?? 0, Number(oct));
   }
   function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos, controlHairpins, controlOctaves, controlPedals) {
     const result = [];
@@ -21960,15 +21963,15 @@ var MSharingNotationEngine = (() => {
     const octave = Math.floor(midi / 12) - 1;
     return makePitch(step, alter, octave);
   }
-  function durationOf(element, tuplet) {
-    const type = textOf(child(element, "durationType"));
+  function durationOf(element2, tuplet) {
+    const type = textOf(child(element2, "durationType"));
     const base = DURATION2[type];
     if (base === void 0) return void 0;
-    const dots = Number(textOf(child(element, "dots")) || "0");
+    const dots = Number(textOf(child(element2, "dots")) || "0");
     return makeWrittenDuration(base, { ...Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {}, ...tuplet === void 0 ? {} : { tuplet } });
   }
-  function durationFractionOf(element) {
-    const text = textOf(child(element, "duration"));
+  function durationFractionOf(element2) {
+    const text = textOf(child(element2, "duration"));
     const match = /^(-?\d+)\/(\d+)$/.exec(text);
     if (match === null) return void 0;
     const numerator = Number(match[1]);
@@ -21976,14 +21979,14 @@ var MSharingNotationEngine = (() => {
     if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || denominator <= 0) return void 0;
     return fraction(numerator, denominator);
   }
-  function tupletOf(element) {
-    const actual = Number(textOf(child(element, "actualNotes")));
-    const normal = Number(textOf(child(element, "normalNotes")));
+  function tupletOf(element2) {
+    const actual = Number(textOf(child(element2, "actualNotes")));
+    const normal = Number(textOf(child(element2, "normalNotes")));
     if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return void 0;
     return { actual, normal };
   }
-  function isGrace(element) {
-    return element.children.some((child2) => typeof child2 !== "string" && (/^grace(4|8|16|32|64|128)(after|before)?$/.test(localName(child2.name)) || localName(child2.name) === "acciaccatura" || localName(child2.name) === "appoggiatura"));
+  function isGrace(element2) {
+    return element2.children.some((child2) => typeof child2 !== "string" && (/^grace(4|8|16|32|64|128)(after|before)?$/.test(localName(child2.name)) || localName(child2.name) === "acciaccatura" || localName(child2.name) === "appoggiatura"));
   }
   function notePitch2(note) {
     const midi = Number(textOf(child(note, "pitch")));
@@ -21991,9 +21994,9 @@ var MSharingNotationEngine = (() => {
     const tpc = Number(textOf(child(note, "tpc")));
     return Number.isFinite(tpc) ? tpcToPitch(tpc, midi) ?? midiToPitch2(midi) : midiToPitch2(midi);
   }
-  function parseClef2(element) {
-    if (element === void 0) return void 0;
-    const type = (textOf(child(element, "clefType")) || textOf(child(element, "concertClefType"))).toUpperCase();
+  function parseClef2(element2) {
+    if (element2 === void 0) return void 0;
+    const type = (textOf(child(element2, "clefType")) || textOf(child(element2, "concertClefType"))).toUpperCase();
     if (type.length === 0) return void 0;
     if (type.startsWith("TAB")) return makeClef("TAB");
     if (type.startsWith("PERC")) return makeClef("percussion");
@@ -22005,19 +22008,19 @@ var MSharingNotationEngine = (() => {
     const octave = match[3] === "8VB" ? -1 : match[3] === "8VA" ? 1 : match[3] === "15MB" ? -2 : match[3] === "15MA" ? 2 : 0;
     return makeClef(sign, line2, octave === 0 ? void 0 : octave);
   }
-  function parseKey3(element) {
-    if (element === void 0) return void 0;
-    const accidental = Number(textOf(child(element, "accidental")));
+  function parseKey3(element2) {
+    if (element2 === void 0) return void 0;
+    const accidental = Number(textOf(child(element2, "accidental")));
     return Number.isFinite(accidental) ? makeKey(Math.max(-7, Math.min(7, accidental))) : void 0;
   }
-  function parseTime(element) {
-    if (element === void 0) return void 0;
-    const beats = Number(textOf(child(element, "sigN")));
-    const beatUnit = Number(textOf(child(element, "sigD")));
+  function parseTime(element2) {
+    if (element2 === void 0) return void 0;
+    const beats = Number(textOf(child(element2, "sigN")));
+    const beatUnit = Number(textOf(child(element2, "sigD")));
     return Number.isFinite(beats) && Number.isFinite(beatUnit) && beats > 0 && beatUnit > 0 ? makeTime(beats, beatUnit) : void 0;
   }
-  function parseLyrics2(element) {
-    return children(element, "Lyrics").flatMap((lyrics) => {
+  function parseLyrics2(element2) {
+    return children(element2, "Lyrics").flatMap((lyrics) => {
       const text = textOf(child(lyrics, "text"));
       return text.length === 0 ? [] : [{ verse: textOf(child(lyrics, "no")) || "1", text }];
     });
@@ -22062,15 +22065,15 @@ var MSharingNotationEngine = (() => {
     whammy: "whammy-bar",
     whammybar: "whammy-bar"
   };
-  function parseGuitarTechniques(element) {
-    return children(element, "Articulation").flatMap((articulation) => {
+  function parseGuitarTechniques(element2) {
+    return children(element2, "Articulation").flatMap((articulation) => {
       const subtype = textOf(child(articulation, "subtype")).replace(/(Above|Below)$/i, "").replace(/[^a-z]/gi, "").toLowerCase();
       const kind = MUSESCORE_GUITAR_TECHNIQUES[subtype];
       return kind === void 0 ? [] : [{ kind }];
     });
   }
-  function parseArticulations(element) {
-    return children(element, "Articulation").flatMap((articulation) => {
+  function parseArticulations(element2) {
+    return children(element2, "Articulation").flatMap((articulation) => {
       const subtype = textOf(child(articulation, "subtype"));
       if (subtype.length === 0) return [];
       const placement = subtype.endsWith("Below") ? "below" : subtype.endsWith("Above") ? "above" : void 0;
@@ -22107,23 +22110,23 @@ var MSharingNotationEngine = (() => {
     }
     return void 0;
   }
-  function parseChord(element, id, position, writtenDuration, diagnostics, grace = false, tieIds = /* @__PURE__ */ new Set(), slurIds = /* @__PURE__ */ new Set()) {
-    const notes = children(element, "Note");
+  function parseChord(element2, id, position, writtenDuration, diagnostics, grace = false, tieIds = /* @__PURE__ */ new Set(), slurIds = /* @__PURE__ */ new Set()) {
+    const notes = children(element2, "Note");
     const pitches = notes.map(notePitch2).filter((value) => value !== void 0);
     if (pitches.length === 0) {
       diagnostics.push({ code: "MUSESCORE_CHORD_WITHOUT_PITCH", severity: "warning", message: "A MuseScore chord has no readable pitch" });
       return void 0;
     }
-    const lyrics = [...parseLyrics2(element), ...notes.flatMap(parseLyrics2)];
-    const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
-    const guitarTechniques = [...parseGuitarTechniques(element), ...notes.flatMap(parseGuitarTechniques)];
+    const lyrics = [...parseLyrics2(element2), ...notes.flatMap(parseLyrics2)];
+    const articulationData = [...parseArticulations(element2), ...notes.flatMap(parseArticulations)];
+    const guitarTechniques = [...parseGuitarTechniques(element2), ...notes.flatMap(parseGuitarTechniques)];
     const articulations = articulationData.map((articulation) => articulation.name);
     const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === void 0 ? [] : [[articulation.name, articulation.placement]]));
     const toneTies = notes.map((note) => parseTie2(note, tieIds));
     const tie = toneTies.find((value) => value !== void 0);
-    const slur = child(element, "Slur");
-    const slurSpanner = children(element, "Spanner").find((spanner) => attribute(spanner, "type") === "Slur");
-    const endSpanner = child(element, "endSpanner");
+    const slur = child(element2, "Slur");
+    const slurSpanner = children(element2, "Spanner").find((spanner) => attribute(spanner, "type") === "Slur");
+    const endSpanner = child(element2, "endSpanner");
     const endSpannerId = endSpanner === void 0 ? void 0 : attribute(endSpanner, "id");
     let slurValue = slur === void 0 ? slurSpanner === void 0 ? void 0 : {
       start: child(slurSpanner, "next") !== void 0 || child(slurSpanner, "prev") === void 0,
@@ -22157,11 +22160,11 @@ var MSharingNotationEngine = (() => {
       slurIds.delete(endSpannerId);
       slurValue = { start: false, stop: true };
     }
-    const beam = textOf(child(element, "Beam"));
-    const arpeggio = child(element, "Arpeggio");
+    const beam = textOf(child(element2, "Beam"));
+    const arpeggio = child(element2, "Arpeggio");
     const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
     const arpeggioValue = arpeggio === void 0 ? void 0 : { direction: arpeggioSubtype === "2" || arpeggioSubtype === "5" ? "down" : "up" };
-    const tremolo = child(element, "Tremolo");
+    const tremolo = child(element2, "Tremolo");
     const tremoloSubtype = Number(textOf(child(tremolo, "subtype")));
     const tremoloMarks = tremoloSubtype === 6 ? 3 : tremoloSubtype + 1;
     const tremoloValue = Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" } : void 0;
@@ -22434,15 +22437,15 @@ var MSharingNotationEngine = (() => {
     });
     const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
     const metaTags = children(scoreElement, "metaTag");
-    const meta = (name) => {
+    const meta2 = (name) => {
       const value = textOf(metaTags.find((tag) => attribute(tag, "name") === name));
       return value.length === 0 ? void 0 : value;
     };
-    const title = meta("workTitle");
-    const subtitle = meta("subtitle");
-    const composer = meta("composer");
-    const lyricist = meta("lyricist");
-    const copyright = meta("copyright");
+    const title = meta2("workTitle");
+    const subtitle = meta2("subtitle");
+    const composer = meta2("composer");
+    const lyricist = meta2("lyricist");
+    const copyright = meta2("copyright");
     const score = makeScore({
       id: "mscx-score",
       title: title ?? "Untitled MuseScore",
@@ -23338,14 +23341,14 @@ var MSharingNotationEngine = (() => {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : void 0;
   }
-  function textAtAny(element, names) {
-    if (element === void 0) return void 0;
+  function textAtAny(element2, names) {
+    if (element2 === void 0) return void 0;
     for (const name of names) {
-      const direct = child(element, name);
+      const direct = child(element2, name);
       if (direct !== void 0) return textOf(direct);
     }
     for (const name of names) {
-      const found = descendants(element, name)[0];
+      const found = descendants(element2, name)[0];
       if (found !== void 0) return textOf(found);
     }
     return void 0;
@@ -23359,11 +23362,11 @@ var MSharingNotationEngine = (() => {
     const alter = match[2] === "#" ? 1 : match[2] === "b" ? -1 : 0;
     return (Number(match[3]) + 1) * 12 + step + alter;
   }
-  function parseTuning(element) {
-    if (element === void 0) return [];
+  function parseTuning(element2) {
+    if (element2 === void 0) return [];
     const values = [];
-    const nodes = descendants(element, "String");
-    const texts = nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element).split(/[\s,]+/);
+    const nodes = descendants(element2, "String");
+    const texts = nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element2).split(/[\s,]+/);
     for (const text of texts) {
       const number3 = numberFromText(text) ?? parseNoteName(text);
       if (number3 !== void 0 && number3 >= 0 && number3 <= 127) values.push(number3);
@@ -23439,8 +23442,8 @@ var MSharingNotationEngine = (() => {
       if (has("Harmonic")) addTechnique(techniques, { kind: "harmonic" });
       if (has("Tap")) addTechnique(techniques, { kind: "tap" });
       if (has("Whammy") || has("WhammyBar")) addTechnique(techniques, { kind: "whammy-bar" });
-      const element = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
-      const dead = has("Dead") || element === "x";
+      const element2 = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
+      const dead = has("Dead") || element2 === "x";
       const ghost = has("Ghost");
       if (dead) addTechnique(techniques, { kind: "dead-note" });
       if (ghost) addTechnique(techniques, { kind: "ghost-note" });
@@ -23614,13 +23617,13 @@ var MSharingNotationEngine = (() => {
       ...Object.keys(staffDistances).length === 0 ? {} : { staffDistances }
     };
   }
-  function parseLayoutSpacing(element) {
-    if (element === void 0) return void 0;
-    const systemLayout = child(element, "system-layout");
+  function parseLayoutSpacing(element2) {
+    if (element2 === void 0) return void 0;
+    const systemLayout = child(element2, "system-layout");
     const systemDistance = tenths(textAt(systemLayout, "system-distance"));
     const topSystemDistance = tenths(textAt(systemLayout, "top-system-distance"));
     const staffDistances = {};
-    for (const staffLayout of children(element, "staff-layout")) {
+    for (const staffLayout of children(element2, "staff-layout")) {
       const number3 = attribute(staffLayout, "number") ?? "1";
       const distance = tenths(textAt(staffLayout, "staff-distance"));
       if (distance !== void 0) staffDistances[number3] = distance;
@@ -23632,69 +23635,69 @@ var MSharingNotationEngine = (() => {
       ...Object.keys(staffDistances).length === 0 ? {} : { staffDistances }
     };
   }
-  function textAt(element, name) {
-    const value = textOf(child(element, name));
+  function textAt(element2, name) {
+    const value = textOf(child(element2, name));
     return value.length === 0 ? void 0 : value;
   }
-  function parseClef3(element) {
-    const sign = textAt(element, "sign");
+  function parseClef3(element2) {
+    const sign = textAt(element2, "sign");
     if (sign === void 0) return void 0;
     const mapped = sign === "percussion" || sign === "TAB" || sign === "none" ? sign : sign === "G" || sign === "F" || sign === "C" ? sign : void 0;
     if (mapped === void 0) return void 0;
-    const line2 = textAt(element, "line");
-    const octave = textAt(element, "clef-octave-change");
+    const line2 = textAt(element2, "line");
+    const octave = textAt(element2, "clef-octave-change");
     return makeClef(mapped, line2 === void 0 ? void 0 : integer(line2, 0), octave === void 0 ? void 0 : integer(octave, 0));
   }
-  function parseTranspose(element) {
-    const chromatic = integer(textAt(element, "chromatic"), 0);
-    const diatonic = integer(textAt(element, "diatonic"), 0);
-    const octaveChange = integer(textAt(element, "octave-change"), 0);
-    const double = textAt(element, "double") === "yes";
+  function parseTranspose(element2) {
+    const chromatic = integer(textAt(element2, "chromatic"), 0);
+    const diatonic = integer(textAt(element2, "diatonic"), 0);
+    const octaveChange = integer(textAt(element2, "octave-change"), 0);
+    const double = textAt(element2, "double") === "yes";
     const semitones = chromatic + octaveChange * 12 + (double ? 12 : 0);
     const steps = diatonic + octaveChange * 7 + (double ? 7 : 0);
     if (semitones === 0 && steps === 0) return void 0;
     return { chromatic: semitones, diatonic: steps };
   }
-  function parseKey4(element) {
-    const fifths = textAt(element, "fifths");
+  function parseKey4(element2) {
+    const fifths = textAt(element2, "fifths");
     if (fifths === void 0) return void 0;
-    const mode = textAt(element, "mode");
+    const mode = textAt(element2, "mode");
     return makeKey(integer(fifths, 0), mode === "minor" ? "minor" : mode === "major" ? "major" : void 0);
   }
-  function parseTime2(element) {
-    const beatsText = textAt(element, "beats");
-    const beatUnit = textAt(element, "beat-type");
+  function parseTime2(element2) {
+    const beatsText = textAt(element2, "beats");
+    const beatUnit = textAt(element2, "beat-type");
     if (beatsText === void 0 || beatUnit === void 0) return void 0;
     const groups = beatsText.split("+").map((value) => integer(value, 0)).filter((value) => value > 0);
     const beats = groups.reduce((sum, value) => sum + value, 0);
     if (beats <= 0) return void 0;
-    const symbol = attribute(element, "symbol");
+    const symbol = attribute(element2, "symbol");
     return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : void 0, groups.length > 1 ? groups : void 0);
   }
-  function applyAttributes(element, current, diagnostics, percussion = false) {
-    const divisions = textAt(element, "divisions");
+  function applyAttributes(element2, current, diagnostics, percussion = false) {
+    const divisions = textAt(element2, "divisions");
     if (divisions !== void 0) current.divisions = positive(divisions, current.divisions);
-    const staves = textAt(element, "staves");
+    const staves = textAt(element2, "staves");
     if (staves !== void 0) current.staves = Math.min(8, positive(staves, current.staves));
-    for (const key of children(element, "key")) {
+    for (const key of children(element2, "key")) {
       const parsed = parseKey4(key);
       if (parsed === void 0) continue;
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(key, "number"), 1)));
       current.keys.set(number3, parsed);
     }
-    for (const time of children(element, "time")) {
+    for (const time of children(element2, "time")) {
       const parsed = parseTime2(time);
       if (parsed === void 0) continue;
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(time, "number"), 1)));
       current.times.set(number3, parsed);
     }
-    for (const clef of children(element, "clef")) {
+    for (const clef of children(element2, "clef")) {
       const parsed = parseClef3(clef);
       if (parsed === void 0) continue;
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
       current.clefs.set(number3, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
     }
-    for (const details of children(element, "staff-details")) {
+    for (const details of children(element2, "staff-details")) {
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
       const lines = textAt(details, "staff-lines");
       if (lines !== void 0) current.staffLines.set(number3, Math.max(1, Math.min(12, positive(lines, 5))));
@@ -23724,7 +23727,7 @@ var MSharingNotationEngine = (() => {
         }));
       }
     }
-    const transpose = child(element, "transpose");
+    const transpose = child(element2, "transpose");
     if (transpose !== void 0) {
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
       const parsed = parseTranspose(transpose);
@@ -23965,7 +23968,7 @@ var MSharingNotationEngine = (() => {
   }
   function parseGuitarTechniqueNode(node, kind) {
     const type = attribute(node, "type");
-    const numberText = attribute(node, "number");
+    const numberText2 = attribute(node, "number");
     const direction = attribute(node, "direction");
     const hand = attribute(node, "hand");
     const placement = attribute(node, "placement");
@@ -23973,7 +23976,7 @@ var MSharingNotationEngine = (() => {
     return {
       kind,
       ...type === "start" || type === "stop" || type === "continue" ? { type } : {},
-      ...numberText === void 0 ? {} : { number: Math.max(1, integer(numberText, 1)) },
+      ...numberText2 === void 0 ? {} : { number: Math.max(1, integer(numberText2, 1)) },
       ...direction === "up" || direction === "down" ? { direction } : {},
       ...hand === "left" || hand === "right" ? { hand } : {},
       ...placement === "above" || placement === "below" ? { placement } : {},
@@ -24269,8 +24272,8 @@ var MSharingNotationEngine = (() => {
     diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
     return existing;
   }
-  function positionWithOffset(element, position, divisions) {
-    const offset = integer(textAt(element, "offset"), 0);
+  function positionWithOffset(element2, position, divisions) {
+    const offset = integer(textAt(element2, "offset"), 0);
     if (offset === 0) return position;
     const shifted = addFractions(position, fraction(offset, divisions * 4));
     return shifted.numerator < 0 ? fraction(0, 1) : shifted;
@@ -24476,9 +24479,9 @@ var MSharingNotationEngine = (() => {
     const location = attribute(barline, "location");
     if (location !== "left" && location !== "right") return void 0;
     const style = textAt(barline, "bar-style");
-    const endings = children(barline, "ending").flatMap((element) => {
-      const number3 = attribute(element, "number");
-      const type = attribute(element, "type");
+    const endings = children(barline, "ending").flatMap((element2) => {
+      const number3 = attribute(element2, "number");
+      const type = attribute(element2, "type");
       return number3 === void 0 || type !== "start" && type !== "stop" && type !== "discontinue" ? [] : [{ number: number3, type }];
     });
     const repeatElement = child(barline, "repeat");
@@ -24779,14 +24782,14 @@ var MSharingNotationEngine = (() => {
     const identification = child(root, "identification");
     const creators = children(identification, "creator");
     const creator = (type) => {
-      const element = creators.find((candidate) => attribute(candidate, "type") === type);
-      return element === void 0 ? void 0 : textOf(element);
+      const element2 = creators.find((candidate) => attribute(candidate, "type") === type);
+      return element2 === void 0 ? void 0 : textOf(element2);
     };
     const credits = children(root, "credit");
     const credit = (type) => {
-      for (const element of credits) {
-        if (textAt(element, "credit-type") !== type) continue;
-        const words = children(element, "credit-words").map(textOf).filter((value) => value.length > 0).join(" ");
+      for (const element2 of credits) {
+        if (textAt(element2, "credit-type") !== type) continue;
+        const words = children(element2, "credit-words").map(textOf).filter((value) => value.length > 0).join(" ");
         if (words.length > 0) return words;
       }
       return void 0;
@@ -25812,6 +25815,709 @@ var MSharingNotationEngine = (() => {
     const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
     techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
     return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, ...jumps.length === 0 ? {} : { jumps }, performanceEvents, ...techniqueEvents.length === 0 ? {} : { techniqueEvents }, tracks, notes, diagnostics };
+  }
+
+  // src/write/midi.ts
+  function variableLength(value) {
+    const clamped = Math.max(0, Math.min(268435455, Math.round(value)));
+    const bytes = [clamped & 127];
+    let rest = Math.floor(clamped / 128);
+    while (rest > 0) {
+      bytes.unshift(rest & 127 | 128);
+      rest = Math.floor(rest / 128);
+    }
+    return bytes;
+  }
+  function meta(type, data) {
+    return [255, type, ...variableLength(data.length), ...data];
+  }
+  function instrumentFor(score, partId) {
+    const part = score.parts.find((candidate) => candidate.id === partId);
+    if (part === void 0) return void 0;
+    return score.instruments.find((candidate) => candidate.id === part.instrumentId);
+  }
+  function channelFor(score, partId) {
+    const part = score.parts.find((candidate) => candidate.id === partId);
+    const instrument = part === void 0 ? void 0 : instrumentFor(score, part.id);
+    return Math.max(0, Math.min(15, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0));
+  }
+  function exportMidi(score, options = {}) {
+    const validation = validateScore(score);
+    if (validation.some((diagnostic) => diagnostic.severity === "error")) return { diagnostics: validation };
+    const timeline = buildPlaybackTimeline(score, options);
+    const diagnostics = [...validation, ...timeline.diagnostics];
+    const events = [];
+    const add = (tick, order, bytes2) => {
+      events.push({ tick: Math.max(0, Math.round(tick)), order, bytes: bytes2 });
+    };
+    add(0, 0, meta(3, [...new TextEncoder().encode(options.trackName ?? "M Sharing Export")]));
+    for (const tempo of timeline.tempoEvents) {
+      const microseconds = Math.max(1, Math.min(16777215, Math.round(tempo.microsecondsPerQuarter)));
+      add(tempo.tick, 0, meta(81, [microseconds >> 16 & 255, microseconds >> 8 & 255, microseconds & 255]));
+    }
+    for (const time of timeline.timeSignatureEvents) {
+      const log2 = Math.log2(time.time.beatUnit);
+      const denominator = Number.isFinite(log2) ? Math.max(0, Math.min(31, Math.round(log2))) : 2;
+      add(time.tick, 0, meta(88, [Math.max(1, Math.min(255, time.time.beats)), denominator, 24, 8]));
+    }
+    for (const key of timeline.keySignatureEvents) {
+      add(key.tick, 0, meta(89, [(key.key.fifths % 256 + 256) % 256, key.key.mode === "minor" ? 1 : 0]));
+    }
+    const seenChannels = /* @__PURE__ */ new Set();
+    for (const part of score.parts) {
+      const instrument = instrumentFor(score, part.id);
+      const channel = channelFor(score, part.id);
+      if (seenChannels.has(channel)) continue;
+      seenChannels.add(channel);
+      if (instrument?.midiBank !== void 0) {
+        const bank = Math.max(0, Math.min(16383, Math.round(instrument.midiBank)));
+        add(0, 1, [176 | channel, 0, bank >> 7 & 127]);
+        add(0, 1, [176 | channel, 32, bank & 127]);
+      }
+      if (instrument?.midiProgram !== void 0) add(0, 1, [192 | channel, Math.max(0, Math.min(127, Math.round(instrument.midiProgram)))]);
+      if (instrument?.midiVolume !== void 0) add(0, 1, [176 | channel, 7, Math.max(0, Math.min(127, Math.round(instrument.midiVolume * 127)))]);
+      if (instrument?.midiPan !== void 0) add(0, 1, [176 | channel, 10, Math.max(0, Math.min(127, Math.round((instrument.midiPan + 1) * 63.5)))]);
+    }
+    for (const note of timeline.notes) {
+      const channel = Math.max(0, Math.min(15, note.channel));
+      const midiNote = Math.max(0, Math.min(127, note.midiNote));
+      const velocity = Math.max(1, Math.min(127, Math.round(note.velocity * 127)));
+      add(note.startTick, 3, [144 | channel, midiNote, velocity]);
+      add(note.endTick, 2, [128 | channel, midiNote, 0]);
+    }
+    events.sort((left, right) => left.tick - right.tick || left.order - right.order);
+    const track = [];
+    let previousTick = 0;
+    for (const event of events) {
+      track.push(...variableLength(event.tick - previousTick), ...event.bytes);
+      previousTick = event.tick;
+    }
+    track.push(...variableLength(0), ...meta(47, []));
+    const bytes = [];
+    const u162 = (value) => {
+      bytes.push(value >> 8 & 255, value & 255);
+    };
+    const u32 = (value) => {
+      bytes.push(value >>> 24 & 255, value >>> 16 & 255, value >>> 8 & 255, value & 255);
+    };
+    bytes.push(77, 84, 104, 100);
+    u32(6);
+    u162(0);
+    u162(1);
+    u162(Math.max(1, Math.min(32767, timeline.ticksPerQuarter)));
+    bytes.push(77, 84, 114, 107);
+    u32(track.length);
+    bytes.push(...track);
+    return { bytes: new Uint8Array(bytes), diagnostics };
+  }
+
+  // src/write/musicxml.ts
+  var TYPE_NAMES = {
+    1: "whole",
+    2: "half",
+    4: "quarter",
+    8: "eighth",
+    16: "16th",
+    32: "32nd",
+    64: "64th",
+    128: "128th"
+  };
+  var STEP_INDEX2 = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+  function escapeXml2(value) {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  }
+  function attr(name, value) {
+    return value === void 0 ? "" : ` ${name}="${escapeXml2(String(value))}"`;
+  }
+  function element(name, children2 = "", attributes = "") {
+    return children2.length === 0 ? `<${name}${attributes}/>` : `<${name}${attributes}>${children2}</${name}>`;
+  }
+  function numberText(value) {
+    if (!Number.isFinite(value)) return "0";
+    return Math.abs(value - Math.round(value)) < 1e-9 ? String(Math.round(value)) : String(value);
+  }
+  function gcd2(left, right) {
+    let a = Math.abs(left);
+    let b = Math.abs(right);
+    while (b !== 0) [a, b] = [b, a % b];
+    return a === 0 ? 1 : a;
+  }
+  function lcm(left, right) {
+    return Math.abs(left * right) / gcd2(left, right);
+  }
+  function fractionTicks(value, divisions, path, diagnostics) {
+    const numerator = value.numerator * divisions * 4;
+    const rounded2 = Math.round(numerator / value.denominator);
+    if (Math.abs(numerator / value.denominator - rounded2) > 1e-9) {
+      diagnostics.push({ code: "MUSICXML_EXPORT_DURATION_ROUNDED", severity: "warning", message: `Fraction ${value.numerator}/${value.denominator} does not land on the divisions grid`, path });
+    }
+    return rounded2;
+  }
+  function computeDivisions(score, requested, diagnostics) {
+    if (requested !== void 0) {
+      if (Number.isInteger(requested) && requested > 0 && requested <= 16384) return requested;
+      diagnostics.push({ code: "MUSICXML_EXPORT_INVALID_DIVISIONS", severity: "warning", message: "divisions must be an integer from 1 to 16384; the score-derived value is used" });
+    }
+    let result = 1;
+    for (const part of score.parts) {
+      for (const staff of part.staves) {
+        for (const measure of staff.measures) {
+          for (const voice of measure.voices) {
+            for (const event of voice.events) {
+              result = lcm(result, event.position.denominator);
+              result = lcm(result, event.duration.denominator);
+              if (result > 16384) {
+                diagnostics.push({ code: "MUSICXML_EXPORT_DIVISIONS_LIMITED", severity: "warning", message: "Exact durations require more than 16384 divisions; 16384 is used and values may be rounded" });
+                return 16384;
+              }
+            }
+          }
+        }
+      }
+    }
+    return Math.max(1, result);
+  }
+  function instrumentFor2(score, part) {
+    return score.instruments.find((instrument) => instrument.id === part.instrumentId);
+  }
+  function partIsPercussion2(score, part) {
+    return instrumentFor2(score, part)?.percussion === true || /drum|drums|kit|percussion|cymbal|snare|hi.?hat/i.test(part.name) || part.staves.some((staff) => staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion"));
+  }
+  function transposeForStaff(staff, diagnostics) {
+    let found;
+    let mixed = false;
+    for (const measure of staff.measures) {
+      for (const voice of measure.voices) {
+        for (const event of voice.events) {
+          if (event.kind === "rest") continue;
+          const tones = event.kind === "note" ? [event] : event.tones;
+          for (const tone of tones) {
+            const chromatic = pitchToMidi(tone.soundingPitch) - pitchToMidi(tone.pitch);
+            const diatonic = tone.soundingPitch.octave * 7 + (STEP_INDEX2[tone.soundingPitch.step] ?? 0) - (tone.pitch.octave * 7 + (STEP_INDEX2[tone.pitch.step] ?? 0));
+            if (chromatic === 0 && diatonic === 0) continue;
+            if (found === void 0) found = { chromatic, diatonic };
+            else if (found.chromatic !== chromatic || found.diatonic !== diatonic) mixed = true;
+          }
+        }
+      }
+    }
+    if (mixed) {
+      diagnostics.push({ code: "MUSICXML_EXPORT_TRANSPOSE_MIXED", severity: "warning", message: `Staff ${staff.id} has several written/sounding intervals; no <transpose> is written` });
+      return void 0;
+    }
+    return found;
+  }
+  function clefXml(clef, number3) {
+    return element("clef", [
+      element("sign", escapeXml2(clef.sign)),
+      clef.line === void 0 ? "" : element("line", String(clef.line)),
+      clef.octaveChange === void 0 ? "" : element("clef-octave-change", String(clef.octaveChange))
+    ].join(""), attr("number", number3));
+  }
+  function keyXml(key, number3) {
+    return element("key", [
+      element("fifths", String(key.fifths)),
+      key.mode === void 0 ? "" : element("mode", key.mode)
+    ].join(""), attr("number", number3));
+  }
+  function timeXml(time, number3) {
+    const beats = time.beatsDisplay === void 0 || time.beatsDisplay.length === 0 ? String(time.beats) : time.beatsDisplay.join("+");
+    return element("time", [element("beats", beats), element("beat-type", String(time.beatUnit))].join(""), `${attr("number", number3)}${attr("symbol", time.symbol)}`);
+  }
+  function staffDetailsXml(staff, part, number3) {
+    const lines = staff.lines;
+    const setup = part.stringSetup;
+    const tuning = setup === void 0 ? "" : setup.tuning.map((tone, index) => element("staff-tuning", [
+      element("tuning-step", tone.step),
+      tone.alter === 0 ? "" : element("tuning-alter", String(tone.alter)),
+      element("tuning-octave", String(tone.octave))
+    ].join(""), attr("line", index + 1))).join("");
+    const capo = setup?.capo === void 0 || setup.capo === 0 ? "" : element("capo", String(setup.capo));
+    if (lines === void 0 && tuning.length === 0) return "";
+    return element("staff-details", [
+      lines === void 0 ? "" : element("staff-lines", String(lines)),
+      tuning,
+      capo
+    ].join(""), attr("number", number3));
+  }
+  function tempoDirectionXml(tempo) {
+    const unit = TYPE_NAMES[tempo.beatUnit] ?? "quarter";
+    const dots = Array.from({ length: Math.max(0, tempo.dots ?? 0) }, () => element("beat-unit-dot")).join("");
+    return element("direction", element("direction-type", element("metronome", [
+      element("beat-unit", unit),
+      dots,
+      element("per-minute", String(tempo.beatsPerMinute))
+    ].join(""))), attr("placement", "above"));
+  }
+  function pitchXml(tonePitch) {
+    return element("pitch", [
+      element("step", tonePitch.step),
+      tonePitch.alter === 0 ? "" : element("alter", String(tonePitch.alter)),
+      element("octave", String(tonePitch.octave))
+    ].join(""));
+  }
+  function unpitchedXml(tonePitch) {
+    return element("unpitched", [element("display-step", tonePitch.step), element("display-octave", String(tonePitch.octave))].join(""));
+  }
+  function accidentalXml(value, alter) {
+    const text = alter > 0 ? "#".repeat(alter) : alter < 0 ? "b".repeat(-alter) : "natural";
+    return element("accidental", escapeXml2(text), `${attr("parentheses", value === "parentheses" ? "yes" : void 0)}${attr("cautionary", value === "cautionary" ? "yes" : void 0)}${attr("editorial", value === "editorial" ? "yes" : void 0)}`);
+  }
+  function durationXml(event, divisions, diagnostics) {
+    if (event.grace === true) return "";
+    return element("duration", String(fractionTicks(event.duration, divisions, `event ${event.id}`, diagnostics)));
+  }
+  function writtenDurationXml(event) {
+    const written = event.writtenDuration;
+    const body = [element("type", TYPE_NAMES[written.base]), ...Array.from({ length: Math.max(0, written.dots ?? 0) }, () => element("dot"))];
+    if (written.tuplet !== void 0) {
+      body.push(element("time-modification", [element("actual-notes", String(written.tuplet.actual)), element("normal-notes", String(written.tuplet.normal))].join("")));
+    }
+    return body.join("");
+  }
+  function lyricXml(lyrics) {
+    return (lyrics ?? []).map((lyric) => element("lyric", [
+      lyric.syllabic === void 0 ? "" : element("syllabic", lyric.syllabic),
+      element("text", escapeXml2(lyric.text)),
+      lyric.extend === void 0 ? "" : element("extend", "", attr("type", lyric.extend))
+    ].join(""), `${attr("number", lyric.verse)}${attr("placement", lyric.placement)}`)).join("");
+  }
+  function articulationXml(name, placement) {
+    if (name.startsWith("fermata-")) {
+      return element("fermata", "", `${attr("type", name.slice("fermata-".length))}${attr("placement", placement)}`);
+    }
+    if (name === "fermata") return element("fermata", "", attr("placement", placement));
+    if (name.startsWith("breath-mark-")) return element("breath-mark", "", `${attr("value", name.slice("breath-mark-".length))}${attr("placement", placement)}`);
+    return element(name, "", attr("placement", placement));
+  }
+  function ornamentsXml(event) {
+    if (event.kind === "rest") return "";
+    const children2 = (event.ornaments ?? []).map((name) => {
+      const placement = event.ornamentPlacements?.[name];
+      const elementName = name === "trill" ? "trill-mark" : name === "turn-slash" ? "turn" : name;
+      return elementName === "turn" ? element("turn", "", `${attr("slash", "yes")}${attr("placement", placement)}`) : element(elementName, "", attr("placement", placement));
+    });
+    for (const line2 of event.wavyLines ?? []) children2.push(element("wavy-line", "", `${attr("type", line2.type)}${attr("number", line2.number)}`));
+    return children2.length === 0 ? "" : element("ornaments", children2.join(""));
+  }
+  function technicalXml(event, tone) {
+    if (event.kind === "rest" || tone === void 0) return "";
+    const stringNumber = tone.string ?? event.string;
+    const fret = tone.fret ?? event.fret;
+    const values = [];
+    if (stringNumber !== void 0) values.push(element("string", String(stringNumber)));
+    if (fret !== void 0) values.push(element("fret", String(fret)));
+    for (const fingering of event.fingering ?? []) values.push(element("fingering", escapeXml2(fingering)));
+    for (const technique of event.guitarTechniques ?? []) {
+      if (technique.kind === "bend") values.push(element("bend", technique.alter === void 0 ? "" : element("bend-alter", numberText(technique.alter)), `${attr("type", technique.type)}${attr("number", technique.number)}`));
+      else if (technique.kind === "whammy-bar") values.push(element("whammy", technique.alter === void 0 ? "" : element("whammy-bar", numberText(technique.alter)), `${attr("type", technique.type)}${attr("number", technique.number)}`));
+      else values.push(element(technique.kind, escapeXml2(technique.text ?? ""), `${attr("type", technique.type)}${attr("number", technique.number)}${attr("direction", technique.direction)}${attr("hand", technique.hand)}${attr("placement", technique.placement)}`));
+    }
+    return values.length === 0 ? "" : element("technical", values.join(""));
+  }
+  function notationXml(event, tone, first) {
+    if (event.kind === "rest") return "";
+    const children2 = [];
+    const tie = tone?.tie;
+    if (tie?.start === true) children2.push(element("tied", "", attr("type", "start")));
+    if (tie?.stop === true) children2.push(element("tied", "", attr("type", "stop")));
+    if (first && event.slur !== void 0) {
+      if (event.slur.start === true) children2.push(element("slur", "", `${attr("type", "start")}${attr("number", event.slur.number)}${attr("placement", event.slur.placement)}`));
+      if (event.slur.stop === true) children2.push(element("slur", "", `${attr("type", "stop")}${attr("number", event.slur.number)}${attr("placement", event.slur.placement)}`));
+    }
+    if (first) {
+      const articulations = (event.articulations ?? []).map((name) => articulationXml(name, event.articulationPlacements?.[name]));
+      const fermatas = articulations.filter((value) => value.startsWith("<fermata"));
+      const rest = articulations.filter((value) => !value.startsWith("<fermata"));
+      if (rest.length > 0) children2.push(element("articulations", rest.join("")));
+      children2.push(...fermatas);
+      children2.push(ornamentsXml(event));
+      if ((event.dynamics ?? []).length > 0) {
+        const values = (event.dynamics ?? []).map((dynamic) => element(dynamic.value, "", attr("placement", dynamic.placement)));
+        children2.push(element("dynamics", values.join("")));
+      }
+      if (event.arpeggio !== void 0) children2.push(element("arpeggiate", "", `${attr("direction", event.arpeggio.direction)}${attr("number", event.arpeggio.number)}`));
+      if (event.nonArpeggiate !== void 0) children2.push(element("non-arpeggiate", "", `${attr("direction", event.nonArpeggiate.direction)}${attr("number", event.nonArpeggiate.number)}`));
+      if (event.tremolo !== void 0) children2.push(element("tremolo", String(event.tremolo.marks), attr("type", event.tremolo.type)));
+      if (event.glissando !== void 0) children2.push(element("glissando", escapeXml2(event.glissando.text ?? ""), `${attr("type", event.glissando.type)}${attr("line-type", event.glissando.lineType)}${attr("number", event.glissando.number)}`));
+    }
+    const technical = technicalXml(event, tone);
+    if (technical.length > 0) children2.push(technical);
+    return children2.length === 0 ? "" : element("notations", children2.join(""));
+  }
+  function toneXml(event, tone, toneIndex, staffNumber, voiceNumber, divisions, context, diagnostics) {
+    if (event.kind === "rest") {
+      const display2 = event.displayPitch === void 0 ? element("rest") : element("rest", [element("display-step", event.displayPitch.step), element("display-octave", String(event.displayPitch.octave))].join(""));
+      return element("note", [
+        event.grace === true ? element("grace", "", attr("slash", event.graceSlash === true ? "yes" : void 0)) : "",
+        display2,
+        durationXml(event, divisions, diagnostics),
+        element("voice", String(voiceNumber)),
+        writtenDurationXml(event),
+        element("staff", String(staffNumber))
+      ].join(""));
+    }
+    const tonePitch = tone?.pitch;
+    if (tonePitch === void 0) return "";
+    const soundingPitch = tone?.soundingPitch ?? tonePitch;
+    const midi = Math.max(0, Math.min(127, pitchToMidi(soundingPitch)));
+    const instrumentId = context.percussion ? context.percussionByMidi.get(midi) : context.scoreInstrumentId;
+    const tie = tone?.tie;
+    const notehead = tone?.notehead ?? (event.kind === "note" ? event.notehead : void 0);
+    const headParentheses = tone?.noteheadParentheses === true || event.kind === "note" && event.noteheadParentheses === true;
+    const displayNotehead = notehead === void 0 && headParentheses ? "normal" : notehead;
+    const accidental = tone?.accidentalDisplay ?? (event.kind === "note" ? event.accidentalDisplay : void 0);
+    const beam = event.beam === void 0 ? "" : (() => {
+      const separator = event.beam.indexOf(":");
+      const numberPart = separator < 0 ? "1" : event.beam.slice(0, separator);
+      const state = separator < 0 ? event.beam : event.beam.slice(separator + 1);
+      return element("beam", escapeXml2(state), attr("number", numberPart));
+    })();
+    return element("note", [
+      toneIndex > 0 ? element("chord") : "",
+      event.grace === true ? element("grace", "", attr("slash", event.graceSlash === true ? "yes" : void 0)) : "",
+      event.cue === true ? element("cue") : "",
+      context.percussion ? unpitchedXml(tonePitch) : pitchXml(tonePitch),
+      durationXml(event, divisions, diagnostics),
+      tie?.start === true ? element("tie", "", attr("type", "start")) : "",
+      tie?.stop === true ? element("tie", "", attr("type", "stop")) : "",
+      instrumentId === void 0 ? "" : element("instrument", "", attr("id", instrumentId)),
+      element("voice", String(voiceNumber)),
+      writtenDurationXml(event),
+      event.stem === void 0 ? "" : element("stem", event.stem),
+      beam,
+      displayNotehead === void 0 ? "" : element("notehead", escapeXml2(displayNotehead), attr("parentheses", headParentheses ? "yes" : void 0)),
+      accidental === void 0 ? "" : accidentalXml(accidental, tonePitch.alter),
+      event.noteSize === void 0 ? "" : element("note-size", String(Math.round(event.noteSize * 100))),
+      element("staff", String(staffNumber)),
+      notationXml(event, tone, toneIndex === 0),
+      toneIndex === 0 ? lyricXml(event.lyrics) : ""
+    ].join(""));
+  }
+  function barlineXml(barline) {
+    const children2 = [];
+    if (barline.style !== void 0) children2.push(element("bar-style", escapeXml2(barline.style)));
+    for (const ending of barline.endings ?? []) children2.push(element("ending", "", `${attr("number", ending.number)}${attr("type", ending.type)}`));
+    if (barline.repeat !== void 0) children2.push(element("repeat", "", `${attr("direction", barline.repeat.direction)}${attr("times", barline.repeat.times)}`));
+    return element("barline", children2.join(""), attr("location", barline.location));
+  }
+  function directionXml(direction, divisions, diagnostics) {
+    const offset = fractionTicks(direction.position, divisions, `direction ${direction.id}`, diagnostics);
+    let type = "";
+    if (direction.kind === "tempo") {
+      const bpm = Number(direction.value);
+      if (Number.isFinite(bpm) && bpm > 0) type = element("metronome", [element("beat-unit", "quarter"), element("per-minute", String(bpm))].join(""));
+    } else if (direction.kind === "dynamic") {
+      type = element("dynamics", /^[A-Za-z][A-Za-z0-9-]*$/.test(direction.value) ? element(direction.value) : element("other-dynamics", escapeXml2(direction.value)));
+    } else if (direction.kind === "text") {
+      type = element("words", escapeXml2(direction.value));
+    } else if (direction.kind === "rehearsal") {
+      type = element("rehearsal", escapeXml2(direction.value));
+    } else if (direction.kind === "hairpin") {
+      type = element("wedge", "", attr("type", direction.value));
+    } else if (direction.kind === "ottava") {
+      const shift = direction.octaveShift;
+      const size = shift?.size ?? Math.max(8, Number(direction.value) || 8);
+      type = element("octave-shift", "", `${attr("type", shift?.type ?? "up")}${attr("size", size)}${attr("number", shift?.number)}`);
+    } else if (direction.kind === "pedal") {
+      type = element("pedal", "", `${attr("type", direction.pedal?.type ?? direction.value)}${attr("number", direction.pedal?.number)}${attr("line", direction.pedal?.line === true ? "yes" : void 0)}${attr("sign", direction.pedal?.sign === true ? "yes" : void 0)}`);
+    }
+    if (type.length === 0) return "";
+    return element("direction", [element("direction-type", type), offset === 0 ? "" : element("offset", String(offset))].join(""), attr("placement", direction.placement));
+  }
+  function chordValueParts(value) {
+    const match = /^([A-G])([#b]{0,2})(.*?)(?:\/([A-G])([#b]{0,2}))?$/.exec(value.trim());
+    if (match === null) return void 0;
+    const alterText2 = match[2] ?? "";
+    const alter = alterText2.startsWith("b") ? -alterText2.length : alterText2.length;
+    const bass2 = match[4] === void 0 ? void 0 : `${match[4]}${match[5] ?? ""}`;
+    return { root: match[1], alter, suffix: match[3] ?? "", ...bass2 === void 0 ? {} : { bass: bass2 } };
+  }
+  var CHORD_KINDS = {
+    "": "major",
+    m: "minor",
+    "7": "dominant",
+    maj7: "major-seventh",
+    m7: "minor-seventh",
+    dim7: "diminished-seventh",
+    dim: "diminished",
+    aug: "augmented",
+    "6": "major-sixth",
+    m6: "minor-sixth",
+    sus2: "suspended-second",
+    sus4: "suspended-fourth",
+    "9": "dominant-ninth",
+    maj9: "major-ninth",
+    m9: "minor-ninth",
+    "11": "dominant-11th",
+    m11: "minor-11th",
+    "13": "dominant-13th",
+    m13: "minor-13th"
+  };
+  function harmonyXml(value, frame, placement) {
+    const parsed = chordValueParts(value);
+    if (parsed === void 0) return "";
+    const kind = CHORD_KINDS[parsed.suffix];
+    const body = [
+      element("root", [element("root-step", parsed.root), parsed.alter === 0 ? "" : element("root-alter", String(parsed.alter))].join("")),
+      kind === void 0 ? element("kind", "other", attr("text", parsed.suffix)) : element("kind", kind),
+      parsed.bass === void 0 ? "" : element("bass", [element("bass-step", parsed.bass.slice(0, 1)), parsed.bass.length > 1 ? element("bass-alter", parsed.bass.slice(1).startsWith("b") ? String(-parsed.bass.slice(1).length) : String(parsed.bass.slice(1).length)) : ""].join("")),
+      frame === void 0 ? "" : element("frame", [
+        element("frame-strings", String(frame.strings)),
+        element("frame-frets", String(frame.frets)),
+        frame.firstFret === void 0 ? "" : element("first-fret", String(frame.firstFret)),
+        ...frame.notes.map((note) => element("frame-note", [
+          element("string", String(note.string)),
+          element("fret", String(note.fret)),
+          note.fingering === void 0 ? "" : element("fingering", escapeXml2(note.fingering))
+        ].join("")))
+      ].join(""))
+    ].join("");
+    return element("harmony", body, attr("placement", placement));
+  }
+  function measureXml(part, measureIndex, divisions, context, diagnostics, previousTempo) {
+    const staffMeasures = part.staves.map((staff) => staff.measures[measureIndex]);
+    const primary = staffMeasures.find((measure) => measure !== void 0);
+    if (primary === void 0) return "";
+    const parts = [];
+    const attributes = [element("divisions", String(divisions))];
+    if (part.staves.length > 1) attributes.push(element("staves", String(part.staves.length)));
+    for (const [staffIndex, staff] of part.staves.entries()) {
+      const staffNumber = staffIndex + 1;
+      const attributesValue = staff.measures[measureIndex]?.attributes;
+      if (attributesValue?.key !== void 0) attributes.push(keyXml(attributesValue.key, staffNumber));
+      if (attributesValue?.time !== void 0) attributes.push(timeXml(attributesValue.time, staffNumber));
+      if (attributesValue?.clef !== void 0) attributes.push(clefXml(attributesValue.clef, staffNumber));
+      const details = staffDetailsXml(staff, part, staffNumber);
+      if (details.length > 0) attributes.push(details);
+      const transpose = context.transposeByStaff.get(staffNumber);
+      if (transpose !== void 0) attributes.push(element("transpose", [element("diatonic", String(transpose.diatonic)), element("chromatic", String(transpose.chromatic))].join(""), attr("number", staffNumber)));
+    }
+    if (primary.multiMeasureRest !== void 0) attributes.push(element("measure-style", element("multiple-rest", String(primary.multiMeasureRest))));
+    parts.push(element("attributes", attributes.join("")));
+    if (primary.layoutBreak !== void 0 || primary.spacing !== void 0) {
+      const printChildren = [];
+      if (primary.spacing !== void 0) {
+        printChildren.push(element("system-layout", [
+          primary.spacing.systemDistance === void 0 ? "" : element("system-distance", numberText(primary.spacing.systemDistance * 10)),
+          primary.spacing.topSystemDistance === void 0 ? "" : element("top-system-distance", numberText(primary.spacing.topSystemDistance * 10))
+        ].join("")));
+        for (const [number3, distance] of Object.entries(primary.spacing.staffDistances ?? {})) {
+          printChildren.push(element("staff-layout", element("staff-distance", numberText(distance * 10)), attr("number", number3)));
+        }
+      }
+      parts.push(element("print", printChildren.join(""), `${attr("new-page", primary.layoutBreak === "page" ? "yes" : void 0)}${attr("new-system", primary.layoutBreak === "system" ? "yes" : void 0)}`));
+    }
+    const tempo = primary.attributes?.tempo;
+    if (tempo !== void 0 && (previousTempo === void 0 || previousTempo.beatsPerMinute !== tempo.beatsPerMinute || previousTempo.beatUnit !== tempo.beatUnit)) parts.push(tempoDirectionXml(tempo));
+    for (const direction of primary.directions ?? []) parts.push(directionXml(direction, divisions, diagnostics));
+    for (const harmony of primary.chordSymbols ?? []) {
+      const offset = fractionTicks(harmony.position, divisions, `harmony ${harmony.id}`, diagnostics);
+      const value = harmonyXml(harmony.value, harmony.frame, harmony.placement);
+      if (value.length > 0) parts.push(value.replace("</harmony>", `${offset === 0 ? "" : element("offset", String(offset))}</harmony>`));
+    }
+    for (const figured of primary.figuredBass ?? []) {
+      const offset = fractionTicks(figured.position, divisions, `figured bass ${figured.id}`, diagnostics);
+      parts.push(element("harmony", [element("figured-bass", figured.value.split(/\s+/).map((value) => element("figure", element("figure-number", escapeXml2(value)))).join("")), offset === 0 ? "" : element("offset", String(offset))].join(""), attr("placement", figured.placement)));
+    }
+    let cursor = 0;
+    for (const [staffIndex, staff] of part.staves.entries()) {
+      const staffNumber = staffIndex + 1;
+      const measure = staff.measures[measureIndex];
+      if (measure === void 0) continue;
+      const voices = [...measure.voices].sort((left, right) => left.number - right.number);
+      for (const voice of voices) {
+        if (cursor > 0) parts.push(element("backup", element("duration", String(cursor))));
+        cursor = 0;
+        const events = [...voice.events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+        for (const event of events) {
+          const start = fractionTicks(event.position, divisions, `event ${event.id}`, diagnostics);
+          if (start > cursor) {
+            parts.push(element("forward", element("duration", String(start - cursor))));
+            cursor = start;
+          } else if (start < cursor) {
+            parts.push(element("backup", element("duration", String(cursor - start))));
+            cursor = start;
+          }
+          if (event.kind === "rest") {
+            parts.push(toneXml(event, void 0, 0, staffNumber, voice.number, divisions, context, diagnostics));
+          } else {
+            const tones = event.kind === "note" ? [event] : event.tones;
+            for (const [toneIndex, tone] of tones.entries()) parts.push(toneXml(event, tone, toneIndex, staffNumber, voice.number, divisions, context, diagnostics));
+          }
+          if (event.grace !== true) cursor += fractionTicks(event.duration, divisions, `event ${event.id}`, diagnostics);
+        }
+      }
+    }
+    for (const barline of primary.barlines ?? []) parts.push(barlineXml(barline));
+    return element("measure", parts.join(""), `${attr("number", primary.number)}${attr("implicit", primary.implicit === true ? "yes" : void 0)}`);
+  }
+  function partListXml(score, diagnostics) {
+    const contexts = score.parts.map((part, partIndex) => {
+      const partId = `P${partIndex + 1}`;
+      const percussion = partIsPercussion2(score, part);
+      const percussionByMidi = /* @__PURE__ */ new Map();
+      if (percussion) {
+        for (const staff of part.staves) {
+          for (const measure of staff.measures) {
+            for (const voice of measure.voices) {
+              for (const event of voice.events) {
+                if (event.kind === "rest") continue;
+                const tones = event.kind === "note" ? [event] : event.tones;
+                for (const tone of tones) {
+                  const midi = Math.max(0, Math.min(127, pitchToMidi(tone.soundingPitch)));
+                  if (!percussionByMidi.has(midi)) percussionByMidi.set(midi, `${partId}-I${percussionByMidi.size + 1}`);
+                }
+              }
+            }
+          }
+        }
+        if (percussionByMidi.size === 0) percussionByMidi.set(0, `${partId}-I1`);
+      }
+      const transposeByStaff = /* @__PURE__ */ new Map();
+      for (const [staffIndex, staff] of part.staves.entries()) {
+        const transpose = transposeForStaff(staff, diagnostics);
+        if (transpose !== void 0) transposeByStaff.set(staffIndex + 1, transpose);
+      }
+      const instrument = instrumentFor2(score, part);
+      return { part, partId, scoreInstrumentId: `${partId}-I1`, percussion, percussionByMidi, transposeByStaff, ...instrument === void 0 ? {} : { instrument } };
+    });
+    const groupStarts = /* @__PURE__ */ new Map();
+    const groupEnds = /* @__PURE__ */ new Map();
+    const groupNumbers = /* @__PURE__ */ new Map();
+    let groupNumber = 0;
+    for (const group of score.partGroups ?? []) {
+      const indexes = group.partIds.map((id) => score.parts.findIndex((part) => part.id === id)).filter((index) => index >= 0);
+      if (indexes.length === 0) continue;
+      groupNumber += 1;
+      groupNumbers.set(group.id, groupNumber);
+      const first = Math.min(...indexes);
+      const last = Math.max(...indexes);
+      groupStarts.set(first, [...groupStarts.get(first) ?? [], group]);
+      groupEnds.set(last, [...groupEnds.get(last) ?? [], group]);
+    }
+    const entries = [];
+    for (const [partIndex, context] of contexts.entries()) {
+      for (const group of groupStarts.get(partIndex) ?? []) {
+        entries.push(element("part-group", [
+          group.symbol === void 0 ? "" : element("group-symbol", group.symbol),
+          group.barline === void 0 ? "" : element("barline", group.barline ? "yes" : "no"),
+          group.name === void 0 ? "" : element("group-name", escapeXml2(group.name))
+        ].join(""), `${attr("type", "start")}${attr("number", String(groupNumbers.get(group.id) ?? 1))}`));
+      }
+      const part = context.part;
+      const instrument = instrumentFor2(score, part);
+      const midiEntries = [];
+      const channelNumber = instrument?.midiChannel === void 0 ? context.percussion ? 10 : void 0 : instrument.midiChannel + 1;
+      const channelXml = channelNumber === void 0 ? "" : element("midi-channel", String(channelNumber));
+      if (context.percussion) {
+        for (const [midi, id] of context.percussionByMidi) {
+          midiEntries.push(element("midi-instrument", [
+            channelXml,
+            element("midi-unpitched", String(midi + 1)),
+            instrument?.midiProgram === void 0 ? "" : element("midi-program", String(instrument.midiProgram + 1)),
+            instrument?.midiBank === void 0 ? "" : element("midi-bank", String(instrument.midiBank + 1)),
+            instrument?.midiVolume === void 0 ? "" : element("volume", String(Math.round(instrument.midiVolume * 100))),
+            instrument?.midiPan === void 0 ? "" : element("pan", String(Math.round(instrument.midiPan * 180)))
+          ].join(""), attr("id", id)));
+        }
+      } else {
+        midiEntries.push(element("midi-instrument", [
+          channelXml,
+          instrument?.midiProgram === void 0 ? "" : element("midi-program", String(instrument.midiProgram + 1)),
+          instrument?.midiBank === void 0 ? "" : element("midi-bank", String(instrument.midiBank + 1)),
+          instrument?.midiVolume === void 0 ? "" : element("volume", String(Math.round(instrument.midiVolume * 100))),
+          instrument?.midiPan === void 0 ? "" : element("pan", String(Math.round(instrument.midiPan * 180)))
+        ].join(""), attr("id", context.scoreInstrumentId)));
+      }
+      const scoreInstrumentIds = context.percussion ? [...context.percussionByMidi.values()] : [context.scoreInstrumentId];
+      entries.push(element("score-part", [
+        element("part-name", escapeXml2(part.name)),
+        ...scoreInstrumentIds.map((id) => element("score-instrument", element("instrument-name", escapeXml2(instrument?.name ?? part.name)), attr("id", id))),
+        ...midiEntries
+      ].join(""), attr("id", context.partId)));
+      for (const group of groupEnds.get(partIndex) ?? []) {
+        entries.push(element("part-group", "", `${attr("type", "stop")}${attr("number", String(groupNumbers.get(group.id) ?? 1))}`));
+      }
+    }
+    return { xml: element("part-list", entries.join("")), contexts };
+  }
+  function defaultsXml(layout) {
+    if (layout === void 0) return "";
+    const children2 = [];
+    if (layout.systemDistance !== void 0 || layout.topSystemDistance !== void 0) {
+      children2.push(element("system-layout", [
+        layout.systemDistance === void 0 ? "" : element("system-distance", numberText(layout.systemDistance * 10)),
+        layout.topSystemDistance === void 0 ? "" : element("top-system-distance", numberText(layout.topSystemDistance * 10))
+      ].join("")));
+    }
+    for (const [number3, distance] of Object.entries(layout.staffDistances ?? {})) {
+      children2.push(element("staff-layout", element("staff-distance", numberText(distance * 10)), attr("number", number3)));
+    }
+    return children2.length === 0 ? "" : element("defaults", children2.join(""));
+  }
+  function scoreHeaderXml(score, partList) {
+    const identification = [];
+    if (score.composer !== void 0) identification.push(element("creator", escapeXml2(score.composer), attr("type", "composer")));
+    if (score.lyricist !== void 0) identification.push(element("creator", escapeXml2(score.lyricist), attr("type", "lyricist")));
+    if (score.copyright !== void 0) identification.push(element("rights", escapeXml2(score.copyright)));
+    const credits = [];
+    if (score.title !== void 0) credits.push(element("credit", [element("credit-type", "title"), element("credit-words", escapeXml2(score.title))].join(""), attr("page", 1)));
+    if (score.subtitle !== void 0) credits.push(element("credit", [element("credit-type", "subtitle"), element("credit-words", escapeXml2(score.subtitle))].join(""), attr("page", 1)));
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
+      `<score-partwise${attr("version", "4.0")}>`,
+      score.title === void 0 ? "" : element("work", element("work-title", escapeXml2(score.title))),
+      identification.length === 0 ? "" : element("identification", identification.join("")),
+      defaultsXml(score.layout),
+      credits.join(""),
+      partList
+    ].join("\n");
+  }
+  function exportMusicXml(score, options = {}) {
+    const validation = validateScore(score);
+    if (validation.some((diagnostic) => diagnostic.severity === "error")) return { diagnostics: validation };
+    const diagnostics = [...validation];
+    const divisions = computeDivisions(score, options.divisions, diagnostics);
+    const partList = partListXml(score, diagnostics);
+    const parts = [];
+    for (const context of partList.contexts) {
+      const measureCount = Math.max(0, ...context.part.staves.map((staff) => staff.measures.length));
+      let previousTempo;
+      const measures = [];
+      for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+        measures.push(measureXml(context.part, measureIndex, divisions, context, diagnostics, previousTempo));
+        const tempo = context.part.staves[0]?.measures[measureIndex]?.attributes?.tempo;
+        if (tempo !== void 0) previousTempo = tempo;
+      }
+      parts.push(element("part", measures.join(""), attr("id", context.partId)));
+    }
+    if (score.performance !== void 0 && score.performance.length > 0) {
+      diagnostics.push({ code: "MUSICXML_EXPORT_PERFORMANCE_OMITTED", severity: "info", message: "Performance automation is not represented in MusicXML and was omitted" });
+    }
+    return { text: `${scoreHeaderXml(score, partList.xml)}
+${parts.join("\n")}
+</score-partwise>
+`, diagnostics };
+  }
+
+  // src/write/index.ts
+  function exportScore(score, format, options = {}) {
+    if (format === "musicxml") {
+      const result = exportMusicXml(score, options);
+      return { ...result.text === void 0 ? {} : { data: result.text }, diagnostics: result.diagnostics };
+    }
+    if (format === "midi") {
+      const result = exportMidi(score, options);
+      return { ...result.bytes === void 0 ? {} : { data: result.bytes }, diagnostics: result.diagnostics };
+    }
+    try {
+      return { data: serializeScore(score), diagnostics: [] };
+    } catch (error) {
+      const caught = error;
+      return { diagnostics: caught.diagnostics ?? [{ code: "EXPORT_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }] };
+    }
   }
 
   // src/index.ts

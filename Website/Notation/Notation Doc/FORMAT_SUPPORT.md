@@ -17,6 +17,19 @@ string/fret assignment; limits and release verification are tested.
 | MEI | Supported | `mei/score`, `scoreDef`, `staffDef`, measures, staves, layers, notes, rests, mRest, multiRest, chords, duration/dots, clef/key/time | control-event slurs, ties, arpeggios, glissandi, tremolos, hairpins, octaves and pedals are read; beams, tuplets, note lyrics and multi-measure rests are read; spanner types the score model does not represent stay outside |
 | MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo/time/key timeline, note on/off, running status, program change, bank select and safe SysEx skipping; GM program profiles, default clefs, written/sounding transposition (including bass, guitar, contrabass, piccolo, clarinet, saxophone, horn and trumpet families), GM drum map GM1 35-81 and GM2 27-34/82-87; `midiToScore()` builds a bounded notation preview with rests for gaps, trailing silence and empty measures, ties across barlines, per-program parts and per-measure time/key/tempo changes; guitar/bass tracks get a string setup and automatic string/fret, reported by `midiToScoreWithDiagnostics()` | MIDI has no written notation: spelling, voices, beaming and full score structure are generated (long 2/4 or 4/4 eighth runs beam in fours), and the preview is not a reconstruction of the original score; GM2 percussion keys are mapped, XG/GS mode detection maps extended keys 13-34 to standard lanes, and kit-specific variations share those lanes |
 
+## Writer format support
+
+| Format | Status | Stated subset | Known losses |
+|---|---|---|---|
+| MusicXML 4.0 partwise | Supported | `exportMusicXml()` writes work title/creators/rights, layout distances, part groups, parts and staves, divisions, key/time/clef/tempo changes, staff tuning/capo, notes and rests, chords, voices with backup/forward, ties, slurs, lyrics, articulations, ornaments and wavy lines, note-attached dynamics, technical and guitar marks, chord symbols/frames, figured bass, barlines/repeats/endings, print system/page breaks, multiple rests, octave shifts, pedals, navigation marks, `<transpose>` and unpitched percussion with per-key `midi-instrument` mappings | Performance automation is reported as `MUSICXML_EXPORT_PERFORMANCE_OMITTED`; velocity is playback data and is not a MusicXML note field; an irregular `measure.length` is not a separate MusicXML element; a staff with mixed written/sounding intervals is reported as `MUSICXML_EXPORT_TRANSPOSE_MIXED` instead of guessing |
+| Standard MIDI File format 0 | Supported | `exportMidi()` uses `buildPlaybackTimeline()`, so ties, repeats and navigation follow playback timing; tempo/time/key meta events, program and bank select, volume/pan controllers, percussion on channel 10, note on/off pairs | MIDI has no notation spelling, voices, beams or layout; performance pitch-bend/modulation automation is not written from `ScoreDocument.performance` |
+| Score JSON | Supported | `serializeScore()` / `deserializeScore()` keep the canonical `ScoreDocument` and validate it | JSON is engine storage, not a notation interchange format |
+| PDF / print | Not yet | `renderScore()` produces the SVG that a print host can paginate | No PDF writer or print pagination API is in this release |
+
+The MusicXML writer is verified by read → write → read tests on partwise,
+grand-staff, timewise and drum fixtures. The MIDI writer is verified by
+exporting a parsed score and reading the bytes back with `readMidiFile()`.
+
 ## Safe intake
 
 - plain file limit: 20,000,000 bytes

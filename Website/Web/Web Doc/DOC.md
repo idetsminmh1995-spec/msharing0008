@@ -2388,3 +2388,16 @@ The Notation Engine now exposes `Staff.display` and the
 hosts can switch the preview without rebuilding the score; `both` keeps the
 standard heads and places the fret numbers below the same staff. The
 published engine key is `notation-engine-public.js?v=d8e031f56d18`.
+
+## 2026-12-06 — MusicXML and MIDI export in the published engine
+
+The published Notation Engine now exposes `exportMusicXml()`, `exportMidi()`
+and `exportScore()`. Read → write → read is verified for the partwise,
+grand-staff, timewise and drum fixtures; MIDI output is read back with
+`readMidiFile()` for notes, tempo, time/key signatures and routing. Scores
+with validation errors return diagnostics instead of malformed files.
+
+The Web pages were re-keyed to the rebuilt bundle:
+`notation-engine-public.js?v=c35368c1a9dd`.
+
+Verification: `npm run verify` in the Notation Engine passes **314/314** tests.

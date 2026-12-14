@@ -8,6 +8,10 @@ the Notation Engine public API; it does not import internal modules.
 - Score data crossing the boundary is a `ScoreDocument`.
 - Writer opens files with `readMusicFile(bytes, options)` or
   `readScore(input, options)`.
+- Writer saves/export a score with `exportMusicXml(score, options)` or
+  `exportMidi(score, options)`; `exportScore(score, format, options)` is the
+  dispatcher. The engine validates first and returns diagnostics instead of a
+  malformed file.
 - Writer renders with `renderScore(score, options)`.
 - Writer maps a selected SVG `data-source-id` through `RenderResult.sourceMap`.
 - Writer toolbar icons use `createGlyphLibrary(bytes).glyphSvg(name, options)`.

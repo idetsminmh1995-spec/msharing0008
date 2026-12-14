@@ -2379,3 +2379,48 @@ Verification: `npm run verify` passes **306/306** Engine tests, including
 `test/staff-display.test.mjs` for all five modes, the layout override, a TAB
 clef converted to standard, and invalid-value validation. The published
 browser bundle is `notation-engine-public.js?v=d8e031f56d18`.
+
+## 2026-12-06 — MusicXML and MIDI score export
+
+The engine had only canonical JSON serialization. Owner-directed work now adds
+three public export surfaces beside it:
+
+- `exportMusicXml(score, { divisions? }?)` writes deterministic MusicXML 4.0
+  partwise: work metadata, creators/rights, layout distances, part groups,
+  parts/staves, key/time/clef/tempo changes, staff tuning/capo, notes and
+  rests, chords, voices, ties/slurs, lyrics, articulations, ornaments and wavy
+  lines, dynamics, technical/guitar marks, chord symbols/frames, figured bass,
+  barlines/repeats/endings, print breaks, multiple rests, octave shifts,
+  pedals and navigation marks.
+- `exportMidi(score, playbackOptions?)` writes a format-0 Standard MIDI File
+  from `buildPlaybackTimeline()`, including tempo/time/key meta events,
+  program/bank and volume/pan controllers, percussion on channel 10 and
+  note-on/note-off pairs.
+- `exportScore(score, "musicxml" | "midi" | "json", options?)` dispatches the
+  three implemented formats. PDF/print remains future work; `renderScore()`
+  already returns the SVG a print host can paginate.
+
+The MusicXML read → write → read path is tested against the partwise,
+grand-staff, timewise and drum fixtures. Tests compare semantic score content
+(metadata, attributes, voices, events, articulations, ties/slurs, lyrics,
+percussion display/sounding pitch) rather than regenerated IDs. A consistent
+written/sounding interval becomes one `<transpose>`; mixed intervals are
+reported as `MUSICXML_EXPORT_TRANSPOSE_MIXED` and are not guessed. Percussion
+gets one `midi-instrument` per sounding GM key, so its display pitch, sounding
+pitch and notehead survive. Performance automation is reported as
+`MUSICXML_EXPORT_PERFORMANCE_OMITTED`.
+
+MIDI export is read back with `readMidiFile()` and verified for note pitches,
+ticks, tempo, time signature, key signature, program change, volume and pan.
+A score with validation errors returns diagnostics and no text/bytes; the
+writers never emit a malformed file.
+
+**Plan mismatch recorded:** the current `NOTATION_ENGINE_PLAN.md` §8 audit
+withdraws score-authoring/export workflows from the Notation Engine. This
+export work is an explicit owner instruction for this session, so it is kept
+as a data-service boundary: the engine validates and writes a supplied
+`ScoreDocument`; it does not become an editor or composition workflow.
+
+Verification: `npm run verify` passes **314/314** Engine tests, including the
+new `test/export.test.mjs` (8 tests). The published browser bundle is
+`notation-engine-public.js?v=c35368c1a9dd`; both Web pages were re-keyed.

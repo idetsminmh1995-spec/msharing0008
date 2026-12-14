@@ -3,11 +3,13 @@
 ## Boundary
 
 The Notation Engine is a pure library. It owns the score model, readers,
-SMuFL/Bravura glyph access, engraving, layout, SVG/layout output, and playback
-timeline. It does not import Writer, Sound, Video, DOM, audio, or network code.
+SMuFL/Bravura glyph access, engraving, layout, SVG/layout output, playback
+timeline, and score-format writers for a supplied `ScoreDocument`. It does not
+import Writer, Sound, Video, DOM, audio, or network code.
 
 ```text
-Writer -> Notation public API -> { SVG/layout, PlaybackTimeline } -> Video/Sound
+Writer -> Notation public API -> { SVG/layout, PlaybackTimeline,
+                                  MusicXML/MIDI/JSON } -> Video/Sound/host
 ```
 
 ## Modules
@@ -25,6 +27,7 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline } -> Video/Sound
 | `render` | Deterministic SVG |
 | `mapping` | General MIDI instrument profiles, default clefs, written/sounding transposition, and the GM drum table |
 | `read` | Format readers; `readScore()` text-or-bytes dispatch |
+| `write` | MusicXML, MIDI and JSON writers for a supplied score |
 | `timeline` | Playback timeline |
 | `api` | Public entry points and version |
 
@@ -43,6 +46,8 @@ from `sourceId` to the rendered event, the layout, diagnostics, and the public
 version. Video may consume either. Sound consumes `PlaybackTimeline` only.
 
 The Writer Editor imports the public reader (`readMusicFile`) and converts the
-canonical score to its editing document with `toWriterDocument()`. The legacy
-Writer engine remains for edit commands and history; its renderer is not used
-for the score display.
+canonical score to its editing document with `toWriterDocument()`. A host that
+needs an interchange file calls `exportMusicXml()`, `exportMidi()` or
+`exportScore()` with the canonical score; the engine validates before writing.
+The legacy Writer engine remains for edit commands and history; its renderer is
+not used for the score display.
