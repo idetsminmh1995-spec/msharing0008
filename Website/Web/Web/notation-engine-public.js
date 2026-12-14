@@ -16259,6 +16259,7 @@ var MSharingNotationEngine = (() => {
     SCHEMA_VERSION: () => SCHEMA_VERSION,
     SCORE_SCHEMA_VERSION: () => SCORE_SCHEMA_VERSION,
     STAFF_DISPLAYS: () => STAFF_DISPLAYS,
+    ScoreHistory: () => ScoreHistory,
     ScoreSerializationError: () => ScoreSerializationError,
     TICKS_PER_QUARTER: () => TICKS_PER_QUARTER,
     ZERO: () => ZERO,
@@ -16269,6 +16270,7 @@ var MSharingNotationEngine = (() => {
     buildPlaybackTimeline: () => buildPlaybackTimeline,
     child: () => child,
     children: () => children,
+    chordFrameFromFrets: () => chordFrameFromFrets,
     clefGlyph: () => clefGlyph,
     compareFractions: () => compareFractions,
     computeCursorShape: () => computeCursorShape,
@@ -16300,6 +16302,9 @@ var MSharingNotationEngine = (() => {
     glyphSvg: () => glyphSvg,
     hasGlyph: () => hasGlyph,
     hasGlyphOutline: () => hasGlyphOutline,
+    hitTest: () => hitTest,
+    hitTestEvent: () => hitTestEvent,
+    hitTestMeasure: () => hitTestMeasure,
     isStaffDisplay: () => isStaffDisplay,
     isValidFraction: () => isValidFraction,
     isValidPitch: () => isValidPitch,
@@ -16313,6 +16318,7 @@ var MSharingNotationEngine = (() => {
     makeAttributes: () => makeAttributes,
     makeBarline: () => makeBarline,
     makeChord: () => makeChord,
+    makeChordFrame: () => makeChordFrame,
     makeClef: () => makeClef,
     makeInstrument: () => makeInstrument,
     makeKey: () => makeKey,
@@ -16370,7 +16376,9 @@ var MSharingNotationEngine = (() => {
     tickToSeconds: () => tickToSeconds,
     tickToTime: () => tickToTime,
     timeToTick: () => timeToTick,
+    transposeCommand: () => transposeCommand,
     transposePitch: () => transposePitch,
+    transposeScore: () => transposeScore,
     validateScore: () => validateScore,
     writtenDurationToFraction: () => writtenDurationToFraction,
     writtenPitchForMidi: () => writtenPitchForMidi
@@ -16546,6 +16554,29 @@ var MSharingNotationEngine = (() => {
   }
   function makeWrittenDuration(base, options = {}) {
     return { base, ...options.dots === void 0 ? {} : { dots: options.dots }, ...options.tuplet === void 0 ? {} : { tuplet: options.tuplet } };
+  }
+  function makeChordFrame(input) {
+    return {
+      strings: Math.max(1, Math.min(12, Math.trunc(input.strings))),
+      frets: Math.max(1, Math.min(12, Math.trunc(input.frets))),
+      ...input.firstFret === void 0 ? {} : { firstFret: Math.max(1, Math.trunc(input.firstFret)) },
+      notes: input.notes.map((note) => ({ ...note, string: Math.max(1, Math.min(12, Math.trunc(note.string))), fret: Math.max(0, Math.trunc(note.fret)) })).filter((note) => note.string <= Math.max(1, Math.min(12, Math.trunc(input.strings))))
+    };
+  }
+  function chordFrameFromFrets(frets, options = {}) {
+    const strings = Math.max(1, Math.min(12, Math.trunc(options.strings ?? frets.length)));
+    const notes = frets.slice(0, strings).flatMap((fret, index) => {
+      if (fret === null || fret === void 0 || fret < 0) return [];
+      const fingering = options.fingerings?.[index];
+      return [{ string: index + 1, fret: Math.trunc(fret), ...fingering === void 0 ? {} : { fingering } }];
+    });
+    if (notes.length === 0) return void 0;
+    const positive2 = notes.map((note) => note.fret).filter((fret) => fret > 0);
+    const minimum = positive2.length === 0 ? 1 : Math.min(...positive2);
+    const firstFret = options.firstFret ?? (minimum > 4 ? minimum : 1);
+    const maximum = Math.max(1, ...notes.map((note) => note.fret));
+    const window = options.frets ?? (firstFret === 1 ? Math.max(4, Math.min(7, maximum)) : Math.max(4, Math.min(7, maximum - firstFret + 1)));
+    return makeChordFrame({ strings, frets: window, firstFret, notes });
   }
   function makeStringSetup(input) {
     return { count: input.count, tuning: input.tuning, ...input.capo === void 0 ? {} : { capo: input.capo } };
@@ -26940,6 +26971,310 @@ ${parts.join("\n")}
       const caught = error;
       return { diagnostics: caught.diagnostics ?? [{ code: "EXPORT_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }] };
     }
+  }
+
+  // src/hit-test.ts
+  function contains(box, point, tolerance) {
+    return point.x >= box.left - tolerance && point.x <= box.right + tolerance && point.y >= box.top - tolerance && point.y <= box.bottom + tolerance;
+  }
+  function eventBox(event) {
+    if (event.noteheads.length === 0) {
+      return event.restGlyph === void 0 ? { left: event.x - 0.6, right: event.x + 0.6, top: event.y - 0.8, bottom: event.y + 0.8 } : { left: event.x - 0.8, right: event.x + 0.8, top: event.y - 1, bottom: event.y + 1 };
+    }
+    let left = Number.POSITIVE_INFINITY;
+    let right = Number.NEGATIVE_INFINITY;
+    let top = Number.POSITIVE_INFINITY;
+    let bottom = Number.NEGATIVE_INFINITY;
+    for (const head of event.noteheads) {
+      const scale = head.scale ?? 1;
+      left = Math.min(left, head.x + head.bBox.bBoxSW[0] * scale);
+      right = Math.max(right, head.x + head.bBox.bBoxNE[0] * scale);
+      top = Math.min(top, head.y - head.bBox.bBoxNE[1] * scale);
+      bottom = Math.max(bottom, head.y - head.bBox.bBoxSW[1] * scale);
+    }
+    if (event.stem !== void 0) {
+      left = Math.min(left, event.stem.x - 0.18);
+      right = Math.max(right, event.stem.x + 0.18);
+      top = Math.min(top, Math.min(event.stem.y1, event.stem.y2));
+      bottom = Math.max(bottom, Math.max(event.stem.y1, event.stem.y2));
+    }
+    return { left, right, top, bottom };
+  }
+  function eventDistance(event, point) {
+    const box = eventBox(event);
+    return Math.hypot(point.x - (box.left + box.right) / 2, point.y - (box.top + box.bottom) / 2);
+  }
+  function noteheadAt(event, point, tolerance) {
+    let best;
+    for (const [index, head] of event.noteheads.entries()) {
+      const scale = head.scale ?? 1;
+      const box = {
+        left: head.x + head.bBox.bBoxSW[0] * scale,
+        right: head.x + head.bBox.bBoxNE[0] * scale,
+        top: head.y - head.bBox.bBoxNE[1] * scale,
+        bottom: head.y - head.bBox.bBoxSW[1] * scale
+      };
+      if (!contains(box, point, tolerance)) continue;
+      const distance = Math.hypot(point.x - head.x, point.y - head.y);
+      if (best === void 0 || distance < best.distance) best = { index, distance };
+    }
+    return best?.index;
+  }
+  function staffFor(result, layout) {
+    return layout.staves.find((staff) => staff.partId === result.partId && staff.staffNumber === result.staffNumber && staff.systemIndex === result.systemIndex);
+  }
+  function hitTest(layout, point, options = {}) {
+    const pageIndex = point.pageIndex ?? 0;
+    const tolerance = Math.max(0, options.tolerance ?? 0.6);
+    let eventBest;
+    for (const event of layout.events) {
+      if (event.pageIndex !== pageIndex) continue;
+      if (!contains(eventBox(event), point, tolerance)) continue;
+      const distance = eventDistance(event, point);
+      if (eventBest === void 0 || distance < eventBest.distance) eventBest = { event, distance };
+    }
+    if (eventBest !== void 0) {
+      const event = eventBest.event;
+      const measure2 = layout.measures.find((candidate) => candidate.partId === event.partId && candidate.staffNumber === event.staffNumber && candidate.index === event.measureIndex && candidate.systemIndex === event.systemIndex && candidate.pageIndex === event.pageIndex);
+      const staff = staffFor(event, layout);
+      if (measure2 !== void 0 && staff !== void 0) {
+        const noteheadIndex = noteheadAt(event, point, tolerance);
+        const sourceId = noteheadIndex === void 0 ? void 0 : event.noteheads[noteheadIndex]?.sourceId;
+        return {
+          kind: event.kind,
+          pageIndex: event.pageIndex,
+          systemIndex: event.systemIndex,
+          staffNumber: event.staffNumber,
+          measureIndex: event.measureIndex,
+          partId: event.partId,
+          ...measure2.measureId === void 0 ? {} : { measureId: measure2.measureId },
+          eventId: event.eventId,
+          ...sourceId === void 0 ? {} : { sourceId },
+          ...noteheadIndex === void 0 ? {} : { noteheadIndex },
+          voiceNumber: event.voiceNumber,
+          event,
+          measure: measure2,
+          staff
+        };
+      }
+    }
+    let measureBest;
+    for (const measure2 of layout.measures) {
+      if (measure2.pageIndex !== pageIndex) continue;
+      const box = { left: measure2.x, right: measure2.x + measure2.width, top: measure2.y, bottom: measure2.y + measure2.height };
+      if (!contains(box, point, tolerance)) continue;
+      const staff = staffFor({ partId: measure2.partId, staffNumber: measure2.staffNumber, systemIndex: measure2.systemIndex }, layout);
+      if (staff === void 0) continue;
+      const area = measure2.width * measure2.height;
+      if (measureBest === void 0 || area < measureBest.area) measureBest = { measure: measure2, staff, area };
+    }
+    if (measureBest === void 0) return void 0;
+    const measure = measureBest.measure;
+    return {
+      kind: "measure",
+      pageIndex: measure.pageIndex,
+      systemIndex: measure.systemIndex,
+      staffNumber: measure.staffNumber,
+      measureIndex: measure.index,
+      partId: measure.partId,
+      ...measure.measureId === void 0 ? {} : { measureId: measure.measureId },
+      measure,
+      staff: measureBest.staff
+    };
+  }
+  function hitTestEvent(layout, point, options = {}) {
+    const result = hitTest(layout, point, options);
+    return result !== void 0 && result.kind !== "measure" ? result : void 0;
+  }
+  function hitTestMeasure(layout, point, options = {}) {
+    const result = hitTest(layout, point, options);
+    return result !== void 0 && result.kind === "measure" ? result : void 0;
+  }
+
+  // src/edit/transpose.ts
+  var STEPS2 = ["C", "D", "E", "F", "G", "A", "B"];
+  var STEP_SEMITONES2 = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  var FLAT_SPELLINGS2 = {
+    0: ["C", 0],
+    1: ["D", -1],
+    2: ["D", 0],
+    3: ["E", -1],
+    4: ["E", 0],
+    5: ["F", 0],
+    6: ["G", -1],
+    7: ["G", 0],
+    8: ["A", -1],
+    9: ["A", 0],
+    10: ["B", -1],
+    11: ["B", 0]
+  };
+  var KEY_FIFTHS_BY_SEMITONE = [0, 7, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
+  function semitoneOf(value) {
+    return (value.octave + 1) * 12 + STEP_SEMITONES2[value.step] + value.alter;
+  }
+  function pitchWithDiatonic(value, chromatic, diatonic) {
+    const index = STEPS2.indexOf(value.step) + diatonic;
+    const octave = value.octave + Math.floor(index / 7);
+    const step = STEPS2[(index % 7 + 7) % 7];
+    const target = semitoneOf(value) + chromatic;
+    const natural = (octave + 1) * 12 + STEP_SEMITONES2[step];
+    return pitch(step, target - natural, octave);
+  }
+  function transposePitchValue(value, options) {
+    if (options.diatonicSteps !== void 0) return pitchWithDiatonic(value, options.semitones, options.diatonicSteps);
+    const transposed = transposePitch(value, options.semitones);
+    if (options.spelling !== "flat") return transposed;
+    const absolute = semitoneOf(transposed);
+    const octave = Math.floor(absolute / 12) - 1;
+    const spelling = FLAT_SPELLINGS2[(absolute % 12 + 12) % 12];
+    return pitch(spelling[0], spelling[1], octave);
+  }
+  function transposeChordValue(value, options) {
+    if (!/^[A-G]/.test(value)) return void 0;
+    const transposeStep = (step, accidental) => {
+      const alter = accidental.includes("#") ? accidental.length : accidental.includes("b") ? -accidental.length : 0;
+      const transposed = transposePitchValue(pitch(step, alter, 4), options);
+      return `${transposed.step}${transposed.alter > 0 ? "#".repeat(transposed.alter) : "b".repeat(-transposed.alter)}`;
+    };
+    const root = /^([A-G])([#b]*)(.*)$/.exec(value);
+    if (root === null) return void 0;
+    const suffix = root[3];
+    const bass2 = /\/([A-G])([#b]*)$/.exec(suffix);
+    const suffixWithoutBass = bass2 === null ? suffix : suffix.slice(0, bass2.index);
+    return `${transposeStep(root[1], root[2])}${suffixWithoutBass}${bass2 === null ? "" : `/${transposeStep(bass2[1], bass2[2])}`}`;
+  }
+  function transposeKey(value, options) {
+    if (value?.fifths === void 0 || options.transposeKeySignatures === false) return value;
+    let shift = KEY_FIFTHS_BY_SEMITONE[(options.semitones % 12 + 12) % 12];
+    if (options.spelling === "flat" && shift > 6) shift -= 12;
+    if (options.spelling === "sharp" && shift < -6) shift += 12;
+    const fifths = Math.max(-7, Math.min(7, value.fifths + shift));
+    return { ...value, fifths };
+  }
+  function withoutFretting(value) {
+    const { string: _string, fret: _fret, ...rest } = value;
+    return rest;
+  }
+  function transposeEvent(event, options) {
+    if (event.kind === "note") {
+      const transposed = {
+        ...event,
+        pitch: transposePitchValue(event.pitch, options),
+        soundingPitch: transposePitchValue(event.soundingPitch, options)
+      };
+      return options.preserveFretting === false ? withoutFretting(transposed) : transposed;
+    }
+    if (event.kind === "chord") {
+      const tones = event.tones.map((tone) => {
+        const transposed = {
+          ...tone,
+          pitch: transposePitchValue(tone.pitch, options),
+          soundingPitch: transposePitchValue(tone.soundingPitch, options)
+        };
+        return options.preserveFretting === false ? withoutFretting(transposed) : transposed;
+      });
+      return { ...event, tones };
+    }
+    return event;
+  }
+  function transposeMeasure(measure, options, diagnostics) {
+    const key = transposeKey(measure.attributes?.key, options);
+    const chordSymbols = measure.chordSymbols?.flatMap((symbol) => {
+      if (options.transposeChordSymbols === false) return [symbol];
+      const value = transposeChordValue(symbol.value, options);
+      if (value === void 0) {
+        diagnostics.push({ code: "TRANSPOSE_CHORD_SYMBOL_SKIPPED", severity: "warning", message: `Chord symbol ${symbol.value} was not transposed` });
+        return [symbol];
+      }
+      return [{ ...symbol, value }];
+    });
+    return {
+      ...measure,
+      ...measure.attributes === void 0 ? {} : { attributes: { ...measure.attributes, ...key === void 0 ? {} : { key } } },
+      voices: measure.voices.map((voice) => ({ ...voice, events: voice.events.map((event) => transposeEvent(event, options)) })),
+      ...chordSymbols === void 0 ? {} : { chordSymbols }
+    };
+  }
+  function transposeStaff(staff, options, diagnostics) {
+    return { ...staff, measures: staff.measures.map((measure) => transposeMeasure(measure, options, diagnostics)) };
+  }
+  function transposePart(part, options, diagnostics) {
+    return { ...part, staves: part.staves.map((staff) => transposeStaff(staff, options, diagnostics)) };
+  }
+  function transposeScore(score, options) {
+    if (!Number.isInteger(options.semitones)) throw new RangeError("Transpose semitones must be an integer");
+    const selected = options.partIds === void 0 ? void 0 : new Set(options.partIds);
+    const percussion = new Set(
+      score.instruments.filter((instrument) => instrument.percussion === true).flatMap((instrument) => score.parts.filter((part) => part.instrumentId === instrument.id).map((part) => part.id))
+    );
+    const diagnostics = [];
+    const parts = score.parts.map((part) => {
+      if (selected !== void 0 && !selected.has(part.id)) return part;
+      if (options.skipPercussion !== false && percussion.has(part.id)) return part;
+      return transposePart(part, options, diagnostics);
+    });
+    return { score: { ...score, parts }, diagnostics };
+  }
+
+  // src/edit/history.ts
+  var ScoreHistory = class {
+    constructor(initial, options = {}) {
+      __publicField(this, "present");
+      __publicField(this, "past", []);
+      __publicField(this, "future", []);
+      __publicField(this, "limit");
+      this.present = initial;
+      this.limit = Math.max(1, Math.trunc(options.limit ?? 100));
+    }
+    get score() {
+      return this.present;
+    }
+    get canUndo() {
+      return this.past.length > 0;
+    }
+    get canRedo() {
+      return this.future.length > 0;
+    }
+    get undoLabel() {
+      return this.past.at(-1)?.label;
+    }
+    get redoLabel() {
+      return this.future.at(-1)?.label;
+    }
+    execute(command) {
+      const next = command.apply(this.present);
+      if (next === this.present) return this.present;
+      this.past.push({ score: this.present, ...command.label === void 0 ? {} : { label: command.label } });
+      if (this.past.length > this.limit) this.past.shift();
+      this.future = [];
+      this.present = next;
+      return this.present;
+    }
+    undo() {
+      const entry = this.past.pop();
+      if (entry === void 0) return void 0;
+      this.future.push({ score: this.present, ...entry.label === void 0 ? {} : { label: entry.label } });
+      this.present = entry.score;
+      return this.present;
+    }
+    redo() {
+      const entry = this.future.pop();
+      if (entry === void 0) return void 0;
+      this.past.push({ score: this.present, ...entry.label === void 0 ? {} : { label: entry.label } });
+      this.present = entry.score;
+      return this.present;
+    }
+    reset(score) {
+      this.present = score;
+      this.past = [];
+      this.future = [];
+    }
+  };
+  function transposeCommand(options, label = "Transpose") {
+    return {
+      label,
+      apply: (score) => transposeScore(score, options).score
+    };
   }
 
   // src/index.ts

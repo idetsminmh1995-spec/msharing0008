@@ -2472,7 +2472,7 @@ Verification: `npm run verify` passes **319/319** Engine tests. New coverage is
 in `test/read-formats.test.mjs`: MuseScore Part grouping, repeat/volta/chord
 symbol/ornament reading, text-line/trill spanners, ABC voices/endings/chord
 symbols/broken rhythm, and MIDI volume/pan and preview-limit diagnostics. The
-published browser bundle is `notation-engine-public.js?v=4f334b1a111a`.
+published browser bundle is `notation-engine-public.js?v=327f0e13ed6a`.
 
 
 ## 2026-12-06 — Engraving quality: 30 measured fixtures
@@ -2519,4 +2519,49 @@ What changed in the engine:
 
 Verification: `npm run verify` passes **349/349** Engine tests (30 new
 engraving fixtures included). Published browser bundle:
-`notation-engine-public.js?v=4f334b1a111a`.
+`notation-engine-public.js?v=327f0e13ed6a`.
+
+
+## 2026-12-06 — Engine-side transpose, hit-testing, history and chord diagrams
+
+The feature audit checked the four open items against the Plan's ownership
+rules. Chords diagrams and Writer commands already existed in separate pieces;
+the missing engine-side contracts were added rather than duplicating UI work.
+
+**Chord diagrams.** `ChordSymbol.frame` already carried the diagram through
+layout (`ChordFrame` → `chordFrameSvg`) and MusicXML read/write. Added
+`makeChordFrame()` and `chordFrameFromFrets()` so a host or Writer can build a
+diagram from string/fret positions without hand-writing a `ChordFrame`
+(`null` muted, `0` open, index 0 = string 1). Guitar Pro chord blocks are still
+not decoded; that remains a reader limitation because the binary chord block
+does not carry a reliable name in every version.
+
+**Transpose.** Added `transposeScore(score, options)`: a pure score
+transformation that moves written pitch, sounding pitch, key signatures and
+simple chord-symbol roots/slash basses together. It supports chromatic
+semitones, diatonic spelling, flat/sharp spelling, selected parts, percussion
+skipping and optional clearing of fretted positions. It never mutates the
+input; an unreadable chord symbol is reported as
+`TRANSPOSE_CHORD_SYMBOL_SKIPPED`.
+
+**Hit-testing.** Added `hitTest()`, `hitTestEvent()` and `hitTestMeasure()`.
+They use `LayoutResult` geometry (notehead bbox, stem, rest box and measure
+rect), returning stable `eventId`/`sourceId`, notehead index, measure and staff.
+This is the Engine API Writer needs instead of relying only on the DOM's
+`data-measure-hit` rectangles.
+
+**Commands / undo.** The Writer UI already has toolbar Undo/Redo; the Engine
+now provides the UI-free `ScoreHistory` primitive and `transposeCommand()`
+factory. `ScoreHistory` owns only past/future stacks; a host supplies a pure
+`ScoreEditCommand.apply(score)`. This lets Writer replace its legacy history
+adapter without moving toolbar or selection into the Engine.
+
+**Decision.** Chord diagrams, transpose and hit-testing are Engine API.
+Undo history is Engine API too, but Writer remains the owner of editor UI,
+selection and command invocation. No parallel score model was introduced.
+
+Verification: `npm run verify` passes **358/358** Engine tests. New coverage is
+in `test/editing-api.test.mjs`: transpose pitch/key/chord-symbol/part/percussion
+cases, hit-test note/stem/measure/tolerance/page cases, chord frame creation and
+SVG output, and ScoreHistory undo/redo. Published browser bundle:
+`notation-engine-public.js?v=327f0e13ed6a`.

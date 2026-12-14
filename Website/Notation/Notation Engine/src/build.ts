@@ -3,7 +3,7 @@ import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type { StaffDisplay } from "./model.js";
 import type {
-  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
+  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordFrame, ChordFrameNote, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -15,6 +15,45 @@ export function makePitch(step: Pitch["step"], alter = 0, octave = 4): Pitch {
 
 export function makeWrittenDuration(base: DurationBase, options: { readonly dots?: number; readonly tuplet?: TupletRatio } = {}): WrittenDuration {
   return { base, ...(options.dots === undefined ? {} : { dots: options.dots }), ...(options.tuplet === undefined ? {} : { tuplet: options.tuplet }) };
+}
+
+export function makeChordFrame(input: {
+  readonly strings: number;
+  readonly frets: number;
+  readonly firstFret?: number;
+  readonly notes: readonly ChordFrameNote[];
+}): ChordFrame {
+  return {
+    strings: Math.max(1, Math.min(12, Math.trunc(input.strings))),
+    frets: Math.max(1, Math.min(12, Math.trunc(input.frets))),
+    ...(input.firstFret === undefined ? {} : { firstFret: Math.max(1, Math.trunc(input.firstFret)) }),
+    notes: input.notes
+      .map((note) => ({ ...note, string: Math.max(1, Math.min(12, Math.trunc(note.string))), fret: Math.max(0, Math.trunc(note.fret)) }))
+      .filter((note) => note.string <= Math.max(1, Math.min(12, Math.trunc(input.strings)))),
+  };
+}
+
+/**
+ * Build a guitar chord frame from fret positions. Index 0 is string 1 (the
+ * highest string); `null`/negative means muted and 0 means open.
+ */
+export function chordFrameFromFrets(
+  frets: readonly (number | null)[],
+  options: { readonly strings?: number; readonly frets?: number; readonly firstFret?: number; readonly fingerings?: readonly (string | undefined)[] } = {},
+): ChordFrame | undefined {
+  const strings = Math.max(1, Math.min(12, Math.trunc(options.strings ?? frets.length)));
+  const notes = frets.slice(0, strings).flatMap((fret, index) => {
+    if (fret === null || fret === undefined || fret < 0) return [];
+    const fingering = options.fingerings?.[index];
+    return [{ string: index + 1, fret: Math.trunc(fret), ...(fingering === undefined ? {} : { fingering }) }];
+  });
+  if (notes.length === 0) return undefined;
+  const positive = notes.map((note) => note.fret).filter((fret) => fret > 0);
+  const minimum = positive.length === 0 ? 1 : Math.min(...positive);
+  const firstFret = options.firstFret ?? (minimum > 4 ? minimum : 1);
+  const maximum = Math.max(1, ...notes.map((note) => note.fret));
+  const window = options.frets ?? (firstFret === 1 ? Math.max(4, Math.min(7, maximum)) : Math.max(4, Math.min(7, maximum - firstFret + 1)));
+  return makeChordFrame({ strings, frets: window, firstFret, notes });
 }
 
 export function makeStringSetup(input: { readonly count: number; readonly tuning: readonly Pitch[]; readonly capo?: number }): StringSetup {

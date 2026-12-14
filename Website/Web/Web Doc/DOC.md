@@ -2412,7 +2412,7 @@ rhythm, and MIDI CC7 volume/CC10 pan plus truncation diagnostics. MIDI remains
 a generated preview, as documented in `FORMAT_SUPPORT.md`.
 
 The Web pages were re-keyed to the rebuilt bundle:
-`notation-engine-public.js?v=4f334b1a111a`.
+`notation-engine-public.js?v=327f0e13ed6a`.
 
 Verification: `npm run verify` in the Notation Engine passes **319/319** tests.
 
@@ -2426,5 +2426,19 @@ measures. Lyrics and dynamics use separate vertical bands; long lyrics,
 dynamics and accidental columns reserve local spacing; beams slope with a
 1/3 cap and secondary segments follow it.
 
-The Web pages were re-keyed to `notation-engine-public.js?v=4f334b1a111a`.
+The Web pages were re-keyed to `notation-engine-public.js?v=327f0e13ed6a`.
 `npm run verify` passes **349/349** tests.
+
+
+## 2026-12-06 — Engine transpose, hit-testing, history and chord diagram API
+
+The Notation Engine now exports `transposeScore()` / `transposeCommand()`,
+`hitTest()` / `hitTestEvent()` / `hitTestMeasure()`, `ScoreHistory` and
+`chordFrameFromFrets()`. Transpose is a pure score transformation with key and
+chord-symbol movement; hit-testing uses layout geometry with stable source IDs;
+history is UI-free; chord diagrams can be built from string/fret positions and
+render through the existing chord-frame SVG path. Guitar Pro's binary chord
+blocks remain an acknowledged reader omission.
+
+`npm run verify` passes **358/358** tests. The published bundle key is
+`notation-engine-public.js?v=327f0e13ed6a`.

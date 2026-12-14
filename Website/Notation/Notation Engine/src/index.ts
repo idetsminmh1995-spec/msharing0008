@@ -25,6 +25,10 @@ export * from "./mapping/index.js";
 export * from "./read/index.js";
 export * from "./write/index.js";
 
+export * from "./hit-test.js";
+export * from "./edit/transpose.js";
+export * from "./edit/history.js";
+
 export * from "./playback/index.js";
 
 export { endingSpans, endingPasses, parseEndingNumbers } from "./repeats.js";

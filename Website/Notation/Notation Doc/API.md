@@ -17,6 +17,8 @@ makeVoice(input): Voice
 makeNote(input): NoteEvent
 makeRest(input): RestEvent
 makeChord(input): ChordEvent
+makeChordFrame(input): ChordFrame
+chordFrameFromFrets(frets, options?): ChordFrame | undefined
 makeStringSetup(input): StringSetup
 
 validateScore(score): readonly Diagnostic[]
@@ -272,6 +274,54 @@ staff/voice to place the cursor on. A missing part, staff or layout produces
 `CURSOR_PART_NOT_FOUND`, `CURSOR_STAFF_NOT_FOUND`,
 `CURSOR_MEASURE_NOT_LAYOUT` or `CURSOR_STAFF_LAYOUT_MISSING` diagnostics and
 never throws.
+
+## Transpose, hit-testing and undo
+
+```ts
+transposeScore(score, options): { score, diagnostics }
+transposeCommand(options, label?): ScoreEditCommand
+
+hitTest(layout, point, options?): HitTestResult | undefined
+hitTestEvent(layout, point, options?): HitTestResult | undefined
+hitTestMeasure(layout, point, options?): HitTestResult | undefined
+
+class ScoreHistory {
+  constructor(initial, options?)
+  readonly score: ScoreDocument
+  readonly canUndo: boolean
+  readonly canRedo: boolean
+  readonly undoLabel?: string
+  readonly redoLabel?: string
+  execute(command): ScoreDocument
+  undo(): ScoreDocument | undefined
+  redo(): ScoreDocument | undefined
+  reset(score): void
+}
+```
+
+`transposeScore()` is a pure transformation: written pitch, sounding pitch,
+key signatures and simple chord-symbol roots/slash basses move together. It
+supports chromatic semitones, optional diatonic spelling, flat/sharp spelling,
+part selection, percussion skipping and optional clearing of fretted
+string/fret positions. `TRANSPOSE_CHORD_SYMBOL_SKIPPED` is reported rather than
+guessing an unparseable chord symbol. The input score is never mutated.
+
+`hitTest()` uses layout geometry, not DOM attributes. It returns the note,
+chord or rest under a point with its stable `eventId`/`sourceId`, notehead
+index, measure and staff; a point outside every glyph falls back to the
+containing measure. `hitTestEvent()` and `hitTestMeasure()` are the two
+convenience filters.
+
+`ScoreHistory` is a UI-free past/future stack. It does not define notation
+editing semantics: a host passes a pure `ScoreEditCommand.apply(score)`.
+`transposeCommand()` is a ready-made command for the common transpose case.
+Writer still owns the toolbar, selection and command invocation.
+
+`chordFrameFromFrets()` builds a `<harmony><frame>`-style diagram from fret
+positions (index 0 = string 1, `null` = muted, `0` = open). Chord diagrams
+already render through `renderSvg()` and read from MusicXML `<frame>`;
+Guitar Pro chord blocks remain reader omissions rather than a second diagram
+model.
 
 ## Readers
 

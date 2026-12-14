@@ -28,6 +28,8 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline,
 | `mapping` | General MIDI instrument profiles, default clefs, written/sounding transposition, and the GM drum table |
 | `read` | Format readers; `readScore()` text-or-bytes dispatch |
 | `write` | MusicXML, MIDI and JSON writers for a supplied score |
+| `edit` | Pure score transformations and the UI-free `ScoreHistory` primitive |
+| `hit-test` | Layout-space note/chord/rest/measure lookup with stable source IDs |
 | `timeline` | Playback timeline |
 | `api` | Public entry points and version |
 
@@ -50,4 +52,6 @@ canonical score to its editing document with `toWriterDocument()`. A host that
 needs an interchange file calls `exportMusicXml()`, `exportMidi()` or
 `exportScore()` with the canonical score; the engine validates before writing.
 The legacy Writer engine remains for edit commands and history; its renderer is
-not used for the score display.
+not used for the score display. New hosts may use the Engine's pure
+`transposeScore()`/`ScoreHistory`/`hitTest()` APIs; Writer still owns the
+toolbar, selection and command invocation.
