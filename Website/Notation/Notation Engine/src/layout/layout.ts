@@ -79,6 +79,10 @@ function spanCurveHeight(x1: number, y1: number, x2: number, y2: number, base: n
   return below ? -height : height;
 }
 
+function noteheadHalfWidth(head: NoteheadLayout): number {
+  return Math.max(0.3, (head.bBox.bBoxNE[0] - head.bBox.bBoxSW[0]) / 2);
+}
+
 function engravingPaddingForMeasure(staffEntries: readonly StaffEntry[], measureIndex: number): number {
   let lyricWidth = 0;
   let dynamicWidth = 0;
@@ -1074,7 +1078,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
             const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
             const voiceRank = voiceRanks.get(voice.number) ?? 0;
-            const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 0.85 * lineSpacing : 0;
+            const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 1.35 * lineSpacing : 0;
             const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
             const base = event.writtenDuration.base;
             const eventId = event.id;
@@ -1203,9 +1207,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
             const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+            const safeTop = Math.min(topY, staffTop);
+            const aboveArticulations = (event.articulations ?? []).filter((articulation) => {
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+              return (event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above")) === "above";
+            }).length;
+            const aboveOrnaments = (event.ornaments ?? []).filter((ornament) => (event.ornamentPlacements?.[ornament] ?? "above") === "above").length;
+            const aboveMarkTop = Math.min(
+              aboveArticulations > 0 ? safeTop - 1.5 * lineSpacing : Number.POSITIVE_INFINITY,
+              aboveOrnaments > 0 ? safeTop - (2 + aboveArticulations * 1.2) * lineSpacing : Number.POSITIVE_INFINITY,
+            );
+            const lyricAboveBase = Number.isFinite(aboveMarkTop)
+              ? Math.min(lyricTop - 6.2 * lineSpacing, aboveMarkTop - 2.4 * lineSpacing)
+              : lyricTop - 6.2 * lineSpacing;
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
               pageIndex, text: lyric.text, verse: lyric.verse, x,
-              y: lyric.placement === "above" ? lyricTop - (6.2 + verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
+              y: lyric.placement === "above" ? (lyricAboveBase - verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
               ...(lyric.syllabic === undefined ? {} : { syllabic: lyric.syllabic }),
               ...(lyric.extend === undefined ? {} : { extend: lyric.extend }),
               ...(lyric.placement === undefined ? {} : { placement: lyric.placement }),
@@ -1246,12 +1263,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             };
             events.push(eventLayout);
             eventLayouts.set(event.id, eventLayout);
+            let aboveArticulationIndex = 0;
+            let belowArticulationIndex = 0;
             for (const articulation of event.articulations ?? []) {
               const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
               const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
               const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
-              const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
-              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
+              const stackIndex = placement === "below" ? belowArticulationIndex++ : aboveArticulationIndex++;
+              const stack = placement === "below"
+                ? bottomY + (1.5 + stackIndex * 1.2) * lineSpacing
+                : safeTop - (1.5 + stackIndex * 1.2) * lineSpacing;
+              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y: stack, placement, ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
               if (technique.kind === "dead-note" || technique.kind === "ghost-note") continue;
@@ -1294,17 +1316,27 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 y: topY - (2.4 + fingerIndex * 1.2) * lineSpacing, placement: "above",
               });
             }
+            let aboveOrnamentIndex = 0;
+            let belowOrnamentIndex = 0;
             for (const ornament of event.ornaments ?? []) {
               const glyphName = ORNAMENT_GLYPHS[ornament];
               const markX = ornament.startsWith("delayed-") ? x + 0.9 : x;
-              const placement = event.ornamentPlacements?.[ornament];
-              const y = placement === "below" ? bottomY + 2 * lineSpacing : topY - 2 * lineSpacing;
-              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...(placement === undefined ? {} : { placement }), ...(glyphName === undefined ? {} : { glyphName }) });
+              const placement = event.ornamentPlacements?.[ornament] ?? "above";
+              const stackIndex = placement === "below" ? belowOrnamentIndex++ : aboveOrnamentIndex++;
+              const y = placement === "below"
+                ? bottomY + (2 + stackIndex * 1.2) * lineSpacing
+                : safeTop - (2 + aboveArticulations * 1.2 + stackIndex * 1.2) * lineSpacing;
+              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...(event.ornamentPlacements?.[ornament] === undefined ? {} : { placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
+            let aboveDynamicIndex = 0;
+            let belowDynamicIndex = 0;
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
               const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
-              const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 3 * lineSpacing : dynamicBottom + 2.2 * lineSpacing;
+              const stackIndex = dynamic.placement === "above" ? aboveDynamicIndex++ : belowDynamicIndex++;
+              const y = dynamic.placement === "above"
+                ? safeTop - (3 + stackIndex * 1.2) * lineSpacing
+                : dynamicBottom + (2.2 + stackIndex * 1.2) * lineSpacing;
               marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y, ...(dynamic.placement === undefined ? {} : { placement: dynamic.placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
             lyrics.push(...eventLyrics);
@@ -1486,9 +1518,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const target = eventLayouts.get(next.event.id);
       const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
       if (target !== undefined && targetHead !== undefined && !(layout.tablature === true && target.tablature === true)) {
-        const tieX1 = sourceHead.x + 0.4;
-        const tieX2 = targetHead.x - 0.4;
-        spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: tieX1, y1: sourceHead.y, x2: tieX2, y2: targetHead.y, height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+        const tieX1 = sourceHead.x + noteheadHalfWidth(sourceHead) + 0.12;
+        const tieX2 = targetHead.x - noteheadHalfWidth(targetHead) - 0.12;
+        const below = layout.stem?.direction === "up";
+        spans.push({
+          kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId,
+          x1: tieX1, y1: sourceHead.y, x2: tieX2, y2: targetHead.y,
+          height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false),
+          ...(below ? { placement: "below" as const } : {}),
+          fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex,
+        });
       }
     }
     if (model.slur?.start === true) {
@@ -1505,7 +1544,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const targetEdge = below
             ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5
             : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
-          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: spanCurveHeight(layout.x, edge, target.x, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          const sourceHead = layout.noteheads[0]!;
+          const targetHead = target.noteheads[0]!;
+          const x1 = layout.x + noteheadHalfWidth(sourceHead) + 0.12;
+          const x2 = target.x - noteheadHalfWidth(targetHead) - 0.12;
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
     }
@@ -1716,8 +1759,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         stem: tablature
           ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
           : direction === "up"
-            ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing }
-            : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
+            ? { direction, x: stemX, y1: beamY, y2: Math.max(...layout.noteheads.map((head) => head.y)), thickness: 0.12 * lineSpacing }
+            : { direction, x: stemX, y1: Math.min(...layout.noteheads.map((head) => head.y)), y2: beamY, thickness: 0.12 * lineSpacing },
       });
     }
     const beamLevels = layouts.map((value) => {

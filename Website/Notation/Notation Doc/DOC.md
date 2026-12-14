@@ -2649,3 +2649,42 @@ headless Chromium.
 
 Verification: `npm run verify` passes **402/402** Engine tests. Published
 browser bundle: `notation-engine-public.js?v=77048e925397`.
+
+## 2026-12-06 — Engraving geometry: spacing, collision, curves, beams
+
+The engraving suite was rendered as a standard/TAB contact sheet and reviewed
+case by case, then the confirmed geometry errors were fixed. The suite grew
+from 30 to 35 fixtures.
+
+- **Beamed stems overran their noteheads.** Every stem in a group used the
+  group's global bottom (stem up) or top (stem down). In an ascending run the
+  lower note's stem ran through every higher notehead; on a cross-staff beam
+  an upper-staff stem reached the lower staff. Each stem now ends on its own
+  notehead/chord edge. The beam line, slope (still clamped to 1/3), clearance
+  and secondary-beam runs are unchanged.
+- **Ties were always on the stem side.** A stem-up C4 tie bulged upward into
+  the staff; it now carries `placement: "below"` and bulges away from the
+  stem. A stem-down tie stays above. The renderer reads `SpanLayout.placement`
+  for the generic slur/tie curve, so a split tie keeps its side.
+- **Slur and tie endpoints sat on the notehead centres.** Both now start and
+  end just outside the notehead edges (`noteheadHalfWidth`), so the curve is
+  visibly attached to the head instead of passing through it.
+- **Two voices at one onset still touched.** The old 0.85-space offset is
+  narrower than Bravura's 1.18-space notehead. The offset is now 1.35 spaces,
+  which clears the head and keeps the opposite stem directions.
+- **Multiple articulations shared one position.** Staccato plus accent drew
+  on the same baseline. Articulations now stack outward by 1.2 staff spaces
+  on the chosen side; ornaments sit beyond the above articulations, and an
+  above lyric is placed beyond an above ornament instead of inside its glyph
+  band. A low note's above ornament also uses the staff top, not the notehead
+  top, so it no longer lands inside the staff.
+- **Curve data is inspectable.** Generic slur/tie SVG paths now carry
+  `data-span="slur"` / `data-span="tie"` like the other span kinds.
+
+New fixtures: `31` stems stop at their own heads, `32` tie side follows the
+stem, `33` slur endpoints clear the heads, `34` articulation stacking, `35`
+above lyric/ornament clearance. Fixture `22` now checks cross-staff stems;
+fixture `27` requires the 1.35-space voice offset.
+
+Verification: `npm run verify` passes **407/407** Engine tests. Published
+browser bundle: `notation-engine-public.js?v=2eacada68cba`.

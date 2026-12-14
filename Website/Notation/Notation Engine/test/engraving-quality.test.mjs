@@ -253,6 +253,10 @@ const FIXTURES = [
       const beam = firstBeam(layout);
       const staffNumbers = new Set(beam.eventIds.map((id) => layout.events.find((event) => event.eventId === id)?.staffNumber));
       assert.deepEqual([...staffNumbers].sort(), [1, 2]);
+      for (const eventId of beam.eventIds) {
+        const event = layout.events.find((candidate) => candidate.eventId === eventId);
+        assert.equal(event?.stem?.y2, Math.max(...(event?.noteheads ?? []).map((head) => head.y)), "a cross-staff stem ends on its own notehead");
+      }
     },
   },
   {
@@ -318,7 +322,7 @@ const FIXTURES = [
       const atZero = layout.events.filter((event) => event.measureIndex === 0 && event.systemIndex === 0);
       const first = atZero.filter((event) => event.voiceNumber === 1).map((event) => event.x)[0];
       const second = atZero.filter((event) => event.voiceNumber === 2).map((event) => event.x)[0];
-      assert.ok(Math.abs(second - first) >= 0.8);
+      assert.ok(Math.abs(second - first) >= 1.2, "two voices at one onset clear the notehead width");
     },
   },
   {
@@ -353,6 +357,65 @@ const FIXTURES = [
       assert.equal(layout.staves.length, 2);
       assertNoTextCollisions(layout);
       assert.equal(layout.spans.some((span) => span.kind === "slur"), true);
+    },
+  },
+  {
+    name: "31 beams: each stem ends on its own notehead",
+    build: () => single([measure("m1", [n("a", at(0), p("C"), 8), n("b", at(1, 8), p("D"), 8), n("c", at(2, 8), p("E"), 8), n("d", at(3, 8), p("F"), 8)])]),
+    check: (layout) => {
+      firstBeam(layout);
+      for (const event of layout.events) {
+        assert.equal(event.stem?.direction, "up");
+        assert.equal(event.stem?.y2, Math.max(...event.noteheads.map((head) => head.y)), `${event.sourceId} stem must stop at its own notehead`);
+      }
+    },
+  },
+  {
+    name: "32 tie: a stem-up tie is below and a stem-down tie is above",
+    build: () => single([measure("m1", [
+      n("a", at(0), p("C"), 4, { tie: { start: true } }),
+      n("b", at(1), p("C"), 4, { tie: { stop: true } }),
+      n("c", at(2), p("F", 0, 5), 4, { stem: "down", tie: { start: true } }),
+      n("d", at(3), p("F", 0, 5), 4, { stem: "down", tie: { stop: true } }),
+    ])]),
+    check: (layout) => {
+      const ties = layout.spans.filter((span) => span.kind === "tie");
+      assert.equal(ties.length, 2);
+      assert.equal(ties[0]?.placement, "below");
+      assert.ok((ties[0]?.height ?? 0) > 0.8);
+      assert.equal(ties[1]?.placement, undefined);
+      assert.ok((ties[1]?.height ?? 0) > 0.8);
+    },
+  },
+  {
+    name: "33 slur: endpoints attach outside the noteheads",
+    build: () => single([measure("m1", [n("a", at(0), p("C"), 4, { slur: { start: true } }), n("b", at(1), p("D"), 4, { slur: { stop: true } }), n("c", at(2), p("E")), n("d", at(3), p("F"))])]),
+    check: (layout) => {
+      const slur = layout.spans.find((span) => span.kind === "slur");
+      const first = layout.events.find((event) => event.sourceId === "a");
+      const last = layout.events.find((event) => event.sourceId === "b");
+      assert.ok(slur && first && last);
+      assert.ok(slur.x1 > first.noteheads[0].x, "slur starts to the right of the first head");
+      assert.ok(slur.x2 < last.noteheads[0].x, "slur ends to the left of the last head");
+    },
+  },
+  {
+    name: "34 collision: multiple articulations stack without overlapping",
+    build: () => single([measure("m1", [n("a", at(0), p("C"), 4, { articulations: ["staccato", "accent"] }), n("b", at(1), p("D")), n("c", at(2), p("E")), n("d", at(3), p("F"))])]),
+    check: (layout) => {
+      const marks = layout.marks.filter((mark) => mark.kind === "articulation").sort((left, right) => left.y - right.y);
+      assert.equal(marks.length, 2);
+      assert.ok(marks[1].y - marks[0].y >= 1.1, "stacked articulation marks keep a full glyph band");
+    },
+  },
+  {
+    name: "35 collision: an above lyric clears an above ornament",
+    build: () => single([measure("m1", [n("a", at(0), p("C"), 4, { ornaments: ["trill"], lyrics: [{ verse: "1", text: "long", placement: "above" }] }), n("b", at(1), p("D")), n("c", at(2), p("E")), n("d", at(3), p("F"))])]),
+    check: (layout) => {
+      const ornament = layout.marks.find((mark) => mark.kind === "ornament");
+      const lyric = layout.lyrics[0];
+      assert.ok(ornament && lyric);
+      assert.ok(lyric.y + 0.25 < ornament.y - 1.0, "the lyric sits above the ornament's glyph band");
     },
   },
 ];

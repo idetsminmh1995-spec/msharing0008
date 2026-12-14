@@ -17510,6 +17510,9 @@ var MSharingNotationEngine = (() => {
     const height = Math.min(3.6, Math.max(base, base + distance * 0.075 + Math.abs(y2 - y1) * 0.1));
     return below ? -height : height;
   }
+  function noteheadHalfWidth(head) {
+    return Math.max(0.3, (head.bBox.bBoxNE[0] - head.bBox.bBoxSW[0]) / 2);
+  }
   function engravingPaddingForMeasure(staffEntries, measureIndex) {
     let lyricWidth = 0;
     let dynamicWidth = 0;
@@ -18483,7 +18486,7 @@ var MSharingNotationEngine = (() => {
               const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
               const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
               const voiceRank = voiceRanks.get(voice.number) ?? 0;
-              const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 0.85 * lineSpacing : 0;
+              const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 1.35 * lineSpacing : 0;
               const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
@@ -18611,12 +18614,23 @@ var MSharingNotationEngine = (() => {
               }
               const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
               const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+              const safeTop = Math.min(topY, staffTop);
+              const aboveArticulations = (event.articulations ?? []).filter((articulation) => {
+                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+                return (event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above")) === "above";
+              }).length;
+              const aboveOrnaments = (event.ornaments ?? []).filter((ornament) => (event.ornamentPlacements?.[ornament] ?? "above") === "above").length;
+              const aboveMarkTop = Math.min(
+                aboveArticulations > 0 ? safeTop - 1.5 * lineSpacing : Number.POSITIVE_INFINITY,
+                aboveOrnaments > 0 ? safeTop - (2 + aboveArticulations * 1.2) * lineSpacing : Number.POSITIVE_INFINITY
+              );
+              const lyricAboveBase = Number.isFinite(aboveMarkTop) ? Math.min(lyricTop - 6.2 * lineSpacing, aboveMarkTop - 2.4 * lineSpacing) : lyricTop - 6.2 * lineSpacing;
               const eventLyrics = (event.lyrics ?? []).map((lyric, verseIndex) => ({
                 pageIndex,
                 text: lyric.text,
                 verse: lyric.verse,
                 x: x2,
-                y: lyric.placement === "above" ? lyricTop - (6.2 + verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
+                y: lyric.placement === "above" ? (lyricAboveBase - verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
                 ...lyric.syllabic === void 0 ? {} : { syllabic: lyric.syllabic },
                 ...lyric.extend === void 0 ? {} : { extend: lyric.extend },
                 ...lyric.placement === void 0 ? {} : { placement: lyric.placement }
@@ -18675,12 +18689,15 @@ var MSharingNotationEngine = (() => {
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
+              let aboveArticulationIndex = 0;
+              let belowArticulationIndex = 0;
               for (const articulation of event.articulations ?? []) {
                 const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
                 const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
                 const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
-                const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
-                marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y, placement, ...glyphName === void 0 ? {} : { glyphName } });
+                const stackIndex = placement === "below" ? belowArticulationIndex++ : aboveArticulationIndex++;
+                const stack = placement === "below" ? bottomY + (1.5 + stackIndex * 1.2) * lineSpacing : safeTop - (1.5 + stackIndex * 1.2) * lineSpacing;
+                marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y: stack, placement, ...glyphName === void 0 ? {} : { glyphName } });
               }
               for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
                 if (technique.kind === "dead-note" || technique.kind === "ghost-note") continue;
@@ -18734,17 +18751,23 @@ var MSharingNotationEngine = (() => {
                   placement: "above"
                 });
               }
+              let aboveOrnamentIndex = 0;
+              let belowOrnamentIndex = 0;
               for (const ornament of event.ornaments ?? []) {
                 const glyphName = ORNAMENT_GLYPHS[ornament];
                 const markX = ornament.startsWith("delayed-") ? x2 + 0.9 : x2;
-                const placement = event.ornamentPlacements?.[ornament];
-                const y = placement === "below" ? bottomY + 2 * lineSpacing : topY - 2 * lineSpacing;
-                marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...placement === void 0 ? {} : { placement }, ...glyphName === void 0 ? {} : { glyphName } });
+                const placement = event.ornamentPlacements?.[ornament] ?? "above";
+                const stackIndex = placement === "below" ? belowOrnamentIndex++ : aboveOrnamentIndex++;
+                const y = placement === "below" ? bottomY + (2 + stackIndex * 1.2) * lineSpacing : safeTop - (2 + aboveArticulations * 1.2 + stackIndex * 1.2) * lineSpacing;
+                marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...event.ornamentPlacements?.[ornament] === void 0 ? {} : { placement }, ...glyphName === void 0 ? {} : { glyphName } });
               }
+              let aboveDynamicIndex = 0;
+              let belowDynamicIndex = 0;
               for (const dynamic of event.dynamics ?? []) {
                 const glyphName = DYNAMIC_GLYPHS[dynamic.value];
                 const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
-                const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 3 * lineSpacing : dynamicBottom + 2.2 * lineSpacing;
+                const stackIndex = dynamic.placement === "above" ? aboveDynamicIndex++ : belowDynamicIndex++;
+                const y = dynamic.placement === "above" ? safeTop - (3 + stackIndex * 1.2) * lineSpacing : dynamicBottom + (2.2 + stackIndex * 1.2) * lineSpacing;
                 marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y, ...dynamic.placement === void 0 ? {} : { placement: dynamic.placement }, ...glyphName === void 0 ? {} : { glyphName } });
               }
               lyrics.push(...eventLyrics);
@@ -18912,9 +18935,23 @@ var MSharingNotationEngine = (() => {
         const target = eventLayouts.get(next.event.id);
         const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
         if (target !== void 0 && targetHead !== void 0 && !(layout.tablature === true && target.tablature === true)) {
-          const tieX1 = sourceHead.x + 0.4;
-          const tieX2 = targetHead.x - 0.4;
-          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: tieX1, y1: sourceHead.y, x2: tieX2, y2: targetHead.y, height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          const tieX1 = sourceHead.x + noteheadHalfWidth(sourceHead) + 0.12;
+          const tieX2 = targetHead.x - noteheadHalfWidth(targetHead) - 0.12;
+          const below = layout.stem?.direction === "up";
+          spans.push({
+            kind: "tie",
+            pageIndex: layout.pageIndex,
+            fromSourceId: tie.id,
+            toSourceId: targetHead.sourceId,
+            x1: tieX1,
+            y1: sourceHead.y,
+            x2: tieX2,
+            y2: targetHead.y,
+            height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false),
+            ...below ? { placement: "below" } : {},
+            fromSystemIndex: layout.systemIndex,
+            toSystemIndex: target.systemIndex
+          });
         }
       }
       if (model.slur?.start === true) {
@@ -18927,7 +18964,11 @@ var MSharingNotationEngine = (() => {
             const below = model.slur.placement === "below";
             const edge = below ? Math.max(...layout.noteheads.map((head) => head.y)) + 1.5 : Math.min(...layout.noteheads.map((head) => head.y)) - 1.5;
             const targetEdge = below ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5 : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
-            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: spanCurveHeight(layout.x, edge, target.x, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+            const sourceHead = layout.noteheads[0];
+            const targetHead = target.noteheads[0];
+            const x1 = layout.x + noteheadHalfWidth(sourceHead) + 0.12;
+            const x2 = target.x - noteheadHalfWidth(targetHead) - 0.12;
+            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
           }
         }
       }
@@ -19116,7 +19157,7 @@ var MSharingNotationEngine = (() => {
         const beamY = beamYAt(stemX);
         replaceEvent(layout.eventId, {
           ...layout,
-          stem: tablature ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing } : direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
+          stem: tablature ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing } : direction === "up" ? { direction, x: stemX, y1: beamY, y2: Math.max(...layout.noteheads.map((head) => head.y)), thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: Math.min(...layout.noteheads.map((head) => head.y)), y2: beamY, thickness: 0.12 * lineSpacing }
         });
       }
       const beamLevels = layouts.map((value) => {
@@ -19893,10 +19934,10 @@ var MSharingNotationEngine = (() => {
         if (span.x2 <= span.x1) continue;
         const label = span.text ?? (span.kind === "hammer-on" ? "H" : span.kind === "pull-off" ? "P" : "T");
         const mid2 = (span.x1 + span.x2) / 2;
-        const below = span.placement === "below";
-        const edgeY = below ? Math.max(span.y1, span.y2) + span.height : Math.min(span.y1, span.y2) - span.height;
+        const below2 = span.placement === "below";
+        const edgeY = below2 ? Math.max(span.y1, span.y2) + span.height : Math.min(span.y1, span.y2) - span.height;
         parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid2)} ${number(edgeY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-        parts.push(`<text x="${number(mid2)}" y="${number(below ? edgeY + 1 : edgeY - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+        parts.push(`<text x="${number(mid2)}" y="${number(below2 ? edgeY + 1 : edgeY - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
         continue;
       }
       if (span.kind === "palm-mute" || span.kind === "let-ring") {
@@ -19920,8 +19961,10 @@ var MSharingNotationEngine = (() => {
         continue;
       }
       const mid = (span.x1 + span.x2) / 2;
-      const controlY = Math.min(span.y1, span.y2) - span.height;
-      parts.push(`<path d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      const below = span.placement === "below" || span.height < 0;
+      const magnitude = Math.abs(span.height);
+      const controlY = below ? Math.max(span.y1, span.y2) + magnitude : Math.min(span.y1, span.y2) - magnitude;
+      parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     }
     return parts.join("");
   }

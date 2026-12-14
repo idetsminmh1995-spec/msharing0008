@@ -589,8 +589,10 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
       continue;
     }
     const mid = (span.x1 + span.x2) / 2;
-    const controlY = Math.min(span.y1, span.y2) - span.height;
-    parts.push(`<path d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    const below = span.placement === "below" || span.height < 0;
+    const magnitude = Math.abs(span.height);
+    const controlY = below ? Math.max(span.y1, span.y2) + magnitude : Math.min(span.y1, span.y2) - magnitude;
+    parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
   }
   return parts.join("");
 }

@@ -133,11 +133,11 @@ layoutScore(score, options?): LayoutResult
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `directions` on a measure carry `octaveShift` and `pedal` records; layout pairs their start/stop directions into `ottava` and `pedal` spans
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
-- `spans` — tie, slur, `wavy` trill-extension, `glissando`, double-`tremolo`, `ottava` and `pedal` spans, split into one segment per system; a below slur uses a negative `height`
+- `spans` — tie, slur, `wavy` trill-extension, `glissando`, double-`tremolo`, `ottava` and `pedal` spans, split into one segment per system; a below slur uses a negative `height`; slur and tie endpoints sit just outside the noteheads, and a tie follows the stem side (`placement: "below"` for a stem-up note)
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
-- `beams` — one beam per group, with a limited slope (`y1`/`y2` differ when the notes differ in height); a multi-level beam's `segments` carry their own `y1`/`y2` so secondary beams follow the same slope
-- `marks`, `lyrics` — text bands are reserved separately for dynamics and lyrics below/above the staff, so a dynamic and a lyric do not share a baseline
-- accidental columns, long lyrics, many accidentals and attached dynamics add local horizontal padding to their onset, so dense engraving keeps glyph and text boxes apart
+- `beams` — one beam per group, with a limited slope (`y1`/`y2` differ when the notes differ in height); a multi-level beam's `segments` carry their own `y1`/`y2` so secondary beams follow the same slope; every stem stops at its own notehead (or chord edge), including a cross-staff beam, so an upper-staff stem never runs into the lower staff
+- `marks`, `lyrics` — text bands are reserved separately for dynamics and lyrics below/above the staff, so a dynamic and a lyric do not share a baseline; multiple articulations stack by 1.2 staff spaces, and an above lyric clears an above ornament
+- accidental columns, long lyrics, many accidentals and attached dynamics add local horizontal padding to their onset, so dense engraving keeps glyph and text boxes apart; two voices at one onset are offset by 1.35 staff spaces, clear of the 1.18-space Bravura notehead
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
 - `symbols` also carries header metadata (`title`, `subtitle`, `lyricist`,
   `composer`, `copyright`) and measure numbers
