@@ -1,6 +1,7 @@
 import { fraction, type Fraction } from "./fraction.js";
 import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
+import type { StaffDisplay } from "./model.js";
 import type {
   AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
@@ -274,8 +275,8 @@ export function makeMeasure(input: {
   };
 }
 
-export function makeStaff(input: { readonly id: string; readonly number: number; readonly lines?: number; readonly measures: readonly Measure[] }): Staff {
-  return { id: input.id, number: input.number, ...(input.lines === undefined ? {} : { lines: input.lines }), measures: input.measures };
+export function makeStaff(input: { readonly id: string; readonly number: number; readonly lines?: number; readonly display?: StaffDisplay; readonly measures: readonly Measure[] }): Staff {
+  return { id: input.id, number: input.number, ...(input.lines === undefined ? {} : { lines: input.lines }), ...(input.display === undefined ? {} : { display: input.display }), measures: input.measures };
 }
 
 export function makePart(input: { readonly id: string; readonly name: string; readonly instrumentId?: string; readonly stringSetup?: StringSetup; readonly staves: readonly Staff[] }): Part {

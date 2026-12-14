@@ -184,6 +184,37 @@ above-staff default. A glissando is a `glissando` span with an optional `lineTyp
 (`solid` or `wavy`) and `text`; a double tremolo is a `tremolo` span with
 `marks`.
 
+## Staff display
+
+```ts
+type StaffDisplay = "standard" | "tab" | "both" | "slash" | "numbered"
+Staff.display?: StaffDisplay
+layoutScore(score, { staffDisplay })
+```
+
+A single fretted staff can be presented five ways. `Staff.display` is the
+persistent score setting; `LayoutOptions.staffDisplay` overrides it for a
+preview without rewriting the score. A staff with a `TAB` clef and no
+explicit `display` keeps TAB behaviour, so existing files are unchanged.
+
+- `standard` draws pitched noteheads and converts a `TAB` clef to the
+  part's pitched clef (treble, or bass for a part named bass).
+- `tab` forces the TAB clef, uses the part's `stringSetup.count` for the
+  staff lines, and draws each fret number on its string.
+- `both` keeps the standard noteheads and adds each fret number below the
+  staff. It is one combined staff, not a second linked staff.
+- `slash` draws slash noteheads on the middle line with the original rhythm
+  stems, flags and beams; pitch accidentals are suppressed.
+- `numbered` draws scale-degree numbers in the key of the measure (1–7,
+  with `#`/`b` when the written pitch differs from the key) and octave dots
+  above or below the number.
+
+Layout reports the choice on `StaffLayout.display` and `EventLayout.display`;
+TAB and combined modes fill `EventLayout.fretTexts`, and numbered mode fills
+`NoteheadLayout.text` / `octaveDots`. The SVG marks the event group with
+`data-display` and uses `class="numbered-note"` for a degree. An unknown
+`Staff.display` is reported by validation as `INVALID_STAFF_DISPLAY`.
+
 ## SVG renderer
 
 ```ts

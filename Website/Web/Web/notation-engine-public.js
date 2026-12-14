@@ -16258,6 +16258,7 @@ var MSharingNotationEngine = (() => {
     PUBLIC_API_VERSION: () => PUBLIC_API_VERSION,
     SCHEMA_VERSION: () => SCHEMA_VERSION,
     SCORE_SCHEMA_VERSION: () => SCORE_SCHEMA_VERSION,
+    STAFF_DISPLAYS: () => STAFF_DISPLAYS,
     ScoreSerializationError: () => ScoreSerializationError,
     TICKS_PER_QUARTER: () => TICKS_PER_QUARTER,
     ZERO: () => ZERO,
@@ -16296,6 +16297,7 @@ var MSharingNotationEngine = (() => {
     glyphSvg: () => glyphSvg,
     hasGlyph: () => hasGlyph,
     hasGlyphOutline: () => hasGlyphOutline,
+    isStaffDisplay: () => isStaffDisplay,
     isValidFraction: () => isValidFraction,
     isValidPitch: () => isValidPitch,
     isValidScore: () => isValidScore,
@@ -16373,6 +16375,10 @@ var MSharingNotationEngine = (() => {
 
   // src/model.ts
   var SCHEMA_VERSION = 1;
+  var STAFF_DISPLAYS = ["standard", "tab", "both", "slash", "numbered"];
+  function isStaffDisplay(value) {
+    return typeof value === "string" && STAFF_DISPLAYS.includes(value);
+  }
 
   // src/fraction.ts
   var MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
@@ -16689,7 +16695,7 @@ var MSharingNotationEngine = (() => {
     };
   }
   function makeStaff(input) {
-    return { id: input.id, number: input.number, ...input.lines === void 0 ? {} : { lines: input.lines }, measures: input.measures };
+    return { id: input.id, number: input.number, ...input.lines === void 0 ? {} : { lines: input.lines }, ...input.display === void 0 ? {} : { display: input.display }, measures: input.measures };
   }
   function makePart(input) {
     return { id: input.id, name: input.name, ...input.instrumentId === void 0 ? {} : { instrumentId: input.instrumentId }, ...input.stringSetup === void 0 ? {} : { stringSetup: input.stringSetup }, staves: input.staves };
@@ -16938,6 +16944,7 @@ var MSharingNotationEngine = (() => {
         }
         const staff = staffValue;
         if (!validator.id(staff.id, `${staffPath}.id`)) continue;
+        if (staff.display !== void 0 && !isStaffDisplay(staff.display)) validator.add("INVALID_STAFF_DISPLAY", "Staff.display must be standard, tab, both, slash or numbered", `${staffPath}.display`);
         if (!Array.isArray(staff.measures)) {
           validator.add("INVALID_SCORE", "Staff.measures must be an array", `${staffPath}.measures`);
           continue;
@@ -17717,13 +17724,38 @@ var MSharingNotationEngine = (() => {
     const unit = autoBeamUnit(time);
     return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
   }
-  function collectStaffEntries(score) {
+  function standardClefFor(name) {
+    return /bass/i.test(name) ? { sign: "F", line: 4 } : { sign: "G", line: 2 };
+  }
+  function clefForDisplay(clef, display2, partName) {
+    if (display2 === "tab") return { sign: "TAB", line: 5 };
+    if (clef?.sign !== "TAB") return clef;
+    return standardClefFor(partName);
+  }
+  var NUMBERED_LETTER_INDEX = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+  var SHARP_MAJOR_TONICS = ["C", "G", "D", "A", "E", "B", "F", "C"];
+  var FLAT_MAJOR_TONICS = ["C", "F", "B", "E", "A", "D", "G", "C"];
+  function numberedTonic(fifths) {
+    if (fifths >= 0) return SHARP_MAJOR_TONICS[Math.min(7, fifths)];
+    return FLAT_MAJOR_TONICS[Math.min(7, -fifths)];
+  }
+  function numberedPitch(pitch2, fifths) {
+    const tonic = numberedTonic(fifths);
+    const degree = (NUMBERED_LETTER_INDEX[pitch2.step] - NUMBERED_LETTER_INDEX[tonic] + 7) % 7 + 1;
+    const keyAlter = keyAlterForStep(pitch2.step, fifths);
+    const difference = pitch2.alter - keyAlter;
+    const accidental = difference > 0 ? "#".repeat(difference) : "b".repeat(-difference);
+    return { text: `${degree}${accidental}`, octaveDots: Math.max(-3, Math.min(3, pitch2.octave - 4)) };
+  }
+  function collectStaffEntries(score, displayOverride) {
     const entries = [];
     const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
     for (const part of score.parts) {
       const partInstrument = part.instrumentId === void 0 ? void 0 : instrumentById.get(part.instrumentId);
       const percussion = partInstrument?.percussion === true || /drum|percussion/i.test(part.name);
       for (const staff of part.staves) {
+        const statedTablature = staff.measures.some((measure) => measure.attributes?.clef?.sign === "TAB");
+        const display2 = displayOverride ?? staff.display ?? (statedTablature ? "tab" : "standard");
         let clef;
         let key;
         let time;
@@ -17732,7 +17764,9 @@ var MSharingNotationEngine = (() => {
         const times = [];
         const attributes = [];
         for (const measure of staff.measures) {
-          if (measure.attributes?.clef !== void 0) clef = measure.attributes.clef;
+          const stated = measure.attributes?.clef;
+          if (stated !== void 0) clef = clefForDisplay(stated, display2, part.name);
+          if (clef === void 0 && display2 === "tab") clef = clefForDisplay(void 0, display2, part.name);
           if (measure.attributes?.key !== void 0) key = measure.attributes.key;
           if (measure.attributes?.time !== void 0) time = measure.attributes.time;
           clefs.push(clef);
@@ -17746,9 +17780,8 @@ var MSharingNotationEngine = (() => {
           });
         }
         const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-        const tablature = clefs.some((candidate) => candidate?.sign === "TAB");
-        const lines = staff.lines ?? (tablature ? part.stringSetup?.count ?? 6 : 5);
-        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+        const lines = display2 === "tab" ? part.stringSetup?.count ?? (statedTablature ? staff.lines : void 0) ?? 6 : statedTablature ? 5 : staff.lines ?? 5;
+        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion, display: display2 });
       }
     }
     return entries;
@@ -17772,7 +17805,7 @@ var MSharingNotationEngine = (() => {
       return groups2.flatMap((group2, index) => [...index === 0 ? [] : ["timeSigPlus"], ...timeSignatureDigits(group2)]);
     };
     const timeSignatureRowWidth = (names) => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
-    const staffEntries = collectStaffEntries(score);
+    const staffEntries = collectStaffEntries(score, settings.staffDisplay);
     const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
     const lineSpacing = settings.staffHeight / 4;
     const noteSpacing = Number.isFinite(settings.noteSpacing) && settings.noteSpacing >= 0 ? settings.noteSpacing : DEFAULT_OPTIONS.noteSpacing;
@@ -17975,7 +18008,8 @@ var MSharingNotationEngine = (() => {
           width: systemWidth,
           height: entryHeights[entryIndex],
           lineSpacing,
-          lines: entry.lines
+          lines: entry.lines,
+          ...entry.display === "standard" ? {} : { display: entry.display }
         });
       }
       let measureX = settings.margin;
@@ -18009,7 +18043,8 @@ var MSharingNotationEngine = (() => {
             width,
             height: staffHeight,
             barlines: measure.barlines ?? [],
-            ...measure.multiMeasureRest === void 0 ? {} : { multiMeasureRest: measure.multiMeasureRest }
+            ...measure.multiMeasureRest === void 0 ? {} : { multiMeasureRest: measure.multiMeasureRest },
+            ...entry.display === "standard" ? {} : { display: entry.display }
           };
           measures.push(measureLayout);
           const keyAlterForPitch = (pitch2) => key?.fifths === void 0 ? 0 : keyAlterForStep(pitch2.step, key.fifths);
@@ -18341,7 +18376,8 @@ var MSharingNotationEngine = (() => {
                 ledgerLines: [],
                 articulations: [],
                 dynamics: [],
-                lyrics: []
+                lyrics: [],
+                ...entry.display === "standard" ? {} : { display: entry.display }
               };
               events.push(restLayout);
               eventLayouts.set(restId, restLayout);
@@ -18373,7 +18409,8 @@ var MSharingNotationEngine = (() => {
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
-              const tablature = clef?.sign === "TAB";
+              const display2 = entry.display;
+              const tablature = display2 === "tab";
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
                 const restY = tablature ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing : event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
@@ -18400,7 +18437,8 @@ var MSharingNotationEngine = (() => {
                   articulations: [],
                   dynamics: [],
                   lyrics: [],
-                  ...tablature ? { tablature: true } : {}
+                  ...tablature ? { tablature: true } : {},
+                  ...display2 === "standard" ? {} : { display: display2 }
                 };
                 events.push(eventLayout2);
                 eventLayouts.set(event.id, eventLayout2);
@@ -18415,9 +18453,10 @@ var MSharingNotationEngine = (() => {
                 const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
                 const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : statedNotehead;
                 const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
-                const toneGlyph = noteheadGlyphFor(base, toneNotehead);
+                const toneGlyph = display2 === "slash" ? noteheadGlyphFor(base, "slash") : noteheadGlyphFor(base, display2 === "numbered" ? void 0 : toneNotehead);
                 const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index].pitch, event.tones[index].soundingPitch);
-                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
+                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : display2 === "slash" ? staffTop + 2 * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
+                const numbered = display2 === "numbered" ? numberedPitch(pitchValue, key?.fifths ?? 0) : void 0;
                 return {
                   sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                   pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -18426,7 +18465,8 @@ var MSharingNotationEngine = (() => {
                   y,
                   bBox: metrics(toneGlyph).bBox,
                   ...cueScale === 1 ? {} : { scale: cueScale },
-                  ...toneParentheses === true ? { parentheses: true } : {}
+                  ...toneParentheses === true ? { parentheses: true } : {},
+                  ...numbered === void 0 ? {} : { text: numbered.text, octaveDots: numbered.octaveDots }
                 };
               });
               const tabText = (fret) => {
@@ -18435,7 +18475,12 @@ var MSharingNotationEngine = (() => {
                 const value = dead ? "x" : String(fret);
                 return ghost ? `(${value})` : value;
               };
-              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: tabText(event.fret), x: x2, y: noteheads[0].y, ...event.tie?.stop === true ? { tied: true } : {} }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: tabText(tone.fret), x: x2, y: noteheads[index].y, ...tone.tie?.stop === true ? { tied: true } : {} }]) : [];
+              const fretTexts = tablature || display2 === "both" ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: tabText(event.fret), x: x2, y: tablature ? noteheads[0].y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing, ...event.tie?.stop === true ? { tied: true } : {} }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{
+                text: tabText(tone.fret),
+                x: x2,
+                y: tablature ? noteheads[index].y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + (1.8 + index * 1.35) * lineSpacing,
+                ...tone.tie?.stop === true ? { tied: true } : {}
+              }]) : [];
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
@@ -18457,7 +18502,7 @@ var MSharingNotationEngine = (() => {
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 dots.push({ glyphName: "augmentationDot", x: x2 + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0].y });
               }
-              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
+              const accidentalTones = display2 === "slash" || display2 === "numbered" ? [] : event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
               const accidentals = [];
               const accidentalColumns = [];
               const accidentalY = (tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
@@ -18539,6 +18584,7 @@ var MSharingNotationEngine = (() => {
                 dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
                 lyrics: eventLyrics,
                 ...tablature ? { tablature: true } : {},
+                ...display2 === "standard" ? {} : { display: display2 },
                 ...fretTexts.length === 0 ? {} : { fretTexts },
                 ...event.graceSlash === true ? { graceSlash: true } : {},
                 ...arpeggioLayout === void 0 ? {} : { arpeggio: arpeggioLayout },
@@ -19435,7 +19481,16 @@ var MSharingNotationEngine = (() => {
       }
       if (event.tablature !== true) {
         for (const notehead of event.noteheads) {
-          body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+          if (notehead.text !== void 0) {
+            body.push(`<text class="numbered-note" x="${number(notehead.x)}" y="${number(notehead.y + 0.55)}" font-size="${number((notehead.scale ?? 1) * 1.8)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(notehead.text)}</text>`);
+            const dots = Math.abs(notehead.octaveDots ?? 0);
+            for (let index = 0; index < dots; index += 1) {
+              const cy = (notehead.octaveDots ?? 0) > 0 ? notehead.y - 0.9 - index * 0.32 : notehead.y + 1 + index * 0.32;
+              body.push(`<circle class="numbered-octave-dot" cx="${number(notehead.x)}" cy="${number(cy)}" r="0.12" fill="${escapeXml(ink)}"/>`);
+            }
+          } else {
+            body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+          }
           if (notehead.parentheses === true) {
             const halfWidth = (notehead.bBox.bBoxNE[0] - notehead.bBox.bBoxSW[0]) / 2 * (notehead.scale ?? 1) + 0.3;
             body.push(`<text class="ghost-parenthesis" x="${number(notehead.x - halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">(</text>`);
@@ -19485,7 +19540,8 @@ var MSharingNotationEngine = (() => {
       const pitches = event.noteheads.map((head) => head.pitch).join(" ");
       const description = event.kind === "rest" ? "rest" : `${event.kind}${pitches.length === 0 ? "" : ` ${pitches}`}`;
       const label = `${measure?.number === void 0 ? "" : `Measure ${measure.number}, `}staff ${event.staffNumber}, voice ${event.voiceNumber}, ${description}`;
-      parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}" data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
+      const displayAttribute = event.display === void 0 ? "" : ` data-display="${escapeXml(event.display)}"`;
+      parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}"${displayAttribute} data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
       sourceMap.push({
         sourceId: event.sourceId,
         elementId,

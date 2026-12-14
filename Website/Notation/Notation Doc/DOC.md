@@ -2266,7 +2266,7 @@ and `whammy-bar`.
 Verification: `npm run verify` passes **287/287** Engine tests, including
 `test/guitar-techniques.test.mjs`; Sound Engine passes **71/71**, including
 `test/guitar-techniques.test.mjs`. The published browser bundle is
-`notation-engine-public.js?v=cc117cf86dae` in `notation-editor.html` and
+`notation-engine-public.js?v=d8e031f56d18` in `notation-editor.html` and
 `create-video.html`.
 
 ## 2026-12-06 — Guitar Pro readers: GP3/GP4/GP5 and GPX/GP
@@ -2309,7 +2309,7 @@ returned `format` is `gp3`, `gp4`, `gp5`, `gpx` or `gp`.
 Verification: `npm run verify` passes **293/293** Engine tests, including
 `test/guitar-pro-reader.test.mjs` (GP5, GP4, GP3, GPX/GP, dispatch and
 truncation). The published browser bundle is
-`notation-engine-public.js?v=cc117cf86dae` in `notation-editor.html` and
+`notation-engine-public.js?v=d8e031f56d18` in `notation-editor.html` and
 `create-video.html`.
 
 ## 2026-12-06 — Time → cursor position mapping and repeat/D.S. jumps
@@ -2343,8 +2343,39 @@ and which measure occurrence is sounding?
   `CURSOR_MEASURE_NOT_LAYOUT` or `CURSOR_STAFF_LAYOUT_MISSING` and an empty
   anchor list; it never throws.
 
-Verification: `npm run verify` passes **299/299** Engine tests, including
+Verification: `npm run verify` passes **306/306** Engine tests, including
 `test/cursor-map.test.mjs` (event x/y, interpolation, tempo changes, later
 systems, staff selection, repeat jump, D.S./To Coda jump and missing-part
 recovery). The
-published browser bundle is `notation-engine-public.js?v=cc117cf86dae`.
+published browser bundle is `notation-engine-public.js?v=d8e031f56d18`.
+
+## 2026-12-06 — One guitar staff, five display modes
+
+A single fretted `Staff` now carries `display?: StaffDisplay`, with values
+`standard`, `tab`, `both`, `slash` and `numbered`. `LayoutOptions.staffDisplay`
+overrides it for a preview without rewriting the score. A staff that already
+uses a `TAB` clef with no explicit display keeps TAB behaviour, so existing
+files are byte-identical.
+
+- `standard` draws pitched noteheads and converts a TAB clef back to the
+  part's pitched clef (treble, or bass for a part named bass).
+- `tab` forces the TAB clef and uses the part's `stringSetup.count` for the
+  lines; each fret number sits on its string.
+- `both` keeps the standard noteheads and puts the fret numbers below the
+  staff. It is one combined staff, not a second linked staff.
+- `slash` uses the slash notehead family on the middle line and keeps the
+  rhythm stems, flags and beams; pitch accidentals are suppressed.
+- `numbered` writes a key-relative scale degree (1-7, with `#`/`b` when the
+  written pitch differs from the key) and octave dots above or below it.
+
+`StaffLayout.display` and `EventLayout.display` report the choice;
+`EventLayout.fretTexts` carries TAB/combined numbers; `NoteheadLayout.text`
+and `octaveDots` carry numbered notation. The SVG exposes
+`data-display`, `class="tab-fret"` and `class="numbered-note"`. An unknown
+value is reported as `INVALID_STAFF_DISPLAY` instead of falling through to a
+different staff type.
+
+Verification: `npm run verify` passes **306/306** Engine tests, including
+`test/staff-display.test.mjs` for all five modes, the layout override, a TAB
+clef converted to standard, and invalid-value validation. The published
+browser bundle is `notation-engine-public.js?v=d8e031f56d18`.

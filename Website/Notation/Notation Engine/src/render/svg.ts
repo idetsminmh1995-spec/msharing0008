@@ -258,7 +258,16 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     }
     if (event.tablature !== true) {
       for (const notehead of event.noteheads) {
-        body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+        if (notehead.text !== undefined) {
+          body.push(`<text class="numbered-note" x="${number(notehead.x)}" y="${number(notehead.y + 0.55)}" font-size="${number((notehead.scale ?? 1) * 1.8)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(notehead.text)}</text>`);
+          const dots = Math.abs(notehead.octaveDots ?? 0);
+          for (let index = 0; index < dots; index += 1) {
+            const cy = (notehead.octaveDots ?? 0) > 0 ? notehead.y - 0.9 - index * 0.32 : notehead.y + 1.0 + index * 0.32;
+            body.push(`<circle class="numbered-octave-dot" cx="${number(notehead.x)}" cy="${number(cy)}" r="0.12" fill="${escapeXml(ink)}"/>`);
+          }
+        } else {
+          body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+        }
         if (notehead.parentheses === true) {
           const halfWidth = ((notehead.bBox.bBoxNE[0] - notehead.bBox.bBoxSW[0]) / 2) * (notehead.scale ?? 1) + 0.3;
           body.push(`<text class="ghost-parenthesis" x="${number(notehead.x - halfWidth)}" y="${number(notehead.y + 0.45)}" font-size="1.6" text-anchor="middle" fill="${escapeXml(ink)}">(</text>`);
@@ -308,7 +317,8 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     const pitches = event.noteheads.map((head) => head.pitch).join(" ");
     const description = event.kind === "rest" ? "rest" : `${event.kind}${pitches.length === 0 ? "" : ` ${pitches}`}`;
     const label = `${measure?.number === undefined ? "" : `Measure ${measure.number}, `}staff ${event.staffNumber}, voice ${event.voiceNumber}, ${description}`;
-    parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}" data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
+    const displayAttribute = event.display === undefined ? "" : ` data-display="${escapeXml(event.display)}"`;
+    parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}"${displayAttribute} data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
     sourceMap.push({
       sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y,
       measureNumber: measure?.number ?? "",

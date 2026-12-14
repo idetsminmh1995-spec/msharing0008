@@ -4,7 +4,7 @@ import { isValidWrittenDuration, writtenDurationToFraction } from "./duration.js
 import type {
   ChordEvent, Diagnostic, NoteEvent, ScoreDocument, ScoreEvent, Tie,
 } from "./model.js";
-import { SCHEMA_VERSION } from "./model.js";
+import { SCHEMA_VERSION, isStaffDisplay } from "./model.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -244,6 +244,7 @@ export function validateScore(score: unknown): readonly Diagnostic[] {
       }
       const staff = staffValue as unknown as ScoreDocument["parts"][number]["staves"][number];
       if (!validator.id(staff.id, `${staffPath}.id`)) continue;
+      if (staff.display !== undefined && !isStaffDisplay(staff.display)) validator.add("INVALID_STAFF_DISPLAY", "Staff.display must be standard, tab, both, slash or numbered", `${staffPath}.display`);
       if (!Array.isArray(staff.measures)) {
         validator.add("INVALID_SCORE", "Staff.measures must be an array", `${staffPath}.measures`);
         continue;

@@ -339,10 +339,20 @@ export interface Measure {
   readonly navigation?: readonly NavigationControl[];
 }
 
+export const STAFF_DISPLAYS = ["standard", "tab", "both", "slash", "numbered"] as const;
+
+export type StaffDisplay = typeof STAFF_DISPLAYS[number];
+
+export function isStaffDisplay(value: unknown): value is StaffDisplay {
+  return typeof value === "string" && (STAFF_DISPLAYS as readonly string[]).includes(value);
+}
+
 export interface Staff {
   readonly id: string;
   readonly number: number;
   readonly lines?: number;
+  /** Presentation of a fretted staff: standard notation, TAB, both, rhythm slashes or numbered notation. */
+  readonly display?: StaffDisplay;
   readonly measures: readonly Measure[];
 }
 

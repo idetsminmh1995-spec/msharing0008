@@ -1,4 +1,4 @@
-import type { AccidentalDisplay, ChordFrame, Diagnostic } from "../model.js";
+import type { AccidentalDisplay, ChordFrame, Diagnostic, StaffDisplay } from "../model.js";
 import type { GlyphAnchors, GlyphBBox } from "../smufl/types.js";
 
 export interface GlyphMetrics {
@@ -24,6 +24,8 @@ export interface LayoutOptions {
   readonly maxMeasuresPerSystem?: number;
   readonly maxSystemsPerPage?: number;
   readonly includeHeader?: boolean;
+  /** Override the display of every staff in this layout. */
+  readonly staffDisplay?: StaffDisplay;
   readonly glyphs?: GlyphMetricsSource;
 }
 
@@ -56,6 +58,7 @@ export interface StaffLayout {
   readonly height: number;
   readonly lineSpacing: number;
   readonly lines: number;
+  readonly display?: StaffDisplay;
 }
 
 export interface MeasureLayout {
@@ -73,6 +76,7 @@ export interface MeasureLayout {
   readonly height: number;
   readonly barlines: readonly import("../model.js").Barline[];
   readonly multiMeasureRest?: number;
+  readonly display?: StaffDisplay;
 }
 
 export interface NoteheadLayout {
@@ -84,6 +88,10 @@ export interface NoteheadLayout {
   readonly bBox: GlyphBBox;
   readonly scale?: number;
   readonly parentheses?: boolean;
+  /** A scale degree drawn instead of a glyph in numbered notation. */
+  readonly text?: string;
+  /** Positive places octave dots above the number, negative below. */
+  readonly octaveDots?: number;
 }
 
 export interface StemLayout {
@@ -155,6 +163,7 @@ export interface EventLayout {
   readonly dynamics: readonly string[];
   readonly lyrics: readonly LyricLayout[];
   readonly tablature?: boolean;
+  readonly display?: StaffDisplay;
   readonly fretTexts?: readonly FretTextLayout[];
   readonly graceSlash?: boolean;
   readonly arpeggio?: { readonly direction: "up" | "down"; readonly x: number; readonly y1: number; readonly y2: number };

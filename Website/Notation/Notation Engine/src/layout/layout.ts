@@ -1,6 +1,6 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
-import type { AccidentalDisplay, Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
+import type { AccidentalDisplay, Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
@@ -320,6 +320,7 @@ interface StaffEntry {
   readonly keys: readonly (KeySignature | undefined)[];
   readonly times: readonly (TimeSignature | undefined)[];
   readonly percussion: boolean;
+  readonly display: StaffDisplay;
 }
 
 interface EventRecord {
@@ -368,13 +369,43 @@ function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction): 
   return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
 }
 
-function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
+function standardClefFor(name: string): Clef {
+  return /bass/i.test(name) ? { sign: "F", line: 4 } : { sign: "G", line: 2 };
+}
+
+function clefForDisplay(clef: Clef | undefined, display: StaffDisplay, partName: string): Clef | undefined {
+  if (display === "tab") return { sign: "TAB", line: 5 };
+  if (clef?.sign !== "TAB") return clef;
+  return standardClefFor(partName);
+}
+
+const NUMBERED_LETTER_INDEX: Readonly<Record<string, number>> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+const SHARP_MAJOR_TONICS = ["C", "G", "D", "A", "E", "B", "F", "C"] as const;
+const FLAT_MAJOR_TONICS = ["C", "F", "B", "E", "A", "D", "G", "C"] as const;
+
+function numberedTonic(fifths: number): string {
+  if (fifths >= 0) return SHARP_MAJOR_TONICS[Math.min(7, fifths)]!;
+  return FLAT_MAJOR_TONICS[Math.min(7, -fifths)]!;
+}
+
+function numberedPitch(pitch: Pitch, fifths: number): { readonly text: string; readonly octaveDots: number } {
+  const tonic = numberedTonic(fifths);
+  const degree = ((NUMBERED_LETTER_INDEX[pitch.step]! - NUMBERED_LETTER_INDEX[tonic]! + 7) % 7) + 1;
+  const keyAlter = keyAlterForStep(pitch.step, fifths);
+  const difference = pitch.alter - keyAlter;
+  const accidental = difference > 0 ? "#".repeat(difference) : "b".repeat(-difference);
+  return { text: `${degree}${accidental}`, octaveDots: Math.max(-3, Math.min(3, pitch.octave - 4)) };
+}
+
+function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDisplay): StaffEntry[] {
   const entries: StaffEntry[] = [];
   const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
   for (const part of score.parts) {
     const partInstrument = part.instrumentId === undefined ? undefined : instrumentById.get(part.instrumentId);
     const percussion = partInstrument?.percussion === true || /drum|percussion/i.test(part.name);
     for (const staff of part.staves) {
+      const statedTablature = staff.measures.some((measure) => measure.attributes?.clef?.sign === "TAB");
+      const display = displayOverride ?? staff.display ?? (statedTablature ? "tab" : "standard");
       let clef: Clef | undefined;
       let key: KeySignature | undefined;
       let time: TimeSignature | undefined;
@@ -383,7 +414,9 @@ function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
       const times: (TimeSignature | undefined)[] = [];
       const attributes: MeasureAttributes[] = [];
       for (const measure of staff.measures) {
-        if (measure.attributes?.clef !== undefined) clef = measure.attributes.clef;
+        const stated = measure.attributes?.clef;
+        if (stated !== undefined) clef = clefForDisplay(stated, display, part.name);
+        if (clef === undefined && display === "tab") clef = clefForDisplay(undefined, display, part.name);
         if (measure.attributes?.key !== undefined) key = measure.attributes.key;
         if (measure.attributes?.time !== undefined) time = measure.attributes.time;
         clefs.push(clef);
@@ -397,9 +430,10 @@ function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
         });
       }
       const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-      const tablature = clefs.some((candidate) => candidate?.sign === "TAB");
-      const lines = staff.lines ?? (tablature ? part.stringSetup?.count ?? 6 : 5);
-      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+      const lines = display === "tab"
+        ? (part.stringSetup?.count ?? (statedTablature ? staff.lines : undefined) ?? 6)
+        : statedTablature ? 5 : (staff.lines ?? 5);
+      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion, display });
     }
   }
   return entries;
@@ -424,7 +458,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     return groups.flatMap((group, index) => [...(index === 0 ? [] : ["timeSigPlus"]), ...timeSignatureDigits(group)]);
   };
   const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
-  const staffEntries = collectStaffEntries(score);
+  const staffEntries = collectStaffEntries(score, settings.staffDisplay);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
   const lineSpacing = settings.staffHeight / 4;
   const noteSpacing = Number.isFinite(settings.noteSpacing) && settings.noteSpacing >= 0
@@ -643,6 +677,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         height: entryHeights[entryIndex]!,
         lineSpacing,
         lines: entry.lines,
+        ...(entry.display === "standard" ? {} : { display: entry.display }),
       });
     }
 
@@ -678,6 +713,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           height: staffHeight,
           barlines: measure.barlines ?? [],
           ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
+          ...(entry.display === "standard" ? {} : { display: entry.display }),
         };
         measures.push(measureLayout);
         const keyAlterForPitch = (pitch: Pitch): number => key?.fifths === undefined ? 0 : keyAlterForStep(pitch.step, key.fifths);
@@ -963,6 +999,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               voiceId: emptyVoice.id, staffNumber: entry.staffNumber, voiceNumber: emptyVoice.number, measureIndex, systemIndex, pageIndex,
               x: eventLeft + contentWidth / 2, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: "restWhole",
               flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
+              ...(entry.display === "standard" ? {} : { display: entry.display }),
             };
             events.push(restLayout);
             eventLayouts.set(restId, restLayout);
@@ -994,7 +1031,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
-            const tablature = clef?.sign === "TAB";
+            const display = entry.display;
+            const tablature = display === "tab";
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
               const restY = tablature
@@ -1005,6 +1043,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: restY, noteheads: [], restGlyph: glyphName,
                 flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
                 ...(tablature ? { tablature: true } : {}),
+                ...(display === "standard" ? {} : { display }),
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
@@ -1019,11 +1058,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
               const toneNotehead = harmonic && (statedNotehead === undefined || statedNotehead === "normal") ? "harmonic" : statedNotehead;
               const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
-              const toneGlyph = noteheadGlyphFor(base, toneNotehead);
+              const toneGlyph = display === "slash"
+                ? noteheadGlyphFor(base, "slash")
+                : noteheadGlyphFor(base, display === "numbered" ? undefined : toneNotehead);
               const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
               const y = tablature && stringNumber !== undefined
                 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
-                : staffY(pitchValue, toneClef, staffTop, staffHeight);
+                : display === "slash" ? staffTop + 2 * lineSpacing
+                  : staffY(pitchValue, toneClef, staffTop, staffHeight);
+              const numbered = display === "numbered" ? numberedPitch(pitchValue, key?.fifths ?? 0) : undefined;
               return {
                 sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -1033,6 +1076,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 bBox: metrics(toneGlyph).bBox,
                 ...(cueScale === 1 ? {} : { scale: cueScale }),
                 ...(toneParentheses === true ? { parentheses: true } : {}),
+                ...(numbered === undefined ? {} : { text: numbered.text, octaveDots: numbered.octaveDots }),
               };
             });
             const tabText = (fret: number): string => {
@@ -1041,10 +1085,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const value = dead ? "x" : String(fret);
               return ghost ? `(${value})` : value;
             };
-            const fretTexts: FretTextLayout[] = tablature
+            const fretTexts: FretTextLayout[] = tablature || display === "both"
               ? event.kind === "note"
-                ? event.fret === undefined ? [] : [{ text: tabText(event.fret), x, y: noteheads[0]!.y, ...(event.tie?.stop === true ? { tied: true } : {}) }]
-                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: tabText(tone.fret), x, y: noteheads[index]!.y, ...(tone.tie?.stop === true ? { tied: true } : {}) }])
+                ? event.fret === undefined ? [] : [{ text: tabText(event.fret), x, y: tablature ? noteheads[0]!.y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing, ...(event.tie?.stop === true ? { tied: true } : {}) }]
+                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{
+                  text: tabText(tone.fret), x,
+                  y: tablature ? noteheads[index]!.y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + (1.8 + index * 1.35) * lineSpacing,
+                  ...(tone.tie?.stop === true ? { tied: true } : {}),
+                }])
               : [];
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
@@ -1071,7 +1119,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
               dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
             }
-            const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = event.kind === "note"
+            const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = display === "slash" || display === "numbered" ? [] : event.kind === "note"
               ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
               : event.kind === "chord"
                 ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }))
@@ -1136,6 +1184,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               articulations: event.articulations ?? [], dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,
               ...(tablature ? { tablature: true } : {}),
+              ...(display === "standard" ? {} : { display }),
               ...(fretTexts.length === 0 ? {} : { fretTexts }),
               ...(event.graceSlash === true ? { graceSlash: true } : {}),
               ...(arpeggioLayout === undefined ? {} : { arpeggio: arpeggioLayout }),
