@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **459/459** Engine
-tests; published browser bundle `notation-engine-public.js?v=eb8b9132ad30`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **461/461** Engine
+tests; published browser bundle `notation-engine-public.js?v=3fe141f325eb`.
 
 ## Responsibilities and boundary
 
@@ -374,3 +374,15 @@ Regression tests cover text plus dynamic, duplicate segno plus coda, header
 clearance, lower-staff clearance, and corpus scans for mark-to-mark,
 mark-to-header, mark-to-clef/key and mark-to-next-system overlaps.
 Engine verification passes 459/459 tests.
+
+## 2026-12-14 — Part-name line breaks become one spaced line
+
+A MusicXML part name can contain a line break (`Singstimme` then `Voice`).
+The engine draws one line of text, and an SVG text node drops the break, so
+the name printed as `SingstimmeVoice`. `singleLineText()` in `src/text.ts`
+now collapses whitespace runs, including line breaks, to one space. MusicXML
+part names, MuseScore instrument/track names and MIDI track names use it when
+read; layout applies it to the part-name gutter width and the drawn symbol.
+A part named with a line break now draws `Singstimme Voice`. The two
+Beethoven MusicXML corpus hashes move only with the inserted space. Engine
+verification passes 461/461 tests.

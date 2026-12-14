@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 459/459 tests at this update.
+passed 461/461 tests at this update.
 
 ## 1. Decisions
 
@@ -910,6 +910,22 @@ with the full Engine verification.
   and inferred written lanes keep their GM1 keys. The GP5 percussion corpus
   first note moves from C6 to A5; its sounding key is unchanged.
 - Full Engine verification passes **457/457** tests.
+
+## 5bk. 2026-12-14 Part-name line breaks become one spaced line
+
+- **Root cause:** MusicXML and MuseScore part names can contain a line break
+  (`Singstimme\nVoice`). The engine draws text on one line, and an SVG text
+  node drops the line break, so the two words printed as `SingstimmeVoice`.
+- **Fix:** `singleLineText()` in `src/text.ts` collapses every whitespace run
+  (including line breaks) to one space and trims the ends. MusicXML
+  `<part-name>`, MuseScore instrument/track names and MIDI track names use it
+  when they are read; layout also applies it to the part-name gutter width and
+  the drawn part symbol, so a host-built score gets the same result.
+- Regression: a MusicXML part name with a line break reads as
+  `Singstimme Voice`, and a two-part layout draws `Singstimme Voice` and
+  `Piano` with no `SingstimmeVoice`. The two Beethoven MusicXML corpus hashes
+  move only with the inserted space.
+- Full Engine verification passes **461/461** tests.
 
 ## 6. Declared-scope coverage and open gaps
 

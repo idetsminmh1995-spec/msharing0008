@@ -859,3 +859,10 @@ test("every MusicXML source event reaches layout and SVG", () => {
     assert.deepEqual(sourceIds.filter((id) => !svgIds.has(id)), [], `${name}: SVG lost events`);
   }
 });
+
+test("a MusicXML part name line break becomes one spaced line", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Singstimme
+Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.parts[0].name, "Singstimme Voice");
+});

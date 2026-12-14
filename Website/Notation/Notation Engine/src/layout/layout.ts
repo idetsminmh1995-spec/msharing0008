@@ -2,6 +2,7 @@ import { addFractions, compareFractions, fraction, fractionToNumber, type Fracti
 import { writtenDurationToFraction } from "../duration.js";
 import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, NavigationControl, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
+import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import { chordFrameHeight } from "../chord-frame.js";
@@ -619,7 +620,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0)
     : settings.pageWidth;
   const showPartNames = score.parts.length > 1 || score.parts.some((part) => part.staves.length > 1);
-  const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => (part.name?.trim().length ?? 0) * 0.62)) : 0;
+  const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => singleLineText(part.name ?? "").length * 0.62)) : 0;
   const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
   const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
   let group: number[] = [];
@@ -1043,7 +1044,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const partStaves = staves.filter((staff) => staff.systemIndex === systemIndex && staff.partId === entry.partId);
             const partTop = partStaves.length === 0 ? staffTop : Math.min(...partStaves.map((staff) => staff.y));
             const partBottom = partStaves.length === 0 ? staffTop : Math.max(...partStaves.map((staff) => staff.y + staff.height));
-            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: entry.partName });
+            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: singleLineText(entry.partName) });
           }
           if (positionInSystem === 0 && measureIndex > 0) {
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });

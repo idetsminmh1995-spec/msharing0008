@@ -157,7 +157,9 @@ Systems justify to the page width, and an explicit `Measure.layoutBreak`
 (`system` or `page`) starts a new system or page before that measure. A
 `Measure.multiMeasureRest` measure gets a wider slot and is rendered as an
 H-bar with its count. Grand staves draw one brace per system;
-part names, measure numbers and multi-page page numbers are symbols. Voices
+part names, measure numbers and multi-page page numbers are symbols. A part
+name is reduced to one line by `singleLineText()`, so a reader's line break
+becomes a space instead of joining two words. Voices
 that share an onset are separated horizontally; in percussion a rest moves
 clear of the drum notehead while the drum notehead keeps its x. Voice 1/3
 stems point up while voice 2/4 stems point down. Horizontal spacing is duration-weighted

@@ -12,6 +12,7 @@ import type { DurationBase, TupletRatio, WrittenDuration } from "../duration.js"
 import { midiToPitch, pitch, transposePitch, type Pitch } from "../pitch.js";
 import { validateScore } from "../validate.js";
 import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
+import { singleLineText } from "../text.js";
 
 import type { ReadOptions, ReadResult } from "./types.js";
 import { readAbc } from "./abc.js";
@@ -1250,7 +1251,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     }
     if (nodeName !== "score-part") continue;
     const id = attribute(node, "id") ?? `P${partInfo.size + 1}`;
-    const name = textAt(node, "part-name") ?? id;
+    const name = singleLineText(textAt(node, "part-name") ?? id);
     const staves = Math.max(1, integer(textAt(node, "staves"), 1));
     const midiUnpitched = new Map<string, number>();
     let midiProgram: number | undefined;

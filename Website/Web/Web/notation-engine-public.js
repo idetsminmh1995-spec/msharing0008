@@ -17407,6 +17407,11 @@ var MSharingNotationEngine = (() => {
     }
   }
 
+  // src/text.ts
+  function singleLineText(value) {
+    return value.replace(/\s+/gu, " ").trim();
+  }
+
   // src/repeats.ts
   function parseEndingNumbers(text) {
     const values = (text ?? "").split(/[,\s]+/).map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0);
@@ -18001,7 +18006,7 @@ var MSharingNotationEngine = (() => {
     });
     const pageWidth = continuous ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0) : settings.pageWidth;
     const showPartNames = score.parts.length > 1 || score.parts.some((part) => part.staves.length > 1);
-    const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => (part.name?.trim().length ?? 0) * 0.62)) : 0;
+    const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => singleLineText(part.name ?? "").length * 0.62)) : 0;
     const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
     const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
     let group = [];
@@ -18389,7 +18394,7 @@ var MSharingNotationEngine = (() => {
               const partStaves = staves.filter((staff) => staff.systemIndex === systemIndex && staff.partId === entry.partId);
               const partTop = partStaves.length === 0 ? staffTop : Math.min(...partStaves.map((staff) => staff.y));
               const partBottom = partStaves.length === 0 ? staffTop : Math.max(...partStaves.map((staff) => staff.y + staff.height));
-              symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: entry.partName });
+              symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: singleLineText(entry.partName) });
             }
             if (positionInSystem === 0 && measureIndex > 0) {
               symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
@@ -22883,7 +22888,7 @@ var MSharingNotationEngine = (() => {
   }
   function parseInstrumentChange(element2, position, id) {
     const instrument = child(element2, "Instrument");
-    const name = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")) || textOf(child(element2, "text")) || textOf(child(element2, "name"))).trim();
+    const name = singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")) || textOf(child(element2, "text")) || textOf(child(element2, "name")));
     if (name.length === 0) return void 0;
     const text = textOf(child(element2, "text")).trim() || name;
     const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
@@ -23476,10 +23481,10 @@ var MSharingNotationEngine = (() => {
     const assigned = /* @__PURE__ */ new Set();
     const partInfos = [];
     const instrumentNameOf = (partElement) => {
-      const direct = textOf(child(partElement, "trackName")).trim();
+      const direct = singleLineText(textOf(child(partElement, "trackName")));
       if (direct.length > 0) return direct;
       const instrument = child(partElement, "Instrument");
-      return (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim();
+      return singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")));
     };
     const programOf = (partElement) => {
       const instrument = child(partElement, "Instrument");
@@ -23515,7 +23520,7 @@ var MSharingNotationEngine = (() => {
       const channel = channelOf(partElement);
       const instrumentNumber = partInfos.length + 1;
       const additionalInstruments = children(partElement, "Instrument").slice(1).map((instrument, extraIndex) => {
-        const instrumentName = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim() || `${name} ${extraIndex + 2}`;
+        const instrumentName = singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))) || `${name} ${extraIndex + 2}`;
         const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
         const extraProgram = programValue === void 0 ? Number.NaN : Number(programValue);
         const channelText = textOf(child(child(instrument, "Channel"), "channel")).trim();
@@ -26155,7 +26160,7 @@ var MSharingNotationEngine = (() => {
       }
       if (nodeName !== "score-part") continue;
       const id = attribute(node, "id") ?? `P${partInfo.size + 1}`;
-      const name = textAt(node, "part-name") ?? id;
+      const name = singleLineText(textAt(node, "part-name") ?? id);
       const staves = Math.max(1, integer(textAt(node, "staves"), 1));
       const midiUnpitched = /* @__PURE__ */ new Map();
       let midiProgram;
@@ -26412,7 +26417,7 @@ var MSharingNotationEngine = (() => {
     }
     const groups = [];
     for (const [trackIndex, notes] of [...byTrack.entries()].sort((left, right) => left[0] - right[0])) {
-      const trackName = midi.tracks[trackIndex]?.name;
+      const trackName = midi.tracks[trackIndex]?.name === void 0 ? void 0 : singleLineText(midi.tracks[trackIndex].name);
       const byChannel = /* @__PURE__ */ new Map();
       for (const note of notes) {
         const list = byChannel.get(note.channel) ?? [];

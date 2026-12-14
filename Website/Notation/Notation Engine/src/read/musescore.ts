@@ -1,4 +1,5 @@
 import { unzipBounded } from "./zip.js";
+import { singleLineText } from "../text.js";
 import { addFractions, compareFractions, fraction } from "../fraction.js";
 import type { Barline, ChordSymbol, Clef, ClefChange, Diagnostic, Direction, FiguredBass, Glissando, GuitarTechnique, GuitarTechniqueKind, InstrumentChange, KeySignature, Measure, NavigationControl, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
 import { makeAttributes, makeBarline, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
@@ -221,7 +222,7 @@ function parseNavigationElement(element: XmlElement, position: ReturnType<typeof
 
 function parseInstrumentChange(element: XmlElement, position: ReturnType<typeof fraction>, id: string): InstrumentChange | undefined {
   const instrument = child(element, "Instrument");
-  const name = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")) || textOf(child(element, "text")) || textOf(child(element, "name"))).trim();
+  const name = singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")) || textOf(child(element, "text")) || textOf(child(element, "name")));
   if (name.length === 0) return undefined;
   const text = textOf(child(element, "text")).trim() || name;
   const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
@@ -811,10 +812,10 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
   const assigned = new Set<number>();
   const partInfos: { name: string; instrumentId: string; program?: number; channel?: number; percussion?: boolean; staves: ReturnType<typeof makeStaff>[]; additionalInstruments?: ReturnType<typeof makeInstrument>[] }[] = [];
   const instrumentNameOf = (partElement: XmlElement): string => {
-    const direct = textOf(child(partElement, "trackName")).trim();
+    const direct = singleLineText(textOf(child(partElement, "trackName")));
     if (direct.length > 0) return direct;
     const instrument = child(partElement, "Instrument");
-    return (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim();
+    return singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")));
   };
   const programOf = (partElement: XmlElement): number | undefined => {
     const instrument = child(partElement, "Instrument");
@@ -850,7 +851,7 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     const channel = channelOf(partElement);
     const instrumentNumber = partInfos.length + 1;
     const additionalInstruments = children(partElement, "Instrument").slice(1).map((instrument, extraIndex) => {
-      const instrumentName = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim() || `${name} ${extraIndex + 2}`;
+      const instrumentName = singleLineText(textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))) || `${name} ${extraIndex + 2}`;
       const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
       const extraProgram = programValue === undefined ? Number.NaN : Number(programValue);
       const channelText = textOf(child(child(instrument, "Channel"), "channel")).trim();

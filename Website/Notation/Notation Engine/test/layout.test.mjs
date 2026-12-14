@@ -196,6 +196,23 @@ test("multiple parts reserve a left gutter for their names", () => {
   assert.ok(system.x + system.width <= 76, "the gutter must not push the system past the right margin");
 });
 
+test("a part name with a line break becomes one spaced line", () => {
+  const makePartMeasure = (id) => makeMeasure({
+    id: `${id}-m`, number: "1", attributes,
+    voices: [makeVoice({ id: `${id}-v`, number: 1, events: [makeNote({ id: `${id}-n`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(makeScore({
+    id: "newline-name-score", title: "Names",
+    parts: [
+      makePart({ id: "voice", name: "Singstimme\nVoice", staves: [staff("voice-staff", 1, [makePartMeasure("voice")])] }),
+      makePart({ id: "piano", name: "Piano", staves: [staff("piano-staff", 1, [makePartMeasure("piano")])] }),
+    ],
+  }));
+  const names = result.symbols.filter((symbol) => symbol.kind === "part").map((symbol) => symbol.text);
+  assert.deepEqual(names, ["Singstimme Voice", "Piano"]);
+  assert.ok(!names.includes("SingstimmeVoice"));
+});
+
 test("a chord diagram reserves room above the staff and clears the tempo", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

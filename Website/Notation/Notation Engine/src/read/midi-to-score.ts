@@ -1,4 +1,5 @@
 import { fraction, fractionToNumber } from "../fraction.js";
+import { singleLineText } from "../text.js";
 import { pitch, transposePitch, type Pitch } from "../pitch.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import {
@@ -100,7 +101,7 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
   }
   const groups: NoteGroup[] = [];
   for (const [trackIndex, notes] of [...byTrack.entries()].sort((left, right) => left[0] - right[0])) {
-    const trackName = midi.tracks[trackIndex]?.name;
+    const trackName = midi.tracks[trackIndex]?.name === undefined ? undefined : singleLineText(midi.tracks[trackIndex]!.name!);
     const byChannel = new Map<number, MidiNote[]>();
     for (const note of notes) {
       const list = byChannel.get(note.channel) ?? [];
