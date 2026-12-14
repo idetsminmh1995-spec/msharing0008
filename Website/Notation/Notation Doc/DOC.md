@@ -2688,3 +2688,29 @@ fixture `27` requires the 1.35-space voice offset.
 
 Verification: `npm run verify` passes **407/407** Engine tests. Published
 browser bundle: `notation-engine-public.js?v=2eacada68cba`.
+
+## 2026-12-06 — Cursor mapping through repeats, voltas and multiple voices
+
+The cursor map was audited against a two-ending repeat (`1` then `2`) rather
+than only a one-measure backward repeat.
+
+- **A repeat with first/second endings maps every jump tick.** The traversal
+  is `m1 · m2(ending 1) · m1 · m3(ending 2) · m4`. At tick 7680 the repeat
+  jump returns to the first measure's first note with `occurrence: 2` and
+  `jump.kind: "repeat"`; at tick 11520 the skipped first ending is not an
+  anchor and the cursor is already on the second ending's first note.
+  `cursorAtTick(7679)` stays on the first ending, so the boundary is a real
+  jump rather than an interpolation backwards.
+- **Duplicate ticks now choose the first voice.** Every anchor at a tick can
+  contain one event per voice. The old binary search took the last anchor at
+  that tick, which was the rightmost voice-2 event. `preferredAnchorAt()`
+  selects the lowest voice number, and within that voice the rightmost event
+  (main note after a grace), for both exact hits and interpolation endpoints.
+  A two-voice fixture checks that the cursor is on voice 1 and its x/y.
+- **The public anchor list is unchanged.** Duplicate measure-end/start/event
+  anchors are still exposed; only lookup is normalised, so a host that
+  inspects `CursorMap.anchors` or filters jump ticks keeps its data.
+
+Verification: `npm run verify` passes **409/409** Engine tests, including the
+new repeat/volta and multi-voice cursor fixtures. Published browser bundle:
+`notation-engine-public.js?v=e9e1fefae0f7`.

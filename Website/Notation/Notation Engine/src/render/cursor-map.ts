@@ -188,6 +188,25 @@ export function buildCursorMap(score: ScoreDocument, layout: LayoutResult, timel
   };
 }
 
+function preferredAnchorAt(map: CursorMap, index: number): CursorLocation {
+  const tick = map.anchors[index]!.tick;
+  let first = index;
+  while (first > 0 && map.anchors[first - 1]!.tick === tick) first -= 1;
+  let last = index;
+  while (last + 1 < map.anchors.length && map.anchors[last + 1]!.tick === tick) last += 1;
+  let preferred: CursorLocation | undefined;
+  for (let cursor = first; cursor <= last; cursor += 1) {
+    const anchor = map.anchors[cursor]!;
+    if (anchor.kind !== "event") continue;
+    if (preferred === undefined
+      || (anchor.voiceNumber ?? 0) < (preferred.voiceNumber ?? 0)
+      || ((anchor.voiceNumber ?? 0) === (preferred.voiceNumber ?? 0) && anchor.x > preferred.x)) {
+      preferred = anchor;
+    }
+  }
+  return preferred ?? map.anchors[last]!;
+}
+
 function locationAtTick(map: CursorMap, tick: number): CursorLocation | undefined {
   const first = map.anchors[0];
   const last = map.anchors[map.anchors.length - 1];
@@ -205,9 +224,11 @@ function locationAtTick(map: CursorMap, tick: number): CursorLocation | undefine
       high = middle - 1;
     }
   }
-  const current = map.anchors[index]!;
-  const next = map.anchors[index + 1];
-  if (next === undefined || next.tick === current.tick || target === current.tick) {
+  const current = preferredAnchorAt(map, index);
+  let nextIndex = index + 1;
+  while (nextIndex < map.anchors.length && map.anchors[nextIndex]!.tick === map.anchors[index]!.tick) nextIndex += 1;
+  const next = nextIndex < map.anchors.length ? preferredAnchorAt(map, nextIndex) : undefined;
+  if (next === undefined || target === current.tick) {
     return { ...current, tick: target };
   }
   const span = next.tick - current.tick;

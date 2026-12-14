@@ -146,6 +146,66 @@ test("D.S. and To Coda jumps are exposed at the measure they enter", () => {
   assert.equal(cursorAtTick(map, 5 * 3840).jump?.kind, "to-coda");
 });
 
+test("a repeat with first and second endings maps the jump tick to the new occurrence", () => {
+  const withBars = (id, number, bars) => makeMeasure({
+    id, number, attributes,
+    barlines: bars,
+    voices: [makeVoice({ id: `v-${id}`, number: 1, events: [0, 1, 2, 3].map((beat) => makeNote({ id: `${id}-${beat}`, position: fraction(beat, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })) })],
+  });
+  const first = withBars("m1", "1", [makeBarline({ location: "left", repeat: { direction: "forward" } })]);
+  const firstEnding = withBars("m2", "2", [
+    makeBarline({ location: "left", endings: [{ number: "1", type: "start" }] }),
+    makeBarline({ location: "right", endings: [{ number: "1", type: "stop" }], repeat: { direction: "backward", times: 2 } }),
+  ]);
+  const secondEnding = withBars("m3", "3", [
+    makeBarline({ location: "left", endings: [{ number: "2", type: "start" }] }),
+    makeBarline({ location: "right", endings: [{ number: "2", type: "stop" }] }),
+  ]);
+  const after = withBars("m4", "4", []);
+  const score = scoreWith([first, firstEnding, secondEnding, after]);
+  const layout = layoutScore(score, { maxMeasuresPerSystem: 1 });
+  const timeline = buildPlaybackTimeline(score);
+  const map = buildCursorMap(score, layout, timeline);
+  assert.deepEqual(timeline.measures.map((entry) => [entry.index, entry.occurrence, entry.startTick]), [
+    [0, 0, 0], [1, 1, 3840], [0, 2, 7680], [2, 4, 11520], [3, 5, 15360],
+  ]);
+  const firstOccurrence = cursorAtTick(map, 0);
+  const repeatJump = cursorAtTick(map, 7680);
+  const endingJump = cursorAtTick(map, 11520);
+  assert.equal(firstOccurrence.sourceId, "m1-0");
+  assert.equal(repeatJump.sourceId, "m1-0");
+  assert.equal(repeatJump.occurrence, 2);
+  assert.equal(repeatJump.jump?.kind, "repeat");
+  assert.equal(repeatJump.x, firstOccurrence.x);
+  assert.equal(repeatJump.y, firstOccurrence.y);
+  assert.equal(endingJump.sourceId, "m3-0");
+  assert.equal(endingJump.measureIndex, 2);
+  assert.equal(endingJump.jump, undefined);
+  assert.ok(cursorAtTick(map, 7679).x > repeatJump.x, "the frame before the jump is still on the ending");
+  assert.ok(cursorAtTick(map, 11519).x > endingJump.x, "the second ending starts after a real jump");
+  assert.equal(cursorAtTick(map, 11519).measureIndex, 0);
+});
+
+test("two voices at one onset place the cursor on the first voice", () => {
+  const twoVoices = (id, number) => makeMeasure({
+    id, number, attributes,
+    voices: [
+      makeVoice({ id: `${id}-v1`, number: 1, events: [makeNote({ id: `${id}-a`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] }),
+      makeVoice({ id: `${id}-v2`, number: 2, events: [makeNote({ id: `${id}-b`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] }),
+    ],
+  });
+  const score = scoreWith([twoVoices("m1", "1")]);
+  const layout = layoutScore(score);
+  const map = buildCursorMap(score, layout, buildPlaybackTimeline(score));
+  const first = layout.events.find((event) => event.sourceId === "m1-a");
+  const second = layout.events.find((event) => event.sourceId === "m1-b");
+  assert.ok(first && second && second.x > first.x);
+  const atOnset = cursorAtTick(map, 0);
+  assert.equal(atOnset.sourceId, "m1-a");
+  assert.equal(atOnset.voiceNumber, 1);
+  assert.equal(atOnset.x, first.x);
+});
+
 test("a staff selection places the cursor on that staff's own y", () => {
   const upper = measure("u1", "1", [["un1", fraction(0, 4), "C"]]);
   const lower = measure("l1", "1", [["ln1", fraction(0, 4), "C"]]);

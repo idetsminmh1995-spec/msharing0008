@@ -263,6 +263,16 @@ range, measure progress, and the score event that owns the anchor.
 "where is the playhead at this tick?" without walking the score.
 `cursorAtTime()` converts seconds through the timeline's tempo events first.
 
+When several anchors share one tick, the cursor follows the lowest voice
+number (the first voice); within that voice it takes the rightmost event, so
+a grace note does not displace its main note. This keeps the playhead on the
+melody at a multi-voice onset instead of jumping to the accompaniment. A
+repeat jump and a volta ending change resolve at the same tick: the frame
+before the jump is still on the old ending, and the jump tick is the entered
+measure occurrence. First/second-ending traversal is covered by
+`test/cursor-map.test.mjs`, including the skipped ending and the `repeat`
+jump metadata.
+
 `CursorMap.jumps` lists every repeat, D.C., D.S. and To Coda transition with
 `{ kind, fromMeasureIndex, toMeasureIndex, fromOccurrence, tick }`; the
 measure a jump enters also carries that jump on its start/event anchors. A
