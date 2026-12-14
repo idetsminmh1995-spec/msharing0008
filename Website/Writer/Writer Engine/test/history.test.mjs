@@ -22,10 +22,12 @@ test("WriterHistory owns undo/redo around a Notation transpose transform", () =>
   assert.equal(history.canUndo, false);
   history.execute(transposeCommand(engine, { semitones: 2 }));
   assert.equal(history.canUndo, true);
+  assert.equal(history.undoLabel, "Transpose");
   assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "D");
   history.undo();
   assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
   assert.equal(history.canRedo, true);
+  assert.equal(history.redoLabel, "Transpose");
   history.redo();
   assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "D");
   history.reset(score());

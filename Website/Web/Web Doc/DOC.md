@@ -2475,3 +2475,26 @@ Verification: Writer workspace **26/26**; the Web Editor browser flow passed
 all of its file-open, view, entry-mode, drum, toolbar, keyboard and Add-bar
 assertions. Cache keys: `writer-notation-workspace.js?v=0dacb287bd12`,
 `notation-editor.js?v=7b1125a8ea13`.
+
+## 2026-12-06 — Editor transpose and Writer-owned undo history
+
+The Editor Header now offers semitone Transpose Down and Transpose Up after
+Settings. The host calls `transposeWriterDocument()`: Writer document to
+canonical, Notation `transposeScore()`, then back to a Writer document while
+keeping Writer-only part instrument metadata. Pitches, key signatures and
+chord symbols move; percussion parts follow the Engine's transpose policy.
+
+All Editor edits now use `WriterHistory` from the published
+`writer-history.js` mirror. Undo/Redo buttons and titles carry the Writer
+label of the edit (`Undo transpose up 1 semitone`), and keyboard shortcuts use
+the same stack. The old host `createHistory`/Engine `undo`/`redo` imports were
+removed.
+
+Verification: Writer suite **28/28**. Browser flow: two keyboard notes C4/D4,
+transpose up, undo, redo; measured pitches C4/D4 → C#4/Eb4 → C4/D4 →
+C#4/Eb4, with the expected Undo/Redo titles.
+
+Cache keys: `notation-editor.js?v=f655caf2e44b`,
+`writer-notation-workspace.js?v=b87fd9e1f8cd`,
+`writer-score-adapter.js?v=f0a662080e88`,
+`writer-history.js?v=4d81ca8c29d3`.

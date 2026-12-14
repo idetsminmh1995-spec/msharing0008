@@ -2,13 +2,10 @@ import {
   addTimingPositions,
   applyHistoryCommand,
   applyHistoryTransaction,
-  createHistory,
   createScore,
   duration,
   effectiveTimingDuration,
-  redo,
   timingPosition,
-  undo,
   validateScore,
 } from "./notation-engine.js?v=2026-12-06b";
 import {
@@ -17,8 +14,9 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=8eb004f34951";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=0dacb287bd12";
-import { toCanonicalScore } from "./writer-score-adapter.js?v=4b20d1bc0daf";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=b87fd9e1f8cd";
+import { WriterHistory } from "./writer-history.js?v=4d81ca8c29d3";
+import { toCanonicalScore, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
 import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
@@ -341,7 +339,7 @@ function setScoreFromSetup(setup) {
   const score = setupToScore(setup);
   documentModel = score.document;
   composer = score.composer;
-  history = createHistory(documentModel);
+  history = new WriterHistory(documentModel);
   diagnostics = [];
   sourceLabel = "New score";
   selectedMeasureId = null;
@@ -543,8 +541,10 @@ function updateWorkspace() {
     swing,
     selectedMeasureId,
     selectedSourceId,
-    canUndo: (history?.past?.length ?? 0) > 0,
-    canRedo: (history?.future?.length ?? 0) > 0,
+    canUndo: history?.canUndo === true,
+    canRedo: history?.canRedo === true,
+    undoLabel: history?.undoLabel ?? "",
+    redoLabel: history?.redoLabel ?? "",
   });
   editor.setNotation(renderNotation());
   if (isPlaying || isPaused) setPlaybackCursorAtTime(soundEngine?.positionSeconds ?? 0);
@@ -561,11 +561,79 @@ function persistDraft() {
   }
 }
 
+let historyDiagnostics = [];
+
+function executeHistoryCommand(command, label) {
+  if (!history) return { applied: false, diagnostics: [] };
+  const before = history.score;
+  historyDiagnostics = [];
+  history.execute({
+    ...(label === undefined ? {} : { label }),
+    apply: (score) => {
+      const result = applyHistoryCommand({ past: [], present: score, future: [] }, command);
+      historyDiagnostics = result.diagnostics;
+      return result.applied ? result.history.present : score;
+    },
+  });
+  return { applied: history.score !== before, diagnostics: historyDiagnostics };
+}
+
+function executeHistoryTransaction(commands, label) {
+  if (!history) return { applied: false, diagnostics: [] };
+  const before = history.score;
+  historyDiagnostics = [];
+  history.execute({
+    ...(label === undefined ? {} : { label }),
+    apply: (score) => {
+      const result = applyHistoryTransaction({ past: [], present: score, future: [] }, commands);
+      historyDiagnostics = result.diagnostics;
+      return result.applied ? result.history.present : score;
+    },
+  });
+  return { applied: history.score !== before, diagnostics: historyDiagnostics };
+}
+
 function changeHistory(operation) {
   if (!history) return;
-  history = operation(history);
-  documentModel = history.present;
-  status = operation === undo ? "Last Notation Engine edit undone." : "Notation Engine edit restored.";
+  const label = operation === "undo" ? history.undoLabel : history.redoLabel;
+  const next = operation === "undo" ? history.undo() : history.redo();
+  if (next === undefined) return;
+  documentModel = history.score;
+  status = `${operation === "undo" ? "Undid" : "Redid"}${label === undefined ? " the last edit" : ` ${label}`}.`;
+  persistDraft();
+  render();
+}
+
+function transposeScore(semitones) {
+  if (!history || !documentModel) {
+    status = "Create or open a score before transposing.";
+    updateWorkspace();
+    return;
+  }
+  const before = history.score;
+  let transposeDiagnostics = [];
+  history.execute({
+    label: `transpose ${semitones > 0 ? "up" : "down"} ${Math.abs(semitones)} semitone${Math.abs(semitones) === 1 ? "" : "s"}`,
+    apply: (document) => {
+      try {
+        const result = transposeWriterDocument(document, notationEngine, { semitones }, { composer });
+        transposeDiagnostics = result.diagnostics;
+        return result.document;
+      } catch (error) {
+        transposeDiagnostics = [{ code: "TRANSPOSE_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }];
+        return document;
+      }
+    },
+  });
+  if (history.score === before) {
+    diagnostics = transposeDiagnostics;
+    status = transposeDiagnostics[0]?.message ?? "The Notation Engine could not transpose this score.";
+    updateWorkspace();
+    return;
+  }
+  documentModel = history.score;
+  diagnostics = transposeDiagnostics;
+  status = `Transposed ${semitones > 0 ? "up" : "down"} ${Math.abs(semitones)} semitone${Math.abs(semitones) === 1 ? "" : "s"} through the Notation Engine.`;
   persistDraft();
   render();
 }
@@ -604,10 +672,9 @@ function appendMeasureAfter(target) {
     });
   }
   if (commands.length === 0) return null;
-  const result = commands.length === 1 ? applyHistoryCommand(history, commands[0]) : applyHistoryTransaction(history, commands);
+  const result = commands.length === 1 ? executeHistoryCommand(commands[0], "add measure") : executeHistoryTransaction(commands, "add measure");
   if (!result.applied) return null;
-  history = result.history;
-  documentModel = history.present;
+  documentModel = history.score;
   const staff = documentModel.parts.flatMap((part) => part.staves).find((candidate) => candidate.id === target.staff.id);
   const created = staff?.measures.find((candidate) => candidate.id === createdIds.get(target.staff.id));
   const voice = created?.voices.find((candidate) => candidate.number === target.voice.number) ?? created?.voices[0];
@@ -667,22 +734,21 @@ function insertEvent(kind, selection) {
       ...(drum?.notehead === undefined ? {} : { notehead: drum.notehead }),
       ...(drum?.stem === undefined ? {} : { stem: drum.stem }),
     };
-  const result = applyHistoryCommand(history, {
+  const result = executeHistoryCommand({
     type: "insert-event",
     partId: target.part.id,
     staffId: target.staff.id,
     measureId: target.measure.id,
     voiceId: target.voice.id,
     event,
-  });
+  }, `${kind === "rest" ? "rest" : "note"} inserted`);
   if (!result.applied) {
     diagnostics = result.diagnostics;
     status = "Notation Engine rejected the edit; see diagnostics.";
     updateWorkspace();
     return;
   }
-  history = result.history;
-  documentModel = history.present;
+  documentModel = history.score;
   diagnostics = [];
   selectedMeasureId = target.measure.id;
   selectedVoiceId = target.voice.id;
@@ -725,16 +791,15 @@ function applyToolbarCommands(commands, successMessage) {
     return false;
   }
   const result = commands.length === 1
-    ? applyHistoryCommand(history, commands[0])
-    : applyHistoryTransaction(history, commands);
+    ? executeHistoryCommand(commands[0], successMessage)
+    : executeHistoryTransaction(commands, successMessage);
   if (!result.applied) {
     diagnostics = [...result.diagnostics];
     status = `${result.diagnostics[0]?.message || "The Notation Engine rejected this edit."}`;
     updateWorkspace();
     return false;
   }
-  history = result.history;
-  documentModel = history.present;
+  documentModel = history.score;
   diagnostics = [];
   status = successMessage;
   persistDraft();
@@ -932,8 +997,10 @@ function handleEditorControl(id) {
     return;
   }
   if (id === "add-measure") return addScoreMeasure();
-  if (id === "undo") return changeHistory(undo);
-  if (id === "redo") return changeHistory(redo);
+  if (id === "transpose-down") return transposeScore(-1);
+  if (id === "transpose-up") return transposeScore(1);
+  if (id === "undo") return changeHistory("undo");
+  if (id === "redo") return changeHistory("redo");
   if (id === "settings") {
     status = "Editor settings opened.";
     updateWorkspace();
@@ -953,7 +1020,7 @@ async function openLocalFile(file) {
       return showFileFailure(`Could not read this local file: ${reason}`);
     }
     documentModel = read.document;
-    history = createHistory(documentModel);
+    history = new WriterHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
     selectedSourceId = null;
@@ -1345,7 +1412,7 @@ function restoreDraft() {
     const saved = JSON.parse(raw);
     if (saved.version !== 1 || !saved.document || validateScore(saved.document).some((item) => item.severity === "error")) return false;
     documentModel = saved.document;
-    history = createHistory(documentModel);
+    history = new WriterHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
     composer = String(saved.composer || "");
@@ -1421,7 +1488,7 @@ window.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
   if (event.key.toLowerCase() !== "z") return;
   event.preventDefault();
-  changeHistory(event.shiftKey ? redo : undo);
+  changeHistory(event.shiftKey ? "redo" : "undo");
 });
 
 const pendingFile = await consumePendingFile();

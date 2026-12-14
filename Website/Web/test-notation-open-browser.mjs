@@ -488,6 +488,26 @@ try {
     const status = await evaluate(`document.querySelector('[data-editor-status]')?.textContent ?? ''`);
     return { afterKeys, cursor, status };
   })();
+  const transposeHistory = await (async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const read = () => evaluate(`(() => {
+      const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
+      return (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events).filter((event) => event.kind === 'note').map((event) => event.pitch);
+    })()`);
+    const before = await read();
+    await evaluate(`document.querySelector('[data-editor-control="transpose-up"]').click()`);
+    await wait(180);
+    const afterUp = await read();
+    const undoTitle = await evaluate(`document.querySelector('[data-editor-control="undo"]')?.title ?? ''`);
+    await evaluate(`document.querySelector('[data-editor-control="undo"]').click()`);
+    await wait(180);
+    const afterUndo = await read();
+    const redoTitle = await evaluate(`document.querySelector('[data-editor-control="redo"]')?.title ?? ''`);
+    await evaluate(`document.querySelector('[data-editor-control="redo"]').click()`);
+    await wait(180);
+    const afterRedo = await read();
+    return { before, afterUp, afterUndo, afterRedo, undoTitle, redoTitle };
+  })();
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
   assert.equal(editorFlow.selected.events.length, 0, 'select mode must select the bar without writing a note');
   assert.equal(editorFlow.selected.selected, 1, 'select mode must highlight one whole bar');
@@ -507,6 +527,12 @@ try {
   assert.deepEqual(keyboardEntry.afterKeys.map((event) => event.pitch), [{ step: 'C', alter: 0, octave: 4 }, { step: 'D', alter: 0, octave: 4 }], 'keyboard note entry must use the chosen pitch');
   assert.equal(keyboardEntry.cursor, true, 'Note Entry must show its insertion cursor');
   assert.match(keyboardEntry.status, /cursor/i, 'ArrowRight must move the Note Entry cursor');
+  assert.equal(transposeHistory.before.length, 2, 'transpose needs the two keyboard notes');
+  assert.notDeepEqual(transposeHistory.afterUp, transposeHistory.before, 'Transpose up must change written pitches');
+  assert.deepEqual(transposeHistory.afterUndo, transposeHistory.before, 'Undo must restore the pre-transpose pitches');
+  assert.deepEqual(transposeHistory.afterRedo, transposeHistory.afterUp, 'Redo must restore the transposed pitches');
+  assert.match(transposeHistory.undoTitle, /transpose up 1 semitone/i, 'Undo must name the transposed edit');
+  assert.match(transposeHistory.redoTitle, /transpose up 1 semitone/i, 'Redo must name the transposed edit');
   assert.equal(entryModes.selectState.select, 'true', 'Select mode must be the only active mode');
   assert.equal(entryModes.selectState.noteEntry, 'false', 'Select mode must release Note Entry mode');
   assert.equal(entryModes.selectState.duration, 'false', 'Select mode must not keep a Note Entry duration active');
@@ -524,7 +550,7 @@ try {
   assert.equal(entryModes.afterSelect.select, 'true', 'Select mode must be active after leaving Chord mode');
   assert.equal(entryModes.afterSelect.noteEntry, 'false', 'Select mode must still release Note Entry mode');
   assert.equal(entryModes.afterSelect.chord, 'false', 'Select mode must release Chord mode');
-  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes, keyboardEntry, addBarPointer }, null, 2));
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes, keyboardEntry, transposeHistory, addBarPointer }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

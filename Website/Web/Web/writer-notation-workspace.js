@@ -34,13 +34,15 @@ const HEADER_CONTROLS = [
   { id: "voice-1", label: "Select voice 1", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 1 },
   { id: "voice-2", label: "Select voice 2", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 2 },
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
+  { id: "transpose-down", label: "Transpose down one semitone", glyph: editorSvg(`<path d="M12 4v16m-5-5 5 5 5-5" ${editorStroke}/>`), action: "transpose-down" },
+  { id: "transpose-up", label: "Transpose up one semitone", glyph: editorSvg(`<path d="M12 20V4m-5 5 5-5 5 5" ${editorStroke}/>`), action: "transpose-up" },
   { id: "undo", label: "Undo last edit", glyph: editorSvg(`<path d="M9.5 7 5 11.5 9.5 16" ${editorStroke}/><path d="M5 11.5h8.2a5.3 5.3 0 0 1 0 10.6H9" ${editorStroke}/>`), action: "undo" },
   { id: "redo", label: "Redo last edit", glyph: editorSvg(`<path d="m14.5 7 4.5 4.5-4.5 4.5" ${editorStroke}/><path d="M19 11.5h-8.2a5.3 5.3 0 0 0 0 10.6H15" ${editorStroke}/>`), action: "redo" },
   { id: "view-page", label: "Page view", glyph: editorSvg(`<path d="M6 3.5h8l4 4v13H6Z" ${editorStroke}/><path d="M14 3.5v4h4M9 12h6M9 15h6" ${editorStroke}/>`), view: "page" },
   { id: "view-continuous", label: "Continuous view", glyph: editorSvg(`<path d="M4 8h16M4 12h16M4 16h16" ${editorStroke}/>`), view: "continuous" },
 ];
 
-const HEADER_GROUP_SIZES = [4, 9, 5, 2, 4, 4, 1, 2, 2];
+const HEADER_GROUP_SIZES = [4, 9, 5, 2, 4, 4, 3, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;
@@ -227,8 +229,16 @@ export function mountNotationWorkspace(root, handlers = {}) {
       button.setAttribute("aria-pressed", String(Boolean(isActive)));
     }
     for (const button of root.querySelectorAll("[data-editor-control]")) {
-      if (button.dataset.editorControl === "undo") button.disabled = state.canUndo !== true;
-      if (button.dataset.editorControl === "redo") button.disabled = state.canRedo !== true;
+      if (button.dataset.editorControl === "undo") {
+        button.disabled = state.canUndo !== true;
+        button.title = state.undoLabel ? `Undo ${state.undoLabel}` : "Undo last edit";
+        button.setAttribute("aria-label", button.title);
+      }
+      if (button.dataset.editorControl === "redo") {
+        button.disabled = state.canRedo !== true;
+        button.title = state.redoLabel ? `Redo ${state.redoLabel}` : "Redo last edit";
+        button.setAttribute("aria-label", button.title);
+      }
     }
     if (state.pitchStep) query("[data-editor-pitch]").value = state.pitchStep;
     if (state.pitchOctave) query("[data-editor-octave]").value = String(state.pitchOctave);

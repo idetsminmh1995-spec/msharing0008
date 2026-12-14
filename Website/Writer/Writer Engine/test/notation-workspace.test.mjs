@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createNotationWorkspaceMarkup } from "../notation-workspace.js";
-import { toCanonicalScore, toWriterDocument } from "../score-adapter.js";
+import { toCanonicalScore, toWriterDocument, transposeWriterDocument } from "../score-adapter.js";
 import * as legacyEngine from "../../../Web/Web/notation-engine.js";
 import * as notationEngine from "../../../Notation/Notation Engine/dist/index.js";
 
@@ -14,6 +14,7 @@ for (const [sourceName, publishedName] of [
   ["notation-workspace.js", "writer-notation-workspace.js"],
   ["notation-workspace.css", "writer-notation-workspace.css"],
   ["score-adapter.js", "writer-score-adapter.js"],
+  ["history.js", "writer-history.js"],
 ]) {
   test(`${publishedName} is byte-identical to Writer Engine source`, async () => {
     const [source, published] = await Promise.all([
@@ -24,7 +25,7 @@ for (const [sourceName, publishedName] of [
   });
 }
 
-test("Editor Header renders the established 33 controls enabled in order after Back", () => {
+test("Editor Header renders the established 35 controls enabled in order after Back", () => {
   const markup = createNotationWorkspaceMarkup();
   const headerStart = markup.indexOf('<header class="writer-editor-header"');
   const headerEnd = markup.indexOf("</header>", headerStart) + "</header>".length;
@@ -34,11 +35,12 @@ test("Editor Header renders the established 33 controls enabled in order after B
     "mode-note-entry", "mode-select", "mode-chord", "add-measure",
     "note-64th", "note-32nd", "note-16th", "note-eighth", "note-quarter", "note-half", "note-whole", "note-dotted-quarter", "rest",
     "accidental-double-flat", "accidental-flat", "accidental-natural", "accidental-sharp", "accidental-double-sharp",
-    "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "settings", "undo", "redo",
+    "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "settings",
+    "transpose-down", "transpose-up", "undo", "redo",
     "view-page", "view-continuous",
   ];
   assert.deepEqual([...header.matchAll(/data-editor-control="([^"]+)"/g)].map(([, id]) => id), ids);
-  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 33);
+  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 35);
   assert.ok(header.indexOf("data-editor-header-back") < header.indexOf(`data-editor-control="${ids[0]}"`));
   assert.doesNotMatch(header, /\sdisabled(?:\s|>)/, "Header controls must be enabled until history state is applied");
   assert.match(header, /data-editor-settings/);
@@ -118,13 +120,16 @@ test("Header stays pinned under Main Header and follows shared theme variables",
   assert.doesNotMatch(css, /#(?:2d2d30|ebebeb|1e1e1e)/i, "Do not hard-code the old dark Header palette");
 });
 
-test("host routes notation actions through Engine history and persists local drafts", async () => {
+test("host routes notation actions through Writer history and persists local drafts", async () => {
   const source = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
   for (const contract of [
     "onEditorControl: (id) => handleEditorControl(id)",
     "onBack: () => window.location.assign(\"notation-lab.html\")",
-    "applyHistoryCommand(history",
-    "applyHistoryTransaction(history, commands)",
+    'import { WriterHistory } from "./writer-history.js',
+    "history = new WriterHistory(documentModel)",
+    "history.execute({",
+    "applyHistoryCommand({ past: [], present: score, future: [] }, command)",
+    "applyHistoryTransaction({ past: [], present: score, future: [] }, commands)",
     "const activeTarget = selectedEditorTarget()",
     "const measureId = selection.measureId || activeTarget?.measure.id",
     "const voiceId = selection.voiceId || activeTarget?.voice.id",
@@ -138,13 +143,20 @@ test("host routes notation actions through Engine history and persists local dra
     "tuplet: { actual: 3, normal: 2 }",
     "articulations:",
     "localStorage.setItem(DRAFT_KEY",
-    'if (id === "undo") return changeHistory(undo)',
-    'if (id === "redo") return changeHistory(redo)',
-    "canUndo: (history?.past?.length ?? 0) > 0",
-    "canRedo: (history?.future?.length ?? 0) > 0",
-    "changeHistory(event.shiftKey ? redo : undo)",
+    'if (id === "transpose-down") return transposeScore(-1)',
+    'if (id === "transpose-up") return transposeScore(1)',
+    'if (id === "undo") return changeHistory("undo")',
+    'if (id === "redo") return changeHistory("redo")',
+    "canUndo: history?.canUndo === true",
+    "canRedo: history?.canRedo === true",
+    "undoLabel: history?.undoLabel",
+    'changeHistory(event.shiftKey ? "redo" : "undo")',
+    "transposeWriterDocument(document, notationEngine",
   ]) assert.ok(source.includes(contract), `Missing host action contract: ${contract}`);
-  assert.ok(source.includes("applyHistoryCommand(history, {"));
+  assert.ok(source.includes("type: \"insert-event\""));
+  assert.ok(source.includes("history.score"));
+  assert.doesNotMatch(source, /createHistory\(/);
+  assert.doesNotMatch(source, /\bundo,\s*\n/);
 });
 
 test("Notation Lab still hands off local files without uploading them", async () => {
@@ -167,7 +179,7 @@ test("Editor Open renders through the standalone Engine renderScore and source m
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /import \{ toCanonicalScore \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
+  assert.match(host, /import \{ toCanonicalScore(?:, transposeWriterDocument)? \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
   assert.match(host, /globalThis\.MSharingNotationEngine/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
@@ -375,6 +387,30 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripChord.tones[0].string, 1);
   assert.equal(roundTripChord.tones[1].fret, 5);
   assert.equal(roundTripChord.tones[0].soundingPitch?.step, "F");
+});
+
+test("Writer transpose updates pitches and keys while preserving Writer-only part fields", () => {
+  const measure = notationEngine.makeMeasure({
+    id: "m1", number: "1", length: notationEngine.fraction(4, 4),
+    attributes: notationEngine.makeAttributes({ clef: notationEngine.makeClef("G", 2), key: notationEngine.makeKey(0), time: notationEngine.makeTime(4, 4) }),
+    voices: [notationEngine.makeVoice({ id: "v1", number: 1, events: [
+      notationEngine.makeNote({ id: "n1", position: notationEngine.fraction(0, 4), writtenDuration: notationEngine.makeWrittenDuration(4), pitch: notationEngine.makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const score = notationEngine.makeScore({
+    id: "transpose-score", title: "Transpose",
+    instruments: [notationEngine.makeInstrument({ id: "i1", name: "Piano" })],
+    parts: [notationEngine.makePart({ id: "p1", name: "Piano", instrumentId: "i1", staves: [notationEngine.makeStaff({ id: "s1", number: 1, measures: [measure] })] })],
+  });
+  const writer = toWriterDocument(score);
+  writer.parts[0].instrument = { name: "Piano", family: "keyboard" };
+  const result = transposeWriterDocument(writer, notationEngine, { semitones: 2 });
+  const nextMeasure = result.document.parts[0].staves[0].measures[0];
+  assert.equal(nextMeasure.voices[0].events[0].pitch.step, "D");
+  assert.equal(nextMeasure.keySignature.fifths, 2);
+  assert.deepEqual(result.document.parts[0].instrument, { name: "Piano", family: "keyboard" });
+  assert.equal(writer.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
+  assert.throws(() => transposeWriterDocument(writer, {}, { semitones: 2 }), /transposeScore/);
 });
 
 test("canonical reader output round-trips through the Writer document and keeps slurs", async () => {

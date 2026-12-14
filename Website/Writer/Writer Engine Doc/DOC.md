@@ -566,3 +566,33 @@ file opening, page/continuous view, Note Entry, Select, chord stacking, drum
 mapping, toolbar edits, keyboard entry and Add bar. Cache keys:
 `writer-notation-workspace.js?v=0dacb287bd12`,
 `notation-editor.js?v=7b1125a8ea13`.
+
+## 2026-12-06 — Editor transpose and Writer-owned undo/redo
+
+The Editor now uses `WriterHistory` for every model edit. The previous
+Engine-created history object and the host's `createHistory` / `undo` / `redo`
+imports are gone; the host still applies each edit with the Notation Engine's
+public command transform, but the past/present/future stacks, labels and
+limits belong to Writer.
+
+- Header controls **Transpose down one semitone** and **Transpose up one
+  semitone** sit after Settings. They call `transposeWriterDocument()`, which
+  converts the Writer document to canonical, runs the Engine's
+  `transposeScore()`, converts back with `toWriterDocument()` and restores
+  Writer-only `part.instrument` metadata.
+- Undo/Redo buttons show the edit they will reverse, for example
+  `Undo transpose up 1 semitone`, and the status line names the edit.
+  `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` use the same Writer history.
+- `history.js` is published byte-identically as
+  `Website/Web/Web/writer-history.js`; the mirror is part of the Writer
+  parity test.
+
+Verification: Writer suite **28/28**. The Editor browser flow inserted two
+keyboard notes (C4, D4), transposed up to C#4 and Eb4, undid back to C4/D4,
+redid to C#4/Eb4, and read the Undo/Redo titles as
+`Undo transpose up 1 semitone` / `Redo transpose up 1 semitone`.
+
+Cache keys: `notation-editor.js?v=f655caf2e44b`,
+`writer-notation-workspace.js?v=b87fd9e1f8cd`,
+`writer-score-adapter.js?v=f0a662080e88`,
+`writer-history.js?v=4d81ca8c29d3`.

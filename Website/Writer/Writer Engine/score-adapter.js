@@ -415,3 +415,16 @@ export function toCanonicalScore(document, engine, options = {}) {
     parts,
   });
 }
+
+export function transposeWriterDocument(document, engine, options, adapterOptions = {}) {
+  if (engine === null || typeof engine !== "object" || typeof engine.transposeScore !== "function") {
+    throw new TypeError("transposeWriterDocument requires a Notation Engine with transposeScore()");
+  }
+  const result = engine.transposeScore(toCanonicalScore(document, engine, adapterOptions), options);
+  const transposed = toWriterDocument(result.score);
+  transposed.parts = transposed.parts.map((part, index) => {
+    const instrument = document.parts?.[index]?.instrument;
+    return instrument === undefined ? part : { ...part, instrument };
+  });
+  return { document: transposed, diagnostics: result.diagnostics };
+}
