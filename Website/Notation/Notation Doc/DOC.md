@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **445/445** Engine
-tests; published browser bundle `notation-engine-public.js?v=cd27a753d0d5`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **446/446** Engine
+tests; published browser bundle `notation-engine-public.js?v=05ee477fd972`.
 
 ## Responsibilities and boundary
 
@@ -262,7 +262,7 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 445/445 tests.
+corpus test asserts both totals. Engine verification passes 446/446 tests.
 
 ## 2026-12-14 — Chord-tone ties across systems
 
@@ -276,4 +276,14 @@ both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
 resolves source and target through that map and computes each system's staff
 top independently. A chord tie or slur crossing a system break now draws one
 horizontal segment per system at the correct notehead y. Engine verification
-passes 445/445 tests.
+passes 446/446 tests.
+
+## 2026-12-14 — Guitar Pro bend and whammy units
+
+Guitar Pro 3/4/5 bend points are stored in 1/50-semitone units, but the
+reader divided by 2. A 2-semitone bend (raw 100) therefore read as 50, making
+the technique label 25 times too large. The conversion is now
+`GP_BEND_UNITS_PER_SEMITONE = 50`, shared by note bends and beat whammy bars.
+`guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5 whammy block with
+raw 100 reads `alter: 2`. Engine verification passes 446/446 tests; the corpus
+SVG hash changed only because the bend label now shows semitones.

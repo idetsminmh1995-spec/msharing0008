@@ -23788,6 +23788,7 @@ var MSharingNotationEngine = (() => {
   function addTechnique(list, technique) {
     if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
   }
+  var GP_BEND_UNITS_PER_SEMITONE = 50;
   function readBend(r) {
     r.u8();
     r.s32();
@@ -23811,7 +23812,7 @@ var MSharingNotationEngine = (() => {
     if ((flags & 1) !== 0) {
       const bend = readBend(r);
       const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
-      if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / 2, ...bend.min < 0 ? { direction: "down" } : {} });
+      if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / GP_BEND_UNITS_PER_SEMITONE, ...bend.min < 0 ? { direction: "down" } : {} });
     }
     if ((flags & 16) !== 0) {
       r.s8();
@@ -23856,7 +23857,7 @@ var MSharingNotationEngine = (() => {
     if (version >= 400 && (flags2 & 4) !== 0) {
       const bend = readBend(r);
       const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
-      whammy = { kind: "whammy-bar", ...magnitude > 0 ? { alter: magnitude / 2 } : {}, ...bend.min < 0 ? { direction: "down" } : {} };
+      whammy = { kind: "whammy-bar", ...magnitude > 0 ? { alter: magnitude / GP_BEND_UNITS_PER_SEMITONE } : {}, ...bend.min < 0 ? { direction: "down" } : {} };
     }
     if ((flags & 64) !== 0) {
       r.u8();

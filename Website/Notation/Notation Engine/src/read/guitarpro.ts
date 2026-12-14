@@ -162,6 +162,8 @@ function addTechnique(list: GuitarTechnique[], technique: GuitarTechnique): void
   if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
 }
 
+const GP_BEND_UNITS_PER_SEMITONE = 50;
+
 function readBend(r: GpReader): { max: number; min: number; points: number } {
   r.u8();
   r.s32();
@@ -186,7 +188,7 @@ function readNoteEffects(r: GpReader, version: number, techniques: GuitarTechniq
   if ((flags & 0x01) !== 0) {
     const bend = readBend(r);
     const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
-    if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / 2, ...(bend.min < 0 ? { direction: "down" as const } : {}) });
+    if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / GP_BEND_UNITS_PER_SEMITONE, ...(bend.min < 0 ? { direction: "down" as const } : {}) });
   }
   if ((flags & 0x10) !== 0) {
     r.s8();
@@ -229,7 +231,7 @@ function readBeatEffects(r: GpReader, version: number): GuitarTechnique | undefi
   if (version >= 400 && (flags2 & 0x04) !== 0) {
     const bend = readBend(r);
     const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
-    whammy = { kind: "whammy-bar", ...(magnitude > 0 ? { alter: magnitude / 2 } : {}), ...(bend.min < 0 ? { direction: "down" as const } : {}) };
+    whammy = { kind: "whammy-bar", ...(magnitude > 0 ? { alter: magnitude / GP_BEND_UNITS_PER_SEMITONE } : {}), ...(bend.min < 0 ? { direction: "down" as const } : {}) };
   }
   if ((flags & 0x40) !== 0) { r.u8(); r.u8(); }
   if (version >= 400 && (flags2 & 0x02) !== 0) r.s8();

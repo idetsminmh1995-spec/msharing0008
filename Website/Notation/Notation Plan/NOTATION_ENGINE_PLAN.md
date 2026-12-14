@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 445/445 tests at this update.
+passed 446/446 tests at this update.
 
 ## 1. Decisions
 
@@ -766,8 +766,22 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **445/445** tests; corpus render hashes
+- Full Engine verification passes **446/446** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
+
+## 5bd. 2026-12-14 Guitar Pro bend and whammy units
+
+- **Root cause:** Guitar Pro 3/4/5 bend points store their value in
+  1/50-semitone units. The reader divided by 2, so a 2-semitone bend (raw
+  100) became 50 and the technique text was 25 times too large.
+- **Fix:** `GP_BEND_UNITS_PER_SEMITONE = 50` is now the single conversion
+  for both note bends and beat whammy bars. Raw 100 reads as 2 semitones;
+  a raw 300 bend reads as 6.
+- Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
+  whammy block with raw 100 reads `alter: 2`.
+- Full Engine verification passes **446/446** tests; the corpus SVG hash
+  changed because the bend label now shows semitones instead of the raw
+  scaled value (geometry metrics unchanged).
 
 ## 6. Declared-scope coverage and open gaps
 
@@ -837,8 +851,8 @@ These are open or intentionally approximate; listing them here does not close th
   read; a file with no `<Part>` metadata falls back to one part so it still
   opens.
 - **Guitar Pro 3/4/5.** One staff per track; RSE, effects chains, lyrics text
-  and page layout are not applied; bend values are converted from
-  quarter-tone units to semitones (documented approximation).
+  and page layout are not applied; bend and whammy values are converted from 1/50-semitone units to
+  semitones (documented approximation).
 - **Guitar Pro 6/7/8.** One staff per track; layout/rendering hints and RSE
   data are omitted; a non-numeric property value is treated as enabled.
 - **ABC.** Voices that share clef, key and meter share one staff; differing

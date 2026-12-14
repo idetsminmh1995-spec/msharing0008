@@ -45,15 +45,21 @@ function note(version, { stringIndex = 0, fret = 3, dynamic = 8, noteType = 1, f
   return data;
 }
 
-function beat(version, notes) {
+function bendBlock(value) {
+  return [0, ...s32(0), ...u32(1), ...s32(0), ...s32(value), 0];
+}
+
+function beat(version, notes, { whammy } = {}) {
   const stringFlags = notes.reduce((mask, entry) => mask | (1 << (6 - entry.stringIndex)), 0);
-  const data = [0x40, 0x02, 0, stringFlags];
+  const data = [whammy === undefined ? 0x40 : 0x48, 0x02, 0];
+  if (whammy !== undefined) data.push(0x00, 0x04, ...bendBlock(whammy));
+  data.push(stringFlags);
   for (const entry of notes) data.push(...note(version, entry));
   if (version >= 500) data.push(...u16(0));
   return data;
 }
 
-function gp5({ capo = 0, notes = [{ stringIndex: 0, fret: 3 }, { stringIndex: 1, fret: 5, flags2: 0x02, flags: 0x2A, effects: true }] } = {}) {
+function gp5({ capo = 0, whammy, notes = [{ stringIndex: 0, fret: 3 }, { stringIndex: 1, fret: 5, flags2: 0x02, flags: 0x2A, effects: true }] } = {}) {
   const data = [...header("5.10"), ...scoreInfo(510), ...u32(1)];
   for (let index = 0; index < 5; index += 1) data.push(...u32(1), ...stringInt(""));
   data.push(...Array(19).fill(0), ...Array(28).fill(0), ...u16(0));
@@ -63,7 +69,7 @@ function gp5({ capo = 0, notes = [{ stringIndex: 0, fret: 3 }, { stringIndex: 1,
   data.push(0x03, 4, 4, ...Array(4).fill(0), 0, 0, 0);
   data.push(...track(510, { capo }));
   data.push(0, ...u32(notes.length));
-  for (const entry of notes) data.push(...beat(510, [entry]));
+  for (const entry of notes) data.push(...beat(510, [entry], { whammy }));
   data.push(...u32(0));
   return new Uint8Array(data);
 }
@@ -116,6 +122,18 @@ test("GP5 reads tracks, tuning, measures, notes and techniques", () => {
   const second = measure.voices[0].events[1];
   assert.ok(second.guitarTechniques.some((entry) => entry.kind === "palm-mute"));
   assert.ok(second.articulations.includes("accent"));
+});
+
+test("GP3/4/5 bend points are 1/50 semitone and whammy uses the same unit", () => {
+  const bends = readGuitarPro(new Uint8Array(readFileSync(new URL("./corpus/guitarpro/bends.gp4", import.meta.url))));
+  const alters = bends.score.parts[0].staves[0].measures.flatMap((measure) => measure.voices.flatMap((voice) => voice.events))
+    .flatMap((event) => event.guitarTechniques ?? [])
+    .filter((technique) => technique.kind === "bend")
+    .map((technique) => technique.alter);
+  assert.deepEqual(alters, [2, 2, 6]);
+  const whammy = readGuitarPro(gp5({ whammy: 100, notes: [{ stringIndex: 0, fret: 3 }] }));
+  const technique = whammy.score.parts[0].staves[0].measures[0].voices[0].events[0].guitarTechniques.find((entry) => entry.kind === "whammy-bar");
+  assert.equal(technique.alter, 2);
 });
 
 test("GP5 capo and tie destinations reach pitch and tie state", () => {
