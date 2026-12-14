@@ -7,7 +7,7 @@
 Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. Within the declared scope there are no open
 implementation gaps; section 8 is a post-scope accuracy roadmap, not a list of
-missing implementation. Engine verification passed 415/415 tests at this
+missing implementation. Engine verification passed 416/416 tests at this
 cleanup.
 
 ## 1. Decisions

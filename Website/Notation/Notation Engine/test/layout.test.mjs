@@ -442,6 +442,22 @@ test("tempo follows a high note and stays low for low notes", () => {
   assert.ok((highTempo?.y ?? -1) >= 4, "the lifted tempo mark stays inside the page");
 });
 
+test("an initial tempo clears the composer line in the header", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const score = makeScore({
+    id: "tempo-header", title: "Song", composer: "Composer / arranger",
+    parts: [makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })],
+  });
+  const result = layoutScore(score);
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  const composer = result.symbols.find((symbol) => symbol.kind === "composer");
+  assert.ok(tempo !== undefined && composer !== undefined);
+  assert.ok(tempo.y >= composer.y + 2, "the tempo must sit below the composer line");
+});
+
 test("score title and composer form a header and can be omitted", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const score = makeScore({

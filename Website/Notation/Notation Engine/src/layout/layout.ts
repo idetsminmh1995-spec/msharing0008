@@ -612,13 +612,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const firstClef = staffEntries[0]?.clefs[0];
   const hasInitialTempo = firstMeasure?.attributes?.tempo !== undefined
     || firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
+  const hasTempoDirection = firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
   const firstTopNoteY = topmostNoteY(firstMeasure, firstClef, 0, settings.staffHeight);
-  const initialTempoFloor = Number.isFinite(firstTopNoteY) ? Math.min(-6, firstTopNoteY - 3) : -6;
-  const tempoTopPadding = hasInitialTempo ? Math.max(6, Math.ceil(-initialTempoFloor - 1.5)) : 0;
+  const initialTempoFloor = Math.min(hasTempoDirection ? -8 : -6, Number.isFinite(firstTopNoteY) ? firstTopNoteY - 3 : -6);
+  // Keep the first tempo below the composer/lyricist line as well as inside the page.
+  const tempoTopPadding = hasInitialTempo ? Math.max(6, Math.ceil(headerHeight - 2 - initialTempoFloor)) : 0;
   const initialSpacing = layoutSpacingAt(score, 0);
-  let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
+  const minimumCursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
+  let cursorY = minimumCursorY;
   if (initialSpacing?.topSystemDistance !== undefined) {
-    cursorY = Math.max(cursorY - 2, initialSpacing.topSystemDistance - 2);
+    cursorY = Math.max(minimumCursorY, initialSpacing.topSystemDistance - 2);
   }
   const currentPage = (): PageLayout => {
     const existing = pages[pageIndex];

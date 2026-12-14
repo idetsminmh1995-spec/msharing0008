@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **415/415** Engine
-tests; published browser bundle `notation-engine-public.js?v=9e9aa3708897`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **416/416** Engine
+tests; published browser bundle `notation-engine-public.js?v=4f080155015f`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,12 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **An initial tempo clears the header composer line (2026-12-06).** The
+  first tempo's top padding now includes the header height, so the tempo sits
+  below the composer/lyricist line instead of on top of it. A tempo direction
+  also reserves its deeper text fallback. The golden layout/SVG hashes moved
+  with the intentional vertical shift; `layout.test.mjs` checks tempo below
+  composer.
 - **Lyrics expand the space between staves (2026-12-06).** Staff spacing now
   includes below-staff lyric depth (all verses) and the above lyrics of the
   next staff. The staff's own height stays the staff-line height; the occupied
