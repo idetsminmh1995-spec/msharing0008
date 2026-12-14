@@ -18644,7 +18644,8 @@ var MSharingNotationEngine = (() => {
                 let column = 0;
                 while (accidentalColumns[column] !== void 0 && Math.abs(accidentalColumns[column] - toneY) < 2 * lineSpacing) column += 1;
                 accidentalColumns[column] = toneY;
-                accidentals.push({ glyphName, x: x2 - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...tone.display === void 0 ? {} : { display: tone.display } });
+                const parenthesized = tone.display !== void 0 && tone.display !== "normal";
+                accidentals.push({ glyphName, x: x2 - (1.3 + column * 1.1 + (parenthesized ? 0.3 : 0)) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...tone.display === void 0 ? {} : { display: tone.display } });
               }
               const ledgerLines = [];
               for (const notehead of noteheads) {

@@ -1248,7 +1248,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               let column = 0;
               while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < 2 * lineSpacing) column += 1;
               accidentalColumns[column] = toneY;
-              accidentals.push({ glyphName, x: x - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
+              const parenthesized = tone.display !== undefined && tone.display !== "normal";
+              accidentals.push({ glyphName, x: x - (1.3 + column * 1.1 + (parenthesized ? 0.3 : 0)) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
             }
             const ledgerLines: LedgerLineLayout[] = [];
             for (const notehead of noteheads) {

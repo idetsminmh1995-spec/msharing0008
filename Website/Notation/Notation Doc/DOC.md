@@ -12,7 +12,7 @@ there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
 **Last verified:** 2026-12-06 — `npm run verify` passes **423/423** Engine
-tests; published browser bundle `notation-engine-public.js?v=f4422b86d1d7`.
+tests; published browser bundle `notation-engine-public.js?v=32efc44848de`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,11 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Parenthesized accidentals clear the notehead (2026-12-06).** The right
+  parenthesis is 1.344 spaces from the accidental's origin, so the old 1.3-space
+  accidental offset put its ink 0.044 spaces inside the notehead. Cautionary,
+  editorial and `parentheses` accidentals now shift left by an extra 0.3 spaces,
+  leaving a readable gap. `read-musicxml.test.mjs` checks the clearance.
 - **Slur and tie endpoints reach the noteheads (2026-12-06).** A notehead's
   `x` is its glyph origin, not its centre, so subtracting half the glyph width
   pushed a slur's stop a notehead to the left. Both ends now use the glyph's

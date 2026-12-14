@@ -806,6 +806,15 @@ test("MusicXML cautionary, editorial and parenthesized accidentals reach layout 
   assert.match(svg, /data-accidental="accidentalNatural"[^>]*data-accidental-display="parentheses"/);
   const cautionary = svg.match(/data-accidental="accidentalNatural"[^>]*data-accidental-display="cautionary">([\s\S]*?)<\/g>/);
   assert.equal((cautionary[1].match(/<path/g) ?? []).length, 3, "accidental plus both parenthesis glyphs are drawn");
+  const parenAdvance = glyphs.glyph("accidentalParensRight").advanceWidth;
+  const parenthesized = layout.events.filter((event) => event.accidentals?.some((accidental) => accidental.display !== undefined && accidental.display !== "normal"));
+  assert.equal(parenthesized.length, 3);
+  for (const event of parenthesized) {
+    const accidental = event.accidentals?.[0];
+    const head = event.noteheads[0];
+    assert.ok(accidental !== undefined && head !== undefined);
+    assert.ok(accidental.x + 0.78 + parenAdvance < head.x, "the right parenthesis must clear the notehead");
+  }
 });
 
 test("a below-staff chord diagram sits below its chord symbol and keeps its source id", () => {
