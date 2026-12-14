@@ -17752,6 +17752,9 @@ var MSharingNotationEngine = (() => {
   function sameTempo(left, right) {
     return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
   }
+  function tempoText(value) {
+    return String(Math.round(value));
+  }
   function metronomeGlyph(beatUnit) {
     switch (beatUnit) {
       case 1:
@@ -18266,7 +18269,7 @@ var MSharingNotationEngine = (() => {
               pageIndex,
               x: x2,
               y,
-              text: `= ${value}`,
+              text: `= ${tempoText(value)}`,
               ...glyphName === void 0 ? {} : { glyphName, textX: x2 + advance + 0.35 + dots * 0.5 }
             });
             if (glyphName !== void 0) {

@@ -343,6 +343,10 @@ function sameTempo(left: Tempo | undefined, right: Tempo | undefined): boolean {
   return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
 }
 
+function tempoText(value: number): string {
+  return String(Math.round(value));
+}
+
 function metronomeGlyph(beatUnit: number): string | undefined {
   switch (beatUnit) {
     case 1: return "metNoteWhole";
@@ -916,7 +920,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
           symbols.push({
             kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x, y,
-            text: `= ${value}`,
+            text: `= ${tempoText(value)}`,
             ...(glyphName === undefined ? {} : { glyphName, textX: x + advance + 0.35 + dots * 0.5 }),
           });
           if (glyphName !== undefined) {

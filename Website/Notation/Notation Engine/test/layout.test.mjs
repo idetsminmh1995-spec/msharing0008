@@ -408,6 +408,17 @@ test("tempo and text directions become score symbols", () => {
   assert.equal(result.symbols.some((symbol) => symbol.kind === "measureNumber"), false);
 });
 
+test("a floating-point tempo is rounded for display", () => {
+  const tempoAttributes = makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(79.9998, 4) });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: tempoAttributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  assert.equal(tempo?.text, "= 80");
+});
+
 test("direction dynamics use the dynamic glyph at their own position", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **424/424** Engine
-tests; published browser bundle `notation-engine-public.js?v=b6b2b8a1e48d`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **425/425** Engine
+tests; published browser bundle `notation-engine-public.js?v=25c1810be8ae`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,10 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **A floating-point tempo is rounded for display (2026-12-06).** A MuseScore
+  tempo of `1.3333299999999999` becomes 79.9998 on the way to BPM, which used
+  to print in full. The metronome mark now shows the rounded integer (`= 80`);
+  playback still uses the file's exact tempo. `layout.test.mjs` covers it.
 - **A single staff draws no brace (2026-12-06).** The brace used the part's
   total height as its only test, so one 6-line TAB staff (height 5) looked like
   a grand staff. A brace now requires at least two staves in the part; a
