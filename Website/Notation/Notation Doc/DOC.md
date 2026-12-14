@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **437/437** Engine
-tests; published browser bundle `notation-engine-public.js?v=c8411070e49a`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **444/444** Engine
+tests; published browser bundle `notation-engine-public.js?v=24a727c5b537`.
 
 ## Responsibilities and boundary
 
@@ -245,3 +245,21 @@ The reader accepts `F`, `G`, `C4`, octave variants, `PERC` and `TAB`.
 fallback and the unknown-value warning. `real-score-corpus.test.mjs` asserts
 staff 2 is G2 across all eight MuseScore corpus files; seven expected page/SVG
 hashes were regenerated after checking the new clefs.
+
+## 2026-12-14 — Mid-measure clef changes
+
+`MeasureAttributes` now keeps the clef at the measure start and a sorted
+`clefChanges` list of `{ position, clef }` for changes after it. MusicXML reads
+a clef from `<attributes>` at the current backup/forward cursor; MuseScore
+reads a `<Clef>` inside a voice at that voice's cursor. A repeated clef is not
+recorded. A voice-level MuseScore clef at a measure's end stays on that
+measure; a measure-level clef at the exact end belongs to the next measure's
+head.
+
+Layout uses the clef at each event's position for noteheads, rests,
+accidentals, stems, ledger lines and lyric extents. Each change draws its glyph
+at its position, reserves width, and shifts notes at and after it. MusicXML
+export writes the change at its tick, using `forward` when needed.
+
+The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
+corpus test asserts both totals. Engine verification passes 444/444 tests.

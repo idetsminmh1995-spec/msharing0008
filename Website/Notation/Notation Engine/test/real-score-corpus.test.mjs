@@ -41,6 +41,19 @@ test("MuseScore corpus right-hand staves use treble, not the old staff-number ba
   }
 });
 
+test("the corpus keeps every mid-measure clef change", () => {
+  const counts = { musicxml: 0, musescore: 0 };
+  for (const entry of entries.filter((candidate) => candidate.directory === "musicxml" || candidate.directory === "musescore")) {
+    const read = readMusicFile(new Uint8Array(readFileSync(entry.path)), { filename: entry.name });
+    for (const part of read.score.parts) {
+      for (const staff of part.staves) {
+        for (const measure of staff.measures) counts[entry.directory] += measure.attributes?.clefChanges?.length ?? 0;
+      }
+    }
+  }
+  assert.deepEqual(counts, { musicxml: 31, musescore: 28 });
+});
+
 for (const entry of entries) {
   test(`real corpus: ${entry.key} matches its expected read, render and playback`, () => {
     const bytes = new Uint8Array(readFileSync(entry.path));

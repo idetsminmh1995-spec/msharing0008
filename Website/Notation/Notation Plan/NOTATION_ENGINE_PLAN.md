@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 437/437 tests at this update.
+passed 444/444 tests at this update.
 
 ## 1. Decisions
 
@@ -725,6 +725,32 @@ Engine verification and generated outputs are rebuilt.
 **Gate:** defaultClef, unknown-defaultClef and corpus staff-2 tests pass with
 the full Engine verification.
 
+## 5bb. 2026-12-14 Mid-measure clef changes
+
+- **A clef change after the measure start is now a position on the measure.**
+  `MeasureAttributes.clef` is the clef at the start, and
+  `clefChanges: [{ position, clef }]` carries every later change, sorted by
+  position. Both readers fill it: MusicXML from `<attributes><clef>` at the
+  current backup/forward cursor, and MuseScore from `<Clef>` inside a voice
+  at that voice's cursor. A clef that repeats the current clef is not a
+  change. A voice-level MuseScore clef at a measure's end stays on that measure;
+  a measure-level clef at the exact end belongs to the next measure's head.
+- Layout chooses the clef per event, not per measure: noteheads, rests,
+  accidentals, stems, ledger lines and lyric extents use the clef in force at
+  that event. A clef change reserves width, draws its glyph at its position,
+  and shifts the notes at and after it so the glyph never sits on a notehead.
+  Header width and the next measure's header compare against the previous
+  measure's END clef, so a mid-measure change is drawn once.
+- MusicXML export writes a mid-measure `<attributes><clef>` at the change's
+  tick, using `forward` when no note starts there; read -> write -> read
+  preserves `clefChanges`.
+- Corpus check: MusicXML carries **31** mid-measure clef changes and MuseScore
+  **28**; `test/real-score-corpus.test.mjs` asserts both totals, and the seven
+  affected expected renders were regenerated.
+
+**Gate:** reader, per-event layout, export and corpus clef-change tests pass
+with the full Engine verification.
+
 ## 6. Declared-scope coverage and open gaps
 
 The declared Notation-only scope is implemented and has regression coverage,
@@ -744,8 +770,8 @@ is represented exactly.
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
 - MEI beams, tuplets, note lyrics, note-attached slurs and control-event
   slurs/ties are read. MuseScore tuplets, grace notes, the staff's
-  `<defaultClef>` (treble when absent) and title/subtitle/composer/lyricist/
-  copyright metadata are read. Spanner types the score model
+  `<defaultClef>` (treble when absent), mid-measure clef changes and
+  title/subtitle/composer/lyricist/copyright metadata are read. Spanner types the score model
   does not represent, such as lyric-line continuation, stay outside and are
   named in the format support table.
 - Part-group brackets, braces and lines draw once per system. A brace uses the

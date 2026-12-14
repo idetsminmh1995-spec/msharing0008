@@ -1,6 +1,6 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
-import type { AccidentalDisplay, Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
+import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
@@ -91,9 +91,11 @@ function engravingPaddingForMeasure(staffEntries: readonly StaffEntry[], measure
   let lyricWidth = 0;
   let dynamicWidth = 0;
   let accidentalColumns = 0;
+  let clefChanges = 0;
   for (const entry of staffEntries) {
     const measure = entry.measures[measureIndex];
     if (measure === undefined) continue;
+    clefChanges = Math.max(clefChanges, entry.attributes[measureIndex]?.clefChanges?.length ?? 0);
     for (const voice of measure.voices) {
       for (const event of voice.events) {
         for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
@@ -103,16 +105,18 @@ function engravingPaddingForMeasure(staffEntries: readonly StaffEntry[], measure
       }
     }
   }
-  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9, clefChanges * 2.5);
 }
 
 function engravingPaddingAt(staffEntries: readonly StaffEntry[], measureIndex: number, position: Fraction): number {
   let lyricWidth = 0;
   let dynamicWidth = 0;
   let accidentalColumns = 0;
+  let clefChange = 0;
   for (const entry of staffEntries) {
     const measure = entry.measures[measureIndex];
     if (measure === undefined) continue;
+    if (entry.attributes[measureIndex]?.clefChanges?.some((change) => compareFractions(change.position, position) === 0)) clefChange = 2.5;
     for (const voice of measure.voices) {
       for (const event of voice.events) {
         if (compareFractions(event.position, position) !== 0) continue;
@@ -123,7 +127,7 @@ function engravingPaddingAt(staffEntries: readonly StaffEntry[], measureIndex: n
       }
     }
   }
-  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9, clefChange);
 }
 
 function rhythmicWidth(onsets: readonly Fraction[], length: Fraction, minimum: number): number {
@@ -152,16 +156,27 @@ function clefForPitchBasis(clef: Clef | undefined, pitch: Pitch, soundingPitch: 
   return samePitchForClef(pitch, soundingPitch) ? clef : { sign: clef.sign, ...(clef.line === undefined ? {} : { line: clef.line }) };
 }
 
-function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staffTop: number, staffHeight: number): number {
+function clefAtPosition(measure: Measure | undefined, clef: Clef | undefined, position: Fraction, changes: readonly ClefChange[] | undefined = measure?.attributes?.clefChanges): Clef | undefined {
+  if (changes === undefined) return clef;
+  let active = clef;
+  for (const change of changes) {
+    if (compareFractions(change.position, position) > 0) break;
+    active = change.clef;
+  }
+  return active;
+}
+
+function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staffTop: number, staffHeight: number, changes: readonly ClefChange[] | undefined = measure?.attributes?.clefChanges): number {
   let top = Number.POSITIVE_INFINITY;
   if (measure === undefined) return top;
   for (const voice of measure.voices) {
     for (const event of voice.events) {
       if (event.kind === "rest") continue;
+      const eventClef = clefAtPosition(measure, clef, event.position, changes);
       if (event.kind === "note") {
-        top = Math.min(top, staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), staffTop, staffHeight));
+        top = Math.min(top, staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), staffTop, staffHeight));
       } else {
-        for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
+        for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
       }
     }
   }
@@ -310,6 +325,12 @@ function measureOnsetPoints(entries: readonly StaffEntry[], index: number): Frac
   for (const entry of entries) {
     const measure = entry.measures[index];
     if (measure === undefined) continue;
+    for (const change of entry.attributes[index]?.clefChanges ?? []) {
+      const key = fractionKey(change.position);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      points.push(change.position);
+    }
     for (const voice of measure.voices) {
       for (const event of voice.events) {
         const key = fractionKey(event.position);
@@ -374,6 +395,7 @@ interface StaffEntry {
   readonly measures: readonly Measure[];
   readonly attributes: readonly MeasureAttributes[];
   readonly clefs: readonly (Clef | undefined)[];
+  readonly endClefs: readonly (Clef | undefined)[];
   readonly keys: readonly (KeySignature | undefined)[];
   readonly times: readonly (TimeSignature | undefined)[];
   readonly percussion: boolean;
@@ -467,6 +489,7 @@ function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDispla
       let key: KeySignature | undefined;
       let time: TimeSignature | undefined;
       const clefs: (Clef | undefined)[] = [];
+      const endClefs: (Clef | undefined)[] = [];
       const keys: (KeySignature | undefined)[] = [];
       const times: (TimeSignature | undefined)[] = [];
       const attributes: MeasureAttributes[] = [];
@@ -479,8 +502,11 @@ function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDispla
         clefs.push(clef);
         keys.push(key);
         times.push(time);
+        const clefChanges = measure.attributes?.clefChanges?.map((change) => ({ ...change, clef: clefForDisplay(change.clef, display, part.name) ?? change.clef }));
+        endClefs.push(clefChanges?.at(-1)?.clef ?? clef);
         attributes.push({
           ...(clef === undefined ? {} : { clef }),
+          ...(clefChanges === undefined || clefChanges.length === 0 ? {} : { clefChanges }),
           ...(key === undefined ? {} : { key }),
           ...(time === undefined ? {} : { time }),
           ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
@@ -490,7 +516,7 @@ function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDispla
       const lines = display === "tab"
         ? (part.stringSetup?.count ?? (statedTablature ? staff.lines : undefined) ?? 6)
         : statedTablature ? 5 : (staff.lines ?? 5);
-      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion, display });
+      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, endClefs, keys, times, percussion: staffPercussion, display });
     }
   }
   return entries;
@@ -580,7 +606,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const headerWidths = Array.from({ length: measureCount }, (_, index) => {
     if (index === 0) return headerAllowance;
     for (const entry of staffEntries) {
-      if (!sameClef(entry.clefs[index], entry.clefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
+      if (!sameClef(entry.clefs[index], entry.endClefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
         return headerAllowance;
       }
     }
@@ -672,9 +698,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       for (const voice of measure.voices) {
         for (const event of voice.events) {
           if (event.kind === "rest") continue;
+          const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
           const eventYs = event.kind === "note"
-            ? [staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), 0, staffHeight)]
-            : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), 0, staffHeight));
+            ? [staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), 0, staffHeight)]
+            : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), 0, staffHeight));
           if (eventYs.length === 0) continue;
           const eventTop = Math.min(0, ...eventYs);
           const lyrics = event.lyrics ?? [];
@@ -800,7 +827,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const clef = entry.clefs[measureIndex];
         const key = entry.keys[measureIndex];
         const time = entry.times[measureIndex];
-        const previousClef = measureIndex === 0 ? undefined : entry.clefs[measureIndex - 1];
+        const previousClef = measureIndex === 0 ? undefined : entry.endClefs[measureIndex - 1];
         const previousKey = measureIndex === 0 ? undefined : entry.keys[measureIndex - 1];
         const previousTime = measureIndex === 0 ? undefined : entry.times[measureIndex - 1];
         // Every system restates its clef and key; a time signature is restated only when it changes.
@@ -847,17 +874,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           accidentalNeeds.set(tone.sourceId, tone.display !== undefined || tone.pitch.alter !== previousAlter);
         }
 
+        const clefYFor = (value: Clef | undefined): number => {
+          const line = value?.line !== undefined && value.line > 0
+            ? value.line
+            : value?.sign === "F" ? 4 : value?.sign === "C" ? 3 : 2;
+          return value?.sign === "G" || value?.sign === "F" || value?.sign === "C"
+            ? staffTop + (entry.lines - line) * lineSpacing
+            : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
+        };
         let symbolX = measureX + 1;
         if (clefChanged) {
           const glyphName = clefGlyph(clef, entry.lines);
-          const clefLine = clef?.line !== undefined && clef.line > 0
-            ? clef.line
-            : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
-          const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C"
-            ? staffTop + (entry.lines - clefLine) * lineSpacing
-            : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
           if (glyphName !== undefined) {
-            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
+            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefYFor(clef), glyphName });
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           }
         }
@@ -914,7 +943,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const pushTempo = (value: number, beatUnit: number, dots = 0, position?: Fraction): void => {
           const x = position === undefined ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
           const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
-          const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight);
+          const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight, entry.attributes[measureIndex]?.clefChanges);
           const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
           const glyphName = metronomeGlyph(beatUnit);
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
@@ -1046,6 +1075,34 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         }
         const eventLeft = symbolX + 0.5;
         const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
+        const clefChangeEntries: { change: ClefChange; glyphName: string | undefined; advance: number; offsetBefore: number }[] = [...(entry.attributes[measureIndex]?.clefChanges ?? [])]
+          .sort((left, right) => compareFractions(left.position, right.position))
+          .map((change) => {
+            const glyphName = clefGlyph(change.clef, entry.lines);
+            return { change, glyphName, advance: glyphName === undefined ? 0 : metrics(glyphName).advanceWidth + 0.5, offsetBefore: 0 };
+          });
+        let clefOffset = 0;
+        for (const entryChange of clefChangeEntries) {
+          entryChange.offsetBefore = clefOffset;
+          clefOffset += entryChange.advance;
+        }
+        const clefShiftAt = (position: Fraction): number => {
+          let shift = 0;
+          for (const entryChange of clefChangeEntries) {
+            if (compareFractions(entryChange.change.position, position) > 0) break;
+            shift += entryChange.advance;
+          }
+          return shift;
+        };
+        for (const entryChange of clefChangeEntries) {
+          if (entryChange.glyphName === undefined) continue;
+          symbols.push({
+            kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex,
+            x: eventLeft + spacingFraction(entryChange.change.position) * contentWidth + entryChange.offsetBefore,
+            y: clefYFor(entryChange.change.clef),
+            glyphName: entryChange.glyphName,
+          });
+        }
         for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
           const placement = chord.placement ?? "above";
           const x = eventLeft + spacingFraction(chord.position) * contentWidth;
@@ -1133,7 +1190,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           let graceOffset = 0;
           for (const event of sorted) {
-            const baseX = eventLeft + spacingFraction(event.position) * contentWidth;
+            const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
             if (event.grace === true) graceOffset += 1;
             else graceOffset = 0;
             const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
@@ -1146,11 +1203,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
             const display = entry.display;
             const tablature = display === "tab";
+            const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
               const restY = tablature
                 ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
-                : event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
+                : event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
               const eventLayout: EventLayout = {
                 sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
                 staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: restY, noteheads: [], restGlyph: glyphName,
@@ -1178,7 +1236,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const toneGlyph = display === "slash"
                 ? noteheadGlyphFor(base, "slash")
                 : noteheadGlyphFor(base, display === "numbered" ? undefined : toneNotehead);
-              const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
+              const toneClef = event.kind === "note" ? clefForPitchBasis(eventClef, event.pitch, event.soundingPitch) : clefForPitchBasis(eventClef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
               const y = tablature && stringNumber !== undefined
                 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
                 : display === "slash" ? staffTop + 2 * lineSpacing
@@ -1243,7 +1301,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 : [];
             const accidentals: AccidentalLayout[] = [];
             const accidentalColumns: number[] = [];
-            const accidentalY = (tone: { readonly pitch: Pitch; readonly soundingPitch: Pitch }): number => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
+            const accidentalY = (tone: { readonly pitch: Pitch; readonly soundingPitch: Pitch }): number => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
             for (const tone of [...accidentalTones].sort((left, right) => accidentalY(left) - accidentalY(right))) {
               if (accidentalNeeds.get(tone.sourceId) !== true) continue;
               const glyphName = accidentalGlyph(tone.pitch.alter);

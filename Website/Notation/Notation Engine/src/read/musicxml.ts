@@ -1,7 +1,7 @@
 import { unzipBounded } from "./zip.js";
-import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
+import { addFractions, compareFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
+  AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, ClefChange, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
   PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, VerticalPlacement, Voice, WavyLine, GuitarTechnique, GuitarTechniqueKind,
 } from "../model.js";
 import {
@@ -169,7 +169,8 @@ function parseTime(element: XmlElement): TimeSignature | undefined {
   return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : undefined, groups.length > 1 ? groups : undefined);
 }
 
-function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[], percussion = false): void {
+function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[], percussion = false): Map<number, Clef> {
+  const clefs = new Map<number, Clef>();
   const divisions = textAt(element, "divisions");
   if (divisions !== undefined) current.divisions = positive(divisions, current.divisions);
   const staves = textAt(element, "staves");
@@ -188,9 +189,14 @@ function applyAttributes(element: XmlElement, current: CurrentAttributes, diagno
   }
   for (const clef of children(element, "clef")) {
     const parsed = parseClef(clef);
-    if (parsed === undefined) continue;
+    if (parsed === undefined) {
+      diagnostics.push({ code: "MUSICXML_UNSUPPORTED_CLEF", severity: "warning", message: `MusicXML clef ${textAt(clef, "sign") ?? "(missing)"} is not supported` });
+      continue;
+    }
     const number = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
-    current.clefs.set(number, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
+    const value = percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed;
+    current.clefs.set(number, value);
+    clefs.set(number, value);
   }
   for (const details of children(element, "staff-details")) {
     const number = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
@@ -229,6 +235,7 @@ function applyAttributes(element: XmlElement, current: CurrentAttributes, diagno
     if (parsed === undefined) current.transposes.delete(number);
     else current.transposes.set(number, parsed);
   }
+  return clefs;
 }
 
 function parseWrittenDuration(note: XmlElement, divisions: number, durationText: string | undefined, diagnostics: Diagnostic[]): WrittenDuration {
@@ -1013,6 +1020,8 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
     let multiMeasureRest: number | undefined;
     let spacing: LayoutSpacing | undefined;
     let eventCount = 0;
+    const measureStartClefs = new Map(current.clefs);
+    const clefChangesByStaff = new Map<number, ClefChange[]>();
 
     for (const node of measureElement.children) {
       if (typeof node === "string") continue;
@@ -1023,7 +1032,16 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
           const count = positive(textOf(multipleRest), 1);
           if (count > 1) multiMeasureRest = count;
         }
-        applyAttributes(node, current, diagnostics, percussion);
+        const parsedClefs = applyAttributes(node, current, diagnostics, percussion);
+        for (const [staffNumber, clef] of parsedClefs) {
+          if (compareFractions(cursor, fraction(0, 1)) === 0) {
+            measureStartClefs.set(staffNumber, clef);
+          } else {
+            const changes = clefChangesByStaff.get(staffNumber) ?? [];
+            changes.push({ position: cursor, clef });
+            clefChangesByStaff.set(staffNumber, changes);
+          }
+        }
         continue;
       }
       if (name === "print") {
@@ -1101,10 +1119,11 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events: sorted }));
       }
       if (staffVoices.length === 0) staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
-      const clef = current.clefs.get(staffNumber) ?? current.clefs.get(1) ?? makeClef("G", 2);
+      const clef = measureStartClefs.get(staffNumber) ?? measureStartClefs.get(1) ?? current.clefs.get(staffNumber) ?? current.clefs.get(1) ?? makeClef("G", 2);
       const key = current.keys.get(staffNumber) ?? current.keys.get(1) ?? makeKey(0);
       const staffTime = current.times.get(staffNumber) ?? current.times.get(1) ?? makeTime(4, 4);
-      const attributes = makeAttributes({ clef, key, time: staffTime, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) });
+      const clefChanges = [...(clefChangesByStaff.get(staffNumber) ?? [])].sort((left, right) => compareFractions(left.position, right.position));
+      const attributes = makeAttributes({ clef, ...(clefChanges.length === 0 ? {} : { clefChanges }), key, time: staffTime, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) });
       const measure = makeMeasure({
         id: `${info.id}-s${staffNumber}-m${measureIndex + 1}`,
         number: attribute(measureElement, "number") ?? String(measureIndex + 1),

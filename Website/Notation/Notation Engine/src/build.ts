@@ -3,7 +3,7 @@ import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type { StaffDisplay } from "./model.js";
 import type {
-  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordFrame, ChordFrameNote, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, InstrumentChange, KeySignature, Lyric,
+  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordFrame, ChordFrameNote, ChordSymbol, Clef, ClefChange, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, InstrumentChange, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -101,9 +101,10 @@ export function makeBarline(input: { readonly location: Barline["location"]; rea
   return { location: input.location, ...(input.style === undefined ? {} : { style: input.style }), ...(input.repeat === undefined ? {} : { repeat: input.repeat }), ...(input.endings === undefined ? {} : { endings: input.endings }) };
 }
 
-export function makeAttributes(input: { readonly clef?: Clef; readonly key?: KeySignature; readonly time?: TimeSignature; readonly tempo?: Tempo }): MeasureAttributes {
+export function makeAttributes(input: { readonly clef?: Clef; readonly clefChanges?: readonly ClefChange[]; readonly key?: KeySignature; readonly time?: TimeSignature; readonly tempo?: Tempo }): MeasureAttributes {
   return {
     ...(input.clef === undefined ? {} : { clef: input.clef }),
+    ...(input.clefChanges === undefined || input.clefChanges.length === 0 ? {} : { clefChanges: input.clefChanges }),
     ...(input.key === undefined ? {} : { key: input.key }),
     ...(input.time === undefined ? {} : { time: input.time }),
     ...(input.tempo === undefined ? {} : { tempo: input.tempo }),

@@ -1,6 +1,6 @@
 import { unzipBounded } from "./zip.js";
 import { addFractions, compareFractions, fraction } from "../fraction.js";
-import type { Barline, ChordSymbol, Clef, Diagnostic, Direction, FiguredBass, Glissando, GuitarTechnique, GuitarTechniqueKind, InstrumentChange, KeySignature, Measure, NavigationControl, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
+import type { Barline, ChordSymbol, Clef, ClefChange, Diagnostic, Direction, FiguredBass, Glissando, GuitarTechnique, GuitarTechniqueKind, InstrumentChange, KeySignature, Measure, NavigationControl, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
 import { makeAttributes, makeBarline, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -441,12 +441,17 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
     const measureStartTick = absoluteTick;
     const firstVoice = children(measureElement, "voice")[0];
     const attributeContainer = firstVoice ?? measureElement;
-    const clefChange = parseClef(child(attributeContainer, "Clef")) ?? parseClef(child(measureElement, "Clef"));
-    if (clefChange !== undefined) clef = clefChange;
+    let measureStartClef = clef;
+    const directClef = children(measureElement, "voice").length === 0 ? undefined : parseClef(child(measureElement, "Clef"));
+    if (directClef !== undefined) {
+      clef = directClef;
+      measureStartClef = directClef;
+    }
     const keyChange = parseKey(child(attributeContainer, "KeySig")) ?? parseKey(child(measureElement, "KeySig"));
     if (keyChange !== undefined) key = keyChange;
     const timeChange = parseTime(child(attributeContainer, "TimeSig")) ?? parseTime(child(measureElement, "TimeSig"));
     if (timeChange !== undefined) time = timeChange;
+    const measureLength = fraction(time.beats, time.beatUnit);
     const breakElement = child(measureElement, "LayoutBreak");
     const breakSubtype = breakElement === undefined ? undefined : textOf(child(breakElement, "subtype"));
     const layoutBreak = breakSubtype === "page" ? "page" : breakSubtype === "line" ? "system" : undefined;
@@ -460,6 +465,7 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
     const navigation: NavigationControl[] = [];
     const instrumentChanges: InstrumentChange[] = [];
     const barlines: Barline[] = [];
+    const clefChanges: ClefChange[] = [];
     let measureTempo: ReturnType<typeof makeTempo> | undefined;
     const voiceElements = children(measureElement, "voice");
     const tracked = voiceElements.length === 0;
@@ -581,6 +587,22 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
             }
             continue;
           }
+          if (name === "Clef") {
+            const parsed = parseClef(node);
+            if (parsed === undefined) {
+              diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_CLEF", severity: "warning", message: `MuseScore clef ${textOf(child(node, "clefType")) || textOf(child(node, "concertClefType")) || "(missing)"} is not supported` });
+            } else {
+              const track = tracked ? currentTrack : voiceIndex;
+              const position = tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor;
+              const changed = clef.sign !== parsed.sign || clef.line !== parsed.line || clef.octaveChange !== parsed.octaveChange;
+              if (changed) {
+                if (compareFractions(position, fraction(0, 1)) === 0) measureStartClef = parsed;
+                else if (!(tracked && compareFractions(position, measureLength) === 0)) clefChanges.push({ position, clef: parsed });
+                clef = parsed;
+              }
+            }
+            continue;
+          }
           if (name === "Tuplet") {
             const ratio = tupletOf(node) ?? tuplet;
             if (children(node, "Chord").length > 0 || children(node, "Rest").length > 0) visit(node, ratio);
@@ -645,12 +667,13 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
       }
     }
     if (voices.length === 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
+    const sortedClefChanges = [...clefChanges].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
     measures.push(makeMeasure({
       id: `mscx-s${staffNumber}-m${measureIndex + 1}`, number: attribute(measureElement, "number") ?? String(measureIndex + 1),
-      length: fraction(time.beats, time.beatUnit),
+      length: measureLength,
       ...(layoutBreak === undefined ? {} : { layoutBreak }),
       ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
-      attributes: makeAttributes({ clef, key, time, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) }),
+      attributes: makeAttributes({ clef: measureStartClef, ...(sortedClefChanges.length === 0 ? {} : { clefChanges: sortedClefChanges }), key, time, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) }),
       voices,
       ...(directions.length === 0 ? {} : { directions }),
       ...(chordSymbols.length === 0 ? {} : { chordSymbols }),

@@ -473,13 +473,31 @@ function measureXml(
     const staffNumber = staffIndex + 1;
     const measure = staff.measures[measureIndex];
     if (measure === undefined) continue;
+    const clefChanges = [...(measure.attributes?.clefChanges ?? [])]
+      .sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+    let clefChangeIndex = 0;
+    const emitClefChangesThrough = (target: number): void => {
+      while (clefChangeIndex < clefChanges.length) {
+        const change = clefChanges[clefChangeIndex]!;
+        const tick = fractionTicks(change.position, divisions, `clef change ${staffNumber}`, diagnostics);
+        if (tick > target) break;
+        if (tick > cursor) {
+          parts.push(element("forward", element("duration", String(tick - cursor))));
+          cursor = tick;
+        }
+        parts.push(element("attributes", clefXml(change.clef, staffNumber)));
+        clefChangeIndex += 1;
+      }
+    };
     const voices = [...measure.voices].sort((left, right) => left.number - right.number);
-    for (const voice of voices) {
+    for (const [voiceIndex, voice] of voices.entries()) {
       if (cursor > 0) parts.push(element("backup", element("duration", String(cursor))));
       cursor = 0;
+      if (voiceIndex > 0) clefChangeIndex = clefChanges.length;
       const events = [...voice.events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
       for (const event of events) {
         const start = fractionTicks(event.position, divisions, `event ${event.id}`, diagnostics);
+        emitClefChangesThrough(start);
         if (start > cursor) {
           parts.push(element("forward", element("duration", String(start - cursor))));
           cursor = start;
@@ -494,6 +512,17 @@ function measureXml(
           for (const [toneIndex, tone] of tones.entries()) parts.push(toneXml(event, tone, toneIndex, staffNumber, voice.number, divisions, context, diagnostics));
         }
         if (event.grace !== true) cursor += fractionTicks(event.duration, divisions, `event ${event.id}`, diagnostics);
+      }
+      if (voiceIndex === 0) {
+        for (; clefChangeIndex < clefChanges.length; clefChangeIndex += 1) {
+          const change = clefChanges[clefChangeIndex]!;
+          const tick = fractionTicks(change.position, divisions, `clef change ${staffNumber}`, diagnostics);
+          if (tick > cursor) {
+            parts.push(element("forward", element("duration", String(tick - cursor))));
+            cursor = tick;
+          }
+          parts.push(element("attributes", clefXml(change.clef, staffNumber)));
+        }
       }
     }
   }

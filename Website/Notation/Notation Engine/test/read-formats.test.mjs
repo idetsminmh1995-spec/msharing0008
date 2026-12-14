@@ -581,6 +581,53 @@ test("MuseScore reads defaultClef and falls back to treble for an unstated staff
   ]);
 });
 
+test("MusicXML keeps a mid-measure clef change at its own position", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1">
+    <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <attributes><clef><sign>F</sign><line>4</line></clef></attributes>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+  </measure></part></score-partwise>`;
+  const measure = readMusicXml(source).score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.attributes.clef, { sign: "G", line: 2 });
+  assert.deepEqual(measure.attributes.clefChanges, [{ position: { numerator: 1, denominator: 2 }, clef: { sign: "F", line: 4 } }]);
+});
+
+test("MuseScore keeps a mid-measure clef change and ignores a repeated clef", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Clef><concertClefType>G</concertClefType></Clef>
+    <Chord><durationType>quarter</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+    <Clef><concertClefType>G</concertClefType></Clef>
+    <Clef><concertClefType>F</concertClefType></Clef>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure></Staff></Score></museScore>`;
+  const measure = readMuseScore(source).score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.attributes.clef, { sign: "G", line: 2 });
+  assert.deepEqual(measure.attributes.clefChanges, [{ position: { numerator: 1, denominator: 2 }, clef: { sign: "F", line: 4 } }]);
+});
+
+test("unsupported mid-measure clefs are reported instead of silently ignored", () => {
+  const musicxml = readMusicXml(`<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><attributes><clef><sign>X</sign></clef></attributes></measure></part></score-partwise>`);
+  assert.ok(musicxml.diagnostics.some((diagnostic) => diagnostic.code === "MUSICXML_UNSUPPORTED_CLEF"));
+  const musescore = readMuseScore(`<museScore version="4.0"><Score><Staff id="1"><Measure number="1"><voice><Clef><concertClefType>G</concertClefType></Clef><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Clef><concertClefType>X</concertClefType></Clef></voice></Measure></Staff></Score></museScore>`);
+  assert.ok(musescore.diagnostics.some((diagnostic) => diagnostic.code === "MUSESCORE_UNSUPPORTED_CLEF"));
+});
+
+test("a MuseScore measure-level clef at the measure end belongs to the next measure", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1">
+    <Measure number="1"><Rest><durationType>whole</durationType></Rest><Clef><concertClefType>F</concertClefType></Clef></Measure>
+    <Measure number="2"><Chord><durationType>whole</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord></Measure>
+  </Staff></Score></museScore>`;
+  const measures = readMuseScore(source).score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].attributes.clef, { sign: "G", line: 2 });
+  assert.equal(measures[0].attributes.clefChanges, undefined);
+  assert.deepEqual(measures[1].attributes.clef, { sign: "F", line: 4 });
+});
+
 test("MuseScore warns and uses treble for an unknown defaultClef", () => {
   const source = `<museScore version="4.0"><Score>
     <Part><Staff id="1"><defaultClef>X</defaultClef></Staff><trackName>Piano</trackName><Instrument><trackName>Piano</trackName></Instrument></Part>

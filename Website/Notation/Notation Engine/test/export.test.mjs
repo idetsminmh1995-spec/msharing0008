@@ -151,6 +151,26 @@ test("MusicXML export preserves a grand staff and its per-staff clefs", () => {
   assert.deepEqual(simplifyScore(reparsed.score), simplifyScore(parsed.score));
 });
 
+test("MusicXML export preserves a mid-measure clef change", () => {
+  const parsed = readMusicXml(simple);
+  const measure = parsed.score.parts[0].staves[0].measures[0];
+  const score = {
+    ...parsed.score,
+    parts: [{
+      ...parsed.score.parts[0],
+      staves: [{
+        ...parsed.score.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          attributes: { ...measure.attributes, clef: { sign: "G", line: 2 }, clefChanges: [{ position: { numerator: 1, denominator: 2 }, clef: { sign: "F", line: 4 } }] },
+        }, ...parsed.score.parts[0].staves[0].measures.slice(1)],
+      }],
+    }],
+  };
+  const reparsed = readMusicXml(exportMusicXml(score).text);
+  assert.deepEqual(reparsed.score.parts[0].staves[0].measures[0].attributes.clefChanges, [{ position: { numerator: 1, denominator: 2 }, clef: { sign: "F", line: 4 } }]);
+});
+
 test("MusicXML export preserves unpitched percussion display pitch, MIDI pitch and notehead", () => {
   const parsed = readMusicXml(drum);
   const reparsed = readMusicXml(exportMusicXml(parsed.score).text);

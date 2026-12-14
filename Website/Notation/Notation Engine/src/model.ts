@@ -64,8 +64,17 @@ export interface LayoutSpacing {
   readonly staffDistances?: Readonly<Record<string, number>>;
 }
 
+export interface ClefChange {
+  /** Position from the start of the measure. */
+  readonly position: Fraction;
+  readonly clef: Clef;
+}
+
 export interface MeasureAttributes {
+  /** The clef in force at the start of the measure. */
   readonly clef?: Clef;
+  /** Clef changes after the measure start, sorted by position. */
+  readonly clefChanges?: readonly ClefChange[];
   readonly key?: KeySignature;
   readonly time?: TimeSignature;
   readonly tempo?: Tempo;

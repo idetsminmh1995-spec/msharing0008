@@ -233,6 +233,29 @@ test("a new system restates a non-zero key signature and reserves header space",
   assert.ok(firstOfSecond.width > sibling.width, "the first measure must reserve room for the restated header");
 });
 
+test("a mid-measure clef change moves only the notes after it", () => {
+  const measure = makeMeasure({
+    id: "mid-clef", number: "1",
+    attributes: makeAttributes({
+      clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4),
+      clefChanges: [{ position: fraction(2, 4), clef: makeClef("F", 4) }],
+    }),
+    voices: [makeVoice({ id: "mid-v", number: 1, events: [
+      makeNote({ id: "mid-before", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) }),
+      makeNote({ id: "mid-change", position: fraction(2, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "mid-part", name: "Piano", staves: [staff("mid-staff", 1, [measure])] })]));
+  const before = result.events.find((event) => event.sourceId === "mid-before");
+  const after = result.events.find((event) => event.sourceId === "mid-change");
+  const staffTop = result.measures[0].y;
+  assert.equal(before.noteheads[0].y, staffY(makePitch("C", 0, 5), makeClef("G", 2), staffTop, 4));
+  assert.equal(after.noteheads[0].y, staffY(makePitch("C", 0, 4), makeClef("F", 4), staffTop, 4));
+  const clefs = result.symbols.filter((symbol) => symbol.kind === "clef");
+  assert.deepEqual(clefs.map((symbol) => symbol.glyphName), ["gClef", "fClef"]);
+  assert.ok(clefs[1].x > clefs[0].x && after.x > clefs[1].x, "the change clef sits between the two notes");
+});
+
 test("clef baselines align with their declared staff lines", () => {
   const clefs = [makeClef("G", 2), makeClef("F", 4), makeClef("C", 3)];
   const staves = clefs.map((clef, index) => {

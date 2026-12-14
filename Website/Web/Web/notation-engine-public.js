@@ -16611,6 +16611,7 @@ var MSharingNotationEngine = (() => {
   function makeAttributes(input) {
     return {
       ...input.clef === void 0 ? {} : { clef: input.clef },
+      ...input.clefChanges === void 0 || input.clefChanges.length === 0 ? {} : { clefChanges: input.clefChanges },
       ...input.key === void 0 ? {} : { key: input.key },
       ...input.time === void 0 ? {} : { time: input.time },
       ...input.tempo === void 0 ? {} : { tempo: input.tempo }
@@ -17524,9 +17525,11 @@ var MSharingNotationEngine = (() => {
     let lyricWidth = 0;
     let dynamicWidth = 0;
     let accidentalColumns = 0;
+    let clefChanges = 0;
     for (const entry of staffEntries) {
       const measure = entry.measures[measureIndex];
       if (measure === void 0) continue;
+      clefChanges = Math.max(clefChanges, entry.attributes[measureIndex]?.clefChanges?.length ?? 0);
       for (const voice of measure.voices) {
         for (const event of voice.events) {
           for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
@@ -17536,15 +17539,17 @@ var MSharingNotationEngine = (() => {
         }
       }
     }
-    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9, clefChanges * 2.5);
   }
   function engravingPaddingAt(staffEntries, measureIndex, position) {
     let lyricWidth = 0;
     let dynamicWidth = 0;
     let accidentalColumns = 0;
+    let clefChange = 0;
     for (const entry of staffEntries) {
       const measure = entry.measures[measureIndex];
       if (measure === void 0) continue;
+      if (entry.attributes[measureIndex]?.clefChanges?.some((change) => compareFractions(change.position, position) === 0)) clefChange = 2.5;
       for (const voice of measure.voices) {
         for (const event of voice.events) {
           if (compareFractions(event.position, position) !== 0) continue;
@@ -17555,7 +17560,7 @@ var MSharingNotationEngine = (() => {
         }
       }
     }
-    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9, clefChange);
   }
   function rhythmicWidth(onsets, length, minimum) {
     const points = [...onsets, length].sort(compareFractions);
@@ -17579,16 +17584,26 @@ var MSharingNotationEngine = (() => {
     if (clef?.octaveChange === void 0 || clef.octaveChange === 0) return clef;
     return samePitchForClef(pitch2, soundingPitch) ? clef : { sign: clef.sign, ...clef.line === void 0 ? {} : { line: clef.line } };
   }
-  function topmostNoteY(measure, clef, staffTop, staffHeight) {
+  function clefAtPosition(measure, clef, position, changes = measure?.attributes?.clefChanges) {
+    if (changes === void 0) return clef;
+    let active = clef;
+    for (const change of changes) {
+      if (compareFractions(change.position, position) > 0) break;
+      active = change.clef;
+    }
+    return active;
+  }
+  function topmostNoteY(measure, clef, staffTop, staffHeight, changes = measure?.attributes?.clefChanges) {
     let top = Number.POSITIVE_INFINITY;
     if (measure === void 0) return top;
     for (const voice of measure.voices) {
       for (const event of voice.events) {
         if (event.kind === "rest") continue;
+        const eventClef = clefAtPosition(measure, clef, event.position, changes);
         if (event.kind === "note") {
-          top = Math.min(top, staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), staffTop, staffHeight));
+          top = Math.min(top, staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), staffTop, staffHeight));
         } else {
-          for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
+          for (const tone of event.tones) top = Math.min(top, staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), staffTop, staffHeight));
         }
       }
     }
@@ -17729,6 +17744,12 @@ var MSharingNotationEngine = (() => {
     for (const entry of entries) {
       const measure = entry.measures[index];
       if (measure === void 0) continue;
+      for (const change of entry.attributes[index]?.clefChanges ?? []) {
+        const key = fractionKey(change.position);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        points.push(change.position);
+      }
       for (const voice of measure.voices) {
         for (const event of voice.events) {
           const key = fractionKey(event.position);
@@ -17849,6 +17870,7 @@ var MSharingNotationEngine = (() => {
         let key;
         let time;
         const clefs = [];
+        const endClefs = [];
         const keys = [];
         const times = [];
         const attributes = [];
@@ -17861,8 +17883,11 @@ var MSharingNotationEngine = (() => {
           clefs.push(clef);
           keys.push(key);
           times.push(time);
+          const clefChanges = measure.attributes?.clefChanges?.map((change) => ({ ...change, clef: clefForDisplay(change.clef, display2, part.name) ?? change.clef }));
+          endClefs.push(clefChanges?.at(-1)?.clef ?? clef);
           attributes.push({
             ...clef === void 0 ? {} : { clef },
+            ...clefChanges === void 0 || clefChanges.length === 0 ? {} : { clefChanges },
             ...key === void 0 ? {} : { key },
             ...time === void 0 ? {} : { time },
             ...measure.attributes?.tempo === void 0 ? {} : { tempo: measure.attributes.tempo }
@@ -17870,7 +17895,7 @@ var MSharingNotationEngine = (() => {
         }
         const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
         const lines = display2 === "tab" ? part.stringSetup?.count ?? (statedTablature ? staff.lines : void 0) ?? 6 : statedTablature ? 5 : staff.lines ?? 5;
-        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion, display: display2 });
+        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, endClefs, keys, times, percussion: staffPercussion, display: display2 });
       }
     }
     return entries;
@@ -17954,7 +17979,7 @@ var MSharingNotationEngine = (() => {
     const headerWidths = Array.from({ length: measureCount }, (_, index) => {
       if (index === 0) return headerAllowance;
       for (const entry of staffEntries) {
-        if (!sameClef(entry.clefs[index], entry.clefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
+        if (!sameClef(entry.clefs[index], entry.endClefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
           return headerAllowance;
         }
       }
@@ -18038,7 +18063,8 @@ var MSharingNotationEngine = (() => {
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind === "rest") continue;
-            const eventYs = event.kind === "note" ? [staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), 0, staffHeight)] : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), 0, staffHeight));
+            const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
+            const eventYs = event.kind === "note" ? [staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), 0, staffHeight)] : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), 0, staffHeight));
             if (eventYs.length === 0) continue;
             const eventTop = Math.min(0, ...eventYs);
             const lyrics2 = event.lyrics ?? [];
@@ -18154,7 +18180,7 @@ var MSharingNotationEngine = (() => {
           const clef = entry.clefs[measureIndex];
           const key = entry.keys[measureIndex];
           const time = entry.times[measureIndex];
-          const previousClef = measureIndex === 0 ? void 0 : entry.clefs[measureIndex - 1];
+          const previousClef = measureIndex === 0 ? void 0 : entry.endClefs[measureIndex - 1];
           const previousKey = measureIndex === 0 ? void 0 : entry.keys[measureIndex - 1];
           const previousTime = measureIndex === 0 ? void 0 : entry.times[measureIndex - 1];
           const systemStart = positionInSystem === 0;
@@ -18197,13 +18223,15 @@ var MSharingNotationEngine = (() => {
             accidentalState.set(accidentalKey, tone.pitch.alter);
             accidentalNeeds.set(tone.sourceId, tone.display !== void 0 || tone.pitch.alter !== previousAlter);
           }
+          const clefYFor = (value) => {
+            const line2 = value?.line !== void 0 && value.line > 0 ? value.line : value?.sign === "F" ? 4 : value?.sign === "C" ? 3 : 2;
+            return value?.sign === "G" || value?.sign === "F" || value?.sign === "C" ? staffTop + (entry.lines - line2) * lineSpacing : staffTop + (entry.lines - 1) / 2 * lineSpacing;
+          };
           let symbolX = measureX + 1;
           if (clefChanged) {
             const glyphName = clefGlyph(clef, entry.lines);
-            const clefLine = clef?.line !== void 0 && clef.line > 0 ? clef.line : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
-            const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C" ? staffTop + (entry.lines - clefLine) * lineSpacing : staffTop + (entry.lines - 1) / 2 * lineSpacing;
             if (glyphName !== void 0) {
-              symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
+              symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefYFor(clef), glyphName });
               symbolX += metrics(glyphName).advanceWidth + 0.5;
             }
           }
@@ -18260,7 +18288,7 @@ var MSharingNotationEngine = (() => {
           const pushTempo = (value, beatUnit, dots = 0, position) => {
             const x2 = position === void 0 ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
             const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
-            const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight);
+            const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight, entry.attributes[measureIndex]?.clefChanges);
             const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
@@ -18418,6 +18446,37 @@ var MSharingNotationEngine = (() => {
           }
           const eventLeft = symbolX + 0.5;
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
+          const clefChangeEntries = [...entry.attributes[measureIndex]?.clefChanges ?? []].sort((left, right) => compareFractions(left.position, right.position)).map((change) => {
+            const glyphName = clefGlyph(change.clef, entry.lines);
+            return { change, glyphName, advance: glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth + 0.5, offsetBefore: 0 };
+          });
+          let clefOffset = 0;
+          for (const entryChange of clefChangeEntries) {
+            entryChange.offsetBefore = clefOffset;
+            clefOffset += entryChange.advance;
+          }
+          const clefShiftAt = (position) => {
+            let shift = 0;
+            for (const entryChange of clefChangeEntries) {
+              if (compareFractions(entryChange.change.position, position) > 0) break;
+              shift += entryChange.advance;
+            }
+            return shift;
+          };
+          for (const entryChange of clefChangeEntries) {
+            if (entryChange.glyphName === void 0) continue;
+            symbols.push({
+              kind: "clef",
+              partId: entry.partId,
+              staffNumber: entry.staffNumber,
+              measureIndex,
+              systemIndex,
+              pageIndex,
+              x: eventLeft + spacingFraction(entryChange.change.position) * contentWidth + entryChange.offsetBefore,
+              y: clefYFor(entryChange.change.clef),
+              glyphName: entryChange.glyphName
+            });
+          }
           for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
             const placement = chord.placement ?? "above";
             const x2 = eventLeft + spacingFraction(chord.position) * contentWidth;
@@ -18533,7 +18592,7 @@ var MSharingNotationEngine = (() => {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
             let graceOffset = 0;
             for (const event of sorted) {
-              const baseX = eventLeft + spacingFraction(event.position) * contentWidth;
+              const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
               if (event.grace === true) graceOffset += 1;
               else graceOffset = 0;
               const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
@@ -18546,9 +18605,10 @@ var MSharingNotationEngine = (() => {
               eventModels.set(eventId2, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
               const display2 = entry.display;
               const tablature = display2 === "tab";
+              const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
-                const restY = tablature ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing : event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
+                const restY = tablature ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing : event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
                 const eventLayout2 = {
                   sourceId: event.id,
                   eventId: eventId2,
@@ -18591,7 +18651,7 @@ var MSharingNotationEngine = (() => {
                 const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : deadTechnique && (statedNotehead === void 0 || statedNotehead === "normal") ? "x" : statedNotehead;
                 const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
                 const toneGlyph = display2 === "slash" ? noteheadGlyphFor(base, "slash") : noteheadGlyphFor(base, display2 === "numbered" ? void 0 : toneNotehead);
-                const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index].pitch, event.tones[index].soundingPitch);
+                const toneClef = event.kind === "note" ? clefForPitchBasis(eventClef, event.pitch, event.soundingPitch) : clefForPitchBasis(eventClef, event.tones[index].pitch, event.tones[index].soundingPitch);
                 const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : display2 === "slash" ? staffTop + 2 * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
                 const numbered = display2 === "numbered" ? numberedPitch(pitchValue, key?.fifths ?? 0) : void 0;
                 return {
@@ -18642,7 +18702,7 @@ var MSharingNotationEngine = (() => {
               const accidentalTones = display2 === "slash" || display2 === "numbered" ? [] : event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
               const accidentals = [];
               const accidentalColumns = [];
-              const accidentalY = (tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
+              const accidentalY = (tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
               for (const tone of [...accidentalTones].sort((left, right) => accidentalY(left) - accidentalY(right))) {
                 if (accidentalNeeds.get(tone.sourceId) !== true) continue;
                 const glyphName = accidentalGlyph(tone.pitch.alter);
@@ -22875,12 +22935,17 @@ var MSharingNotationEngine = (() => {
       const measureStartTick = absoluteTick;
       const firstVoice = children(measureElement, "voice")[0];
       const attributeContainer = firstVoice ?? measureElement;
-      const clefChange = parseClef2(child(attributeContainer, "Clef")) ?? parseClef2(child(measureElement, "Clef"));
-      if (clefChange !== void 0) clef = clefChange;
+      let measureStartClef = clef;
+      const directClef = children(measureElement, "voice").length === 0 ? void 0 : parseClef2(child(measureElement, "Clef"));
+      if (directClef !== void 0) {
+        clef = directClef;
+        measureStartClef = directClef;
+      }
       const keyChange = parseKey3(child(attributeContainer, "KeySig")) ?? parseKey3(child(measureElement, "KeySig"));
       if (keyChange !== void 0) key = keyChange;
       const timeChange = parseTime(child(attributeContainer, "TimeSig")) ?? parseTime(child(measureElement, "TimeSig"));
       if (timeChange !== void 0) time = timeChange;
+      const measureLength = fraction(time.beats, time.beatUnit);
       const breakElement = child(measureElement, "LayoutBreak");
       const breakSubtype = breakElement === void 0 ? void 0 : textOf(child(breakElement, "subtype"));
       const layoutBreak = breakSubtype === "page" ? "page" : breakSubtype === "line" ? "system" : void 0;
@@ -22894,6 +22959,7 @@ var MSharingNotationEngine = (() => {
       const navigation = [];
       const instrumentChanges = [];
       const barlines = [];
+      const clefChanges = [];
       let measureTempo;
       const voiceElements = children(measureElement, "voice");
       const tracked = voiceElements.length === 0;
@@ -23019,6 +23085,22 @@ var MSharingNotationEngine = (() => {
               }
               continue;
             }
+            if (name === "Clef") {
+              const parsed = parseClef2(node);
+              if (parsed === void 0) {
+                diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_CLEF", severity: "warning", message: `MuseScore clef ${textOf(child(node, "clefType")) || textOf(child(node, "concertClefType")) || "(missing)"} is not supported` });
+              } else {
+                const track = tracked ? currentTrack : voiceIndex;
+                const position = tracked ? cursors.get(track) ?? fraction(0, 1) : cursor;
+                const changed = clef.sign !== parsed.sign || clef.line !== parsed.line || clef.octaveChange !== parsed.octaveChange;
+                if (changed) {
+                  if (compareFractions(position, fraction(0, 1)) === 0) measureStartClef = parsed;
+                  else if (!(tracked && compareFractions(position, measureLength) === 0)) clefChanges.push({ position, clef: parsed });
+                  clef = parsed;
+                }
+              }
+              continue;
+            }
             if (name === "Tuplet") {
               const ratio = tupletOf(node) ?? tuplet;
               if (children(node, "Chord").length > 0 || children(node, "Rest").length > 0) visit(node, ratio);
@@ -23082,13 +23164,14 @@ var MSharingNotationEngine = (() => {
         }
       }
       if (voices.length === 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
+      const sortedClefChanges = [...clefChanges].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
       measures.push(makeMeasure({
         id: `mscx-s${staffNumber}-m${measureIndex + 1}`,
         number: attribute(measureElement, "number") ?? String(measureIndex + 1),
-        length: fraction(time.beats, time.beatUnit),
+        length: measureLength,
         ...layoutBreak === void 0 ? {} : { layoutBreak },
         ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
-        attributes: makeAttributes({ clef, key, time, ...measureTempo === void 0 ? {} : { tempo: measureTempo } }),
+        attributes: makeAttributes({ clef: measureStartClef, ...sortedClefChanges.length === 0 ? {} : { clefChanges: sortedClefChanges }, key, time, ...measureTempo === void 0 ? {} : { tempo: measureTempo } }),
         voices,
         ...directions.length === 0 ? {} : { directions },
         ...chordSymbols.length === 0 ? {} : { chordSymbols },
@@ -24812,6 +24895,7 @@ var MSharingNotationEngine = (() => {
     return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : void 0, groups.length > 1 ? groups : void 0);
   }
   function applyAttributes(element2, current, diagnostics, percussion = false) {
+    const clefs = /* @__PURE__ */ new Map();
     const divisions = textAt(element2, "divisions");
     if (divisions !== void 0) current.divisions = positive(divisions, current.divisions);
     const staves = textAt(element2, "staves");
@@ -24830,9 +24914,14 @@ var MSharingNotationEngine = (() => {
     }
     for (const clef of children(element2, "clef")) {
       const parsed = parseClef3(clef);
-      if (parsed === void 0) continue;
+      if (parsed === void 0) {
+        diagnostics.push({ code: "MUSICXML_UNSUPPORTED_CLEF", severity: "warning", message: `MusicXML clef ${textAt(clef, "sign") ?? "(missing)"} is not supported` });
+        continue;
+      }
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
-      current.clefs.set(number3, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
+      const value = percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed;
+      current.clefs.set(number3, value);
+      clefs.set(number3, value);
     }
     for (const details of children(element2, "staff-details")) {
       const number3 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
@@ -24871,6 +24960,7 @@ var MSharingNotationEngine = (() => {
       if (parsed === void 0) current.transposes.delete(number3);
       else current.transposes.set(number3, parsed);
     }
+    return clefs;
   }
   function parseWrittenDuration(note, divisions, durationText, diagnostics) {
     const type = textAt(note, "type");
@@ -25671,6 +25761,8 @@ var MSharingNotationEngine = (() => {
       let multiMeasureRest;
       let spacing;
       let eventCount = 0;
+      const measureStartClefs = new Map(current.clefs);
+      const clefChangesByStaff = /* @__PURE__ */ new Map();
       for (const node of measureElement.children) {
         if (typeof node === "string") continue;
         const name = localName(node.name);
@@ -25680,7 +25772,16 @@ var MSharingNotationEngine = (() => {
             const count = positive(textOf(multipleRest), 1);
             if (count > 1) multiMeasureRest = count;
           }
-          applyAttributes(node, current, diagnostics, percussion);
+          const parsedClefs = applyAttributes(node, current, diagnostics, percussion);
+          for (const [staffNumber2, clef] of parsedClefs) {
+            if (compareFractions(cursor, fraction(0, 1)) === 0) {
+              measureStartClefs.set(staffNumber2, clef);
+            } else {
+              const changes = clefChangesByStaff.get(staffNumber2) ?? [];
+              changes.push({ position: cursor, clef });
+              clefChangesByStaff.set(staffNumber2, changes);
+            }
+          }
           continue;
         }
         if (name === "print") {
@@ -25754,10 +25855,11 @@ var MSharingNotationEngine = (() => {
           staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events: sorted }));
         }
         if (staffVoices.length === 0) staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
-        const clef = current.clefs.get(staffNumber) ?? current.clefs.get(1) ?? makeClef("G", 2);
+        const clef = measureStartClefs.get(staffNumber) ?? measureStartClefs.get(1) ?? current.clefs.get(staffNumber) ?? current.clefs.get(1) ?? makeClef("G", 2);
         const key = current.keys.get(staffNumber) ?? current.keys.get(1) ?? makeKey(0);
         const staffTime = current.times.get(staffNumber) ?? current.times.get(1) ?? makeTime(4, 4);
-        const attributes = makeAttributes({ clef, key, time: staffTime, ...measureTempo === void 0 ? {} : { tempo: measureTempo } });
+        const clefChanges = [...clefChangesByStaff.get(staffNumber) ?? []].sort((left, right) => compareFractions(left.position, right.position));
+        const attributes = makeAttributes({ clef, ...clefChanges.length === 0 ? {} : { clefChanges }, key, time: staffTime, ...measureTempo === void 0 ? {} : { tempo: measureTempo } });
         const measure = makeMeasure({
           id: `${info.id}-s${staffNumber}-m${measureIndex + 1}`,
           number: attribute(measureElement, "number") ?? String(measureIndex + 1),
@@ -27511,13 +27613,30 @@ var MSharingNotationEngine = (() => {
       const staffNumber = staffIndex + 1;
       const measure = staff.measures[measureIndex];
       if (measure === void 0) continue;
+      const clefChanges = [...measure.attributes?.clefChanges ?? []].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+      let clefChangeIndex = 0;
+      const emitClefChangesThrough = (target) => {
+        while (clefChangeIndex < clefChanges.length) {
+          const change = clefChanges[clefChangeIndex];
+          const tick = fractionTicks(change.position, divisions, `clef change ${staffNumber}`, diagnostics);
+          if (tick > target) break;
+          if (tick > cursor) {
+            parts.push(element("forward", element("duration", String(tick - cursor))));
+            cursor = tick;
+          }
+          parts.push(element("attributes", clefXml(change.clef, staffNumber)));
+          clefChangeIndex += 1;
+        }
+      };
       const voices = [...measure.voices].sort((left, right) => left.number - right.number);
-      for (const voice of voices) {
+      for (const [voiceIndex, voice] of voices.entries()) {
         if (cursor > 0) parts.push(element("backup", element("duration", String(cursor))));
         cursor = 0;
+        if (voiceIndex > 0) clefChangeIndex = clefChanges.length;
         const events = [...voice.events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
         for (const event of events) {
           const start = fractionTicks(event.position, divisions, `event ${event.id}`, diagnostics);
+          emitClefChangesThrough(start);
           if (start > cursor) {
             parts.push(element("forward", element("duration", String(start - cursor))));
             cursor = start;
@@ -27532,6 +27651,17 @@ var MSharingNotationEngine = (() => {
             for (const [toneIndex, tone] of tones.entries()) parts.push(toneXml(event, tone, toneIndex, staffNumber, voice.number, divisions, context, diagnostics));
           }
           if (event.grace !== true) cursor += fractionTicks(event.duration, divisions, `event ${event.id}`, diagnostics);
+        }
+        if (voiceIndex === 0) {
+          for (; clefChangeIndex < clefChanges.length; clefChangeIndex += 1) {
+            const change = clefChanges[clefChangeIndex];
+            const tick = fractionTicks(change.position, divisions, `clef change ${staffNumber}`, diagnostics);
+            if (tick > cursor) {
+              parts.push(element("forward", element("duration", String(tick - cursor))));
+              cursor = tick;
+            }
+            parts.push(element("attributes", clefXml(change.clef, staffNumber)));
+          }
         }
       }
     }
