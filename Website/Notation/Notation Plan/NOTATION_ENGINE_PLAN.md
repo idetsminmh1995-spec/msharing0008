@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 434/434 tests at this update.
+passed 437/437 tests at this update.
 
 ## 1. Decisions
 
@@ -707,6 +707,24 @@ Engine verification and generated outputs are rebuilt.
   exactly equals the corresponding staff-line Y coordinate; the golden layout
   and SVG hashes capture the corrected geometry.
 
+## 5ba. 2026-12-14 MuseScore staff default clef
+
+- **A MuseScore staff starts from its declared `<defaultClef>`, not its
+  staff number.** The reader used to make staff 2 and above an F clef when no
+  first-measure clef was present, so a piano right-hand staff could draw a
+  bass clef. It now reads `<defaultClef>` from the Part's Staff metadata
+  (`F`, `G`, `C4`, octave variants, `PERC`, `TAB`), and an absent value falls
+  back to G2. An unknown value warns
+  `MUSESCORE_UNSUPPORTED_DEFAULT_CLEF` and uses treble.
+- The eight MuseScore corpus files now read staff 2 as G2; the five files
+  that declare `<defaultClef>F</defaultClef>` on staff 3 keep F4. Seven corpus
+  page/SVG hashes moved; `test/real-score-corpus.test.mjs` now also asserts
+  staff 2 is G2 in every MuseScore corpus file, so a future expected-render
+  refresh cannot hide the old staff-number default.
+
+**Gate:** defaultClef, unknown-defaultClef and corpus staff-2 tests pass with
+the full Engine verification.
+
 ## 6. Declared-scope coverage and open gaps
 
 The declared Notation-only scope is implemented and has regression coverage,
@@ -725,8 +743,9 @@ is represented exactly.
   the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
 - MEI beams, tuplets, note lyrics, note-attached slurs and control-event
-  slurs/ties are read. MuseScore tuplets, grace notes and title/subtitle/
-  composer/lyricist/copyright metadata are read. Spanner types the score model
+  slurs/ties are read. MuseScore tuplets, grace notes, the staff's
+  `<defaultClef>` (treble when absent) and title/subtitle/composer/lyricist/
+  copyright metadata are read. Spanner types the score model
   does not represent, such as lyric-line continuation, stay outside and are
   named in the format support table.
 - Part-group brackets, braces and lines draw once per system. A brace uses the

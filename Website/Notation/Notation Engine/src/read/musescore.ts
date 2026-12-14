@@ -67,9 +67,9 @@ function notePitch(note: XmlElement): Pitch | undefined {
   return Number.isFinite(tpc) ? tpcToPitch(tpc, midi) ?? midiToPitch(midi) : midiToPitch(midi);
 }
 
-function parseClef(element: XmlElement | undefined): Clef | undefined {
-  if (element === undefined) return undefined;
-  const type = (textOf(child(element, "clefType")) || textOf(child(element, "concertClefType"))).toUpperCase();
+function parseClefText(value: string | undefined): Clef | undefined {
+  if (value === undefined) return undefined;
+  const type = value.trim().toUpperCase();
   if (type.length === 0) return undefined;
   if (type.startsWith("TAB")) return makeClef("TAB");
   if (type.startsWith("PERC")) return makeClef("percussion");
@@ -80,6 +80,11 @@ function parseClef(element: XmlElement | undefined): Clef | undefined {
   const line = match[2] === undefined ? sign === "F" ? 4 : sign === "C" ? 3 : 2 : Number(match[2]);
   const octave = match[3] === "8VB" ? -1 : match[3] === "8VA" ? 1 : match[3] === "15MB" ? -2 : match[3] === "15MA" ? 2 : 0;
   return makeClef(sign, line, octave === 0 ? undefined : octave);
+}
+
+function parseClef(element: XmlElement | undefined): Clef | undefined {
+  if (element === undefined) return undefined;
+  return parseClefText(textOf(child(element, "clefType")) || textOf(child(element, "concertClefType")));
 }
 
 function parseKey(element: XmlElement | undefined): KeySignature | undefined {
@@ -424,12 +429,12 @@ function voltaBarlines(node: XmlElement): readonly Barline[] {
   return [makeBarline({ location: type === "start" ? "left" : "right", endings: [{ number, type }] })];
 }
 
-function parseStaff(staff: XmlElement, staffNumber: number, division: number, diagnostics: Diagnostic[]): Measure[] {
+function parseStaff(staff: XmlElement, staffNumber: number, division: number, diagnostics: Diagnostic[], defaultClef?: Clef): Measure[] {
   const measures: Measure[] = [];
   const tieIds = new Set<string>();
   const slurIds = new Set<string>();
   let absoluteTick = 0;
-  let clef: Clef = makeClef(staffNumber >= 2 ? "F" : "G", staffNumber >= 2 ? 4 : 2);
+  let clef: Clef = defaultClef ?? makeClef("G", 2);
   let key = makeKey(0);
   let time = makeTime(4, 4);
   for (const [measureIndex, measureElement] of children(staff, "Measure").entries()) {
@@ -743,6 +748,21 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     diagnostics.push({ code: "MISSING_MUSESCORE_SCORE", severity: "error", message: "MuseScore file has no Score element" });
     return { format: "mscx", diagnostics };
   }
+  const defaultClefs = new Map<number, Clef>();
+  for (const partElement of children(scoreElement, "Part")) {
+    for (const staffMeta of children(partElement, "Staff")) {
+      const id = Number(attribute(staffMeta, "id"));
+      if (!Number.isInteger(id) || defaultClefs.has(id)) continue;
+      const text = textOf(child(staffMeta, "defaultClef")).trim();
+      if (text.length === 0) continue;
+      const clef = parseClefText(text);
+      if (clef === undefined) {
+        diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_DEFAULT_CLEF", severity: "warning", message: `MuseScore defaultClef ${text} on staff ${id} is not supported; treble is used` });
+      } else {
+        defaultClefs.set(id, clef);
+      }
+    }
+  }
   const staffElements = children(scoreElement, "Staff");
   if (staffElements.length === 0) {
     diagnostics.push({ code: "MUSESCORE_NO_STAVES", severity: "error", message: "MuseScore score has no Staff elements" });
@@ -757,7 +777,7 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
       diagnostics.push({ code: "INVALID_MUSESCORE_STAFF_ID", severity: "warning", message: `MuseScore Staff id ${attribute(staff, "id") ?? "(missing)"} is invalid or repeated` });
       continue;
     }
-    stavesById.set(number, makeStaff({ id: `mscx-staff-${number}`, number, measures: parseStaff(staff, number, division, diagnostics) }));
+    stavesById.set(number, makeStaff({ id: `mscx-staff-${number}`, number, measures: parseStaff(staff, number, division, diagnostics, defaultClefs.get(number)) }));
   }
   if (stavesById.size === 0) {
     diagnostics.push({ code: "MUSESCORE_NO_READABLE_STAVES", severity: "error", message: "MuseScore has no readable Staff element" });

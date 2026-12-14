@@ -22497,9 +22497,9 @@ var MSharingNotationEngine = (() => {
     const tpc = Number(textOf(child(note, "tpc")));
     return Number.isFinite(tpc) ? tpcToPitch(tpc, midi) ?? midiToPitch2(midi) : midiToPitch2(midi);
   }
-  function parseClef2(element2) {
-    if (element2 === void 0) return void 0;
-    const type = (textOf(child(element2, "clefType")) || textOf(child(element2, "concertClefType"))).toUpperCase();
+  function parseClefText(value) {
+    if (value === void 0) return void 0;
+    const type = value.trim().toUpperCase();
     if (type.length === 0) return void 0;
     if (type.startsWith("TAB")) return makeClef("TAB");
     if (type.startsWith("PERC")) return makeClef("percussion");
@@ -22510,6 +22510,10 @@ var MSharingNotationEngine = (() => {
     const line2 = match[2] === void 0 ? sign === "F" ? 4 : sign === "C" ? 3 : 2 : Number(match[2]);
     const octave = match[3] === "8VB" ? -1 : match[3] === "8VA" ? 1 : match[3] === "15MB" ? -2 : match[3] === "15MA" ? 2 : 0;
     return makeClef(sign, line2, octave === 0 ? void 0 : octave);
+  }
+  function parseClef2(element2) {
+    if (element2 === void 0) return void 0;
+    return parseClefText(textOf(child(element2, "clefType")) || textOf(child(element2, "concertClefType")));
   }
   function parseKey3(element2) {
     if (element2 === void 0) return void 0;
@@ -22859,12 +22863,12 @@ var MSharingNotationEngine = (() => {
     if (type === void 0) return [];
     return [makeBarline({ location: type === "start" ? "left" : "right", endings: [{ number: number3, type }] })];
   }
-  function parseStaff(staff, staffNumber, division, diagnostics) {
+  function parseStaff(staff, staffNumber, division, diagnostics, defaultClef) {
     const measures = [];
     const tieIds = /* @__PURE__ */ new Set();
     const slurIds = /* @__PURE__ */ new Set();
     let absoluteTick = 0;
-    let clef = makeClef(staffNumber >= 2 ? "F" : "G", staffNumber >= 2 ? 4 : 2);
+    let clef = defaultClef ?? makeClef("G", 2);
     let key = makeKey(0);
     let time = makeTime(4, 4);
     for (const [measureIndex, measureElement] of children(staff, "Measure").entries()) {
@@ -23175,6 +23179,21 @@ var MSharingNotationEngine = (() => {
       diagnostics.push({ code: "MISSING_MUSESCORE_SCORE", severity: "error", message: "MuseScore file has no Score element" });
       return { format: "mscx", diagnostics };
     }
+    const defaultClefs = /* @__PURE__ */ new Map();
+    for (const partElement of children(scoreElement, "Part")) {
+      for (const staffMeta of children(partElement, "Staff")) {
+        const id = Number(attribute(staffMeta, "id"));
+        if (!Number.isInteger(id) || defaultClefs.has(id)) continue;
+        const text = textOf(child(staffMeta, "defaultClef")).trim();
+        if (text.length === 0) continue;
+        const clef = parseClefText(text);
+        if (clef === void 0) {
+          diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_DEFAULT_CLEF", severity: "warning", message: `MuseScore defaultClef ${text} on staff ${id} is not supported; treble is used` });
+        } else {
+          defaultClefs.set(id, clef);
+        }
+      }
+    }
     const staffElements = children(scoreElement, "Staff");
     if (staffElements.length === 0) {
       diagnostics.push({ code: "MUSESCORE_NO_STAVES", severity: "error", message: "MuseScore score has no Staff elements" });
@@ -23189,7 +23208,7 @@ var MSharingNotationEngine = (() => {
         diagnostics.push({ code: "INVALID_MUSESCORE_STAFF_ID", severity: "warning", message: `MuseScore Staff id ${attribute(staff, "id") ?? "(missing)"} is invalid or repeated` });
         continue;
       }
-      stavesById.set(number3, makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, division, diagnostics) }));
+      stavesById.set(number3, makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, division, diagnostics, defaultClefs.get(number3)) }));
     }
     if (stavesById.size === 0) {
       diagnostics.push({ code: "MUSESCORE_NO_READABLE_STAVES", severity: "error", message: "MuseScore has no readable Staff element" });

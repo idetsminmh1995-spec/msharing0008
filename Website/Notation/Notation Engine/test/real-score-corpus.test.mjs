@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { createGlyphLibrary } from "../dist/index.js";
+import { createGlyphLibrary, layoutScore, readMusicFile } from "../dist/index.js";
 import { corpusFiles, inspectCorpusFile } from "./corpus-metrics.mjs";
 
 const corpusRoot = fileURLToPath(new URL("./corpus", import.meta.url));
@@ -28,6 +28,17 @@ test("corpus expectations cover exactly the 26 real-score files", () => {
   assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 8);
   assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 8);
   assert.equal(entries.filter((entry) => entry.directory === "guitarpro").length, 10);
+});
+
+test("MuseScore corpus right-hand staves use treble, not the old staff-number bass default", () => {
+  for (const entry of entries.filter((candidate) => candidate.directory === "musescore")) {
+    const read = readMusicFile(new Uint8Array(readFileSync(entry.path)), { filename: entry.name });
+    const staffTwo = read.score.parts.flatMap((part) => part.staves).find((staff) => staff.number === 2);
+    assert.ok(staffTwo !== undefined, `${entry.key} has no staff 2`);
+    assert.deepEqual(staffTwo.measures[0].attributes.clef, { sign: "G", line: 2 }, `${entry.key} staff 2 must default to treble`);
+    const staffTwoClef = layoutScore(read.score).symbols.find((symbol) => symbol.kind === "clef" && symbol.staffNumber === 2 && symbol.systemIndex === 0);
+    assert.equal(staffTwoClef?.glyphName, "gClef", `${entry.key} staff 2 must draw a treble clef`);
+  }
 });
 
 for (const entry of entries) {

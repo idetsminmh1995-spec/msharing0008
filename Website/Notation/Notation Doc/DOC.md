@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **434/434** Engine
-tests; published browser bundle `notation-engine-public.js?v=72f72ba4ddcc`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **437/437** Engine
+tests; published browser bundle `notation-engine-public.js?v=c8411070e49a`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 434 tests
+npm run verify       # typecheck + build + browser bundle + 437 tests
 npm run release:check
 ```
 
@@ -230,3 +230,18 @@ Pro RSE/effects/page-layout losses, ABC per-voice clef/key limits, MEI
 unsupported spanners, MIDI generated-preview limits, MusicXML percussion/
 tuning inference, the host-owned PDF writer and the unwired style-table knobs.
 The top status and §9 now point at §6.2 instead of claiming zero gaps.
+
+## 2026-12-14 — MuseScore staff default clef
+
+A MuseScore staff without a first-measure `<Clef>` now starts from the
+`<defaultClef>` on its Part's Staff metadata. If that element is absent the
+staff starts in treble (G2), not the old staff-number rule that made every
+staff from 2 upward a bass clef. This fixes piano right-hand staves in the
+MuseScore corpus. Unknown values warn `MUSESCORE_UNSUPPORTED_DEFAULT_CLEF` and
+fall back to treble.
+
+The reader accepts `F`, `G`, `C4`, octave variants, `PERC` and `TAB`.
+`read-formats.test.mjs` covers a valid F default, the absent-default treble
+fallback and the unknown-value warning. `real-score-corpus.test.mjs` asserts
+staff 2 is G2 across all eight MuseScore corpus files; seven expected page/SVG
+hashes were regenerated after checking the new clefs.

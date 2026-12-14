@@ -566,6 +566,31 @@ test("MuseScore groups staves into the Part elements that name them", () => {
   assert.equal(score.parts[0].staves[1].measures[0].voices[0].events[0].pitch.octave, 3);
 });
 
+test("MuseScore reads defaultClef and falls back to treble for an unstated staff", () => {
+  const source = `<museScore version="4.0"><Score>
+    <Part><Staff id="1"/><Staff id="2"/><Staff id="3"><defaultClef>F</defaultClef></Staff><trackName>Piano</trackName><Instrument><trackName>Piano</trackName><Channel><program value="0"/><channel>0</channel></Channel></Instrument></Part>
+    <Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+    <Staff id="2"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+    <Staff id="3"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+  </Score></museScore>`;
+  const piano = readMuseScore(source).score.parts[0];
+  assert.deepEqual(piano.staves.map((staff) => staff.measures[0].attributes.clef), [
+    { sign: "G", line: 2 },
+    { sign: "G", line: 2 },
+    { sign: "F", line: 4 },
+  ]);
+});
+
+test("MuseScore warns and uses treble for an unknown defaultClef", () => {
+  const source = `<museScore version="4.0"><Score>
+    <Part><Staff id="1"><defaultClef>X</defaultClef></Staff><trackName>Piano</trackName><Instrument><trackName>Piano</trackName></Instrument></Part>
+    <Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+  </Score></museScore>`;
+  const result = readMuseScore(source);
+  assert.deepEqual(result.score.parts[0].staves[0].measures[0].attributes.clef, { sign: "G", line: 2 });
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === "MUSESCORE_UNSUPPORTED_DEFAULT_CLEF"));
+});
+
 test("MuseScore reads repeat barlines, voltas, chord symbols and ornaments", () => {
   const source = `<museScore version="4.0"><Score><Staff id="1">
     <Measure number="1"><BarLine><subtype>start-repeat</subtype></BarLine><voice>
