@@ -17474,6 +17474,48 @@ var MSharingNotationEngine = (() => {
     if (delta <= 0) return 0;
     return Math.max(minimumSpacingForDelta(delta, floor), Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
   }
+  function spanCurveHeight(x1, y1, x2, y2, base, below) {
+    const distance = Math.hypot(x2 - x1, y2 - y1);
+    const height = Math.min(3.6, Math.max(base, base + distance * 0.075 + Math.abs(y2 - y1) * 0.1));
+    return below ? -height : height;
+  }
+  function engravingPaddingForMeasure(staffEntries, measureIndex) {
+    let lyricWidth = 0;
+    let dynamicWidth = 0;
+    let accidentalColumns = 0;
+    for (const entry of staffEntries) {
+      const measure = entry.measures[measureIndex];
+      if (measure === void 0) continue;
+      for (const voice of measure.voices) {
+        for (const event of voice.events) {
+          for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
+          for (const dynamic of event.kind === "rest" ? [] : event.dynamics ?? []) dynamicWidth = Math.max(dynamicWidth, dynamic.value.length * 0.58);
+          const tones = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.tones.map((tone) => tone.pitch) : [];
+          accidentalColumns = Math.max(accidentalColumns, tones.filter((pitch2) => pitch2.alter !== 0).length);
+        }
+      }
+    }
+    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+  }
+  function engravingPaddingAt(staffEntries, measureIndex, position) {
+    let lyricWidth = 0;
+    let dynamicWidth = 0;
+    let accidentalColumns = 0;
+    for (const entry of staffEntries) {
+      const measure = entry.measures[measureIndex];
+      if (measure === void 0) continue;
+      for (const voice of measure.voices) {
+        for (const event of voice.events) {
+          if (compareFractions(event.position, position) !== 0) continue;
+          for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
+          for (const dynamic of event.kind === "rest" ? [] : event.dynamics ?? []) dynamicWidth = Math.max(dynamicWidth, dynamic.value.length * 0.58);
+          const tones = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.tones.map((tone) => tone.pitch) : [];
+          accidentalColumns = Math.max(accidentalColumns, tones.filter((pitch2) => pitch2.alter !== 0).length);
+        }
+      }
+    }
+    return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+  }
   function rhythmicWidth(onsets, length, minimum) {
     const points = [...onsets, length].sort(compareFractions);
     const seen = /* @__PURE__ */ new Set();
@@ -17828,7 +17870,7 @@ var MSharingNotationEngine = (() => {
         fractionToNumber(duration) * DURATION_SPACING_SCALE,
         rhythmicWidth(measureOnsetPoints(staffEntries, index), duration, noteSpacing)
       );
-      return settings.minMeasureWidth + rhythmic;
+      return settings.minMeasureWidth + rhythmic + engravingPaddingForMeasure(staffEntries, index);
     });
     const layoutBreaks = Array.from({ length: measureCount }, (_, index) => {
       let value;
@@ -18173,7 +18215,10 @@ var MSharingNotationEngine = (() => {
           for (const point of spacingPoints) {
             const delta = Math.max(0, fractionToNumber(point) - spacingPrevious);
             spacingTotal += spacingGap(delta, noteSpacing);
-            if (onsetKeys.has(fractionKey(point))) spacingFractions.set(fractionKey(point), spacingTotal);
+            if (onsetKeys.has(fractionKey(point))) {
+              spacingFractions.set(fractionKey(point), spacingTotal);
+              spacingTotal += engravingPaddingAt(staffEntries, measureIndex, point);
+            }
             spacingPrevious = fractionToNumber(point);
           }
           if (spacingTotal > 0) {
@@ -18279,7 +18324,7 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-              y: placement === "below" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 4.2 * lineSpacing : staffTop - 7.8 * lineSpacing,
               placement,
               ...glyphName === void 0 ? { text: direction.value } : { glyphName }
             });
@@ -18300,7 +18345,7 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: x2,
-              y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop - 8 * lineSpacing),
               placement,
               ...chord.frame === void 0 ? {} : { frame: chord.frame, frameX }
             });
@@ -18316,7 +18361,7 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: eventLeft + spacingFraction(figured.position) * contentWidth,
-              y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing) : staffTop + 8 * lineSpacing,
+              y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 10 * lineSpacing) : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 12.5 * lineSpacing,
               placement
             });
           }
@@ -18329,7 +18374,7 @@ var MSharingNotationEngine = (() => {
               pageIndex,
               systemIndex,
               x: eventLeft + (navigation.position === void 0 ? 0 : spacingFraction(navigation.position) * contentWidth),
-              y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
+              y: Math.max(settings.margin + 1, staffTop - 6.8 * lineSpacing),
               ...glyphName === void 0 ? {} : { glyphName },
               ...text === void 0 ? {} : { text }
             });
@@ -18532,12 +18577,13 @@ var MSharingNotationEngine = (() => {
                 }
               }
               const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
+              const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
               const eventLyrics = (event.lyrics ?? []).map((lyric, verseIndex) => ({
                 pageIndex,
                 text: lyric.text,
                 verse: lyric.verse,
                 x: x2,
-                y: lyric.placement === "above" ? lyricTop - (2 + verseIndex) * lineSpacing : staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+                y: lyric.placement === "above" ? lyricTop - (6.2 + verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
                 ...lyric.syllabic === void 0 ? {} : { syllabic: lyric.syllabic },
                 ...lyric.extend === void 0 ? {} : { extend: lyric.extend },
                 ...lyric.placement === void 0 ? {} : { placement: lyric.placement }
@@ -18662,7 +18708,8 @@ var MSharingNotationEngine = (() => {
               }
               for (const dynamic of event.dynamics ?? []) {
                 const glyphName = DYNAMIC_GLYPHS[dynamic.value];
-                const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 2.5 * lineSpacing : staffTop + 4 * lineSpacing + 2.5 * lineSpacing;
+                const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+                const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 3 * lineSpacing : dynamicBottom + 2.2 * lineSpacing;
                 marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y, ...dynamic.placement === void 0 ? {} : { placement: dynamic.placement }, ...glyphName === void 0 ? {} : { glyphName } });
               }
               lyrics.push(...eventLyrics);
@@ -18830,7 +18877,9 @@ var MSharingNotationEngine = (() => {
         const target = eventLayouts.get(next.event.id);
         const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
         if (target !== void 0 && targetHead !== void 0 && !(layout.tablature === true && target.tablature === true)) {
-          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          const tieX1 = sourceHead.x + 0.4;
+          const tieX2 = targetHead.x - 0.4;
+          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: tieX1, y1: sourceHead.y, x2: tieX2, y2: targetHead.y, height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
       if (model.slur?.start === true) {
@@ -18843,7 +18892,7 @@ var MSharingNotationEngine = (() => {
             const below = model.slur.placement === "below";
             const edge = below ? Math.max(...layout.noteheads.map((head) => head.y)) + 1.5 : Math.min(...layout.noteheads.map((head) => head.y)) - 1.5;
             const targetEdge = below ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5 : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
-            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: below ? -1.5 : 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: spanCurveHeight(layout.x, edge, target.x, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
           }
         }
       }
@@ -18990,9 +19039,6 @@ var MSharingNotationEngine = (() => {
       const topY = tablature ? staffBottom ?? 0 : Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const bottomY = tablature ? staffBottom ?? 0 : Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const stemLength = 3.5 * lineSpacing;
-      const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
-      const beamTopY = percussion ? percussionTop ?? topY : topY;
-      const beamY = tablature ? topY + stemLength : direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
       const stemOffsets = /* @__PURE__ */ new Map();
       for (const layout of layouts) {
         if (tablature) {
@@ -19003,8 +19049,32 @@ var MSharingNotationEngine = (() => {
         const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
         stemOffsets.set(layout.x, direction === "up" ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset) : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
       }
+      const stemXFor = (layout) => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+      const firstStemX = stemXFor(first);
+      const lastStemX = stemXFor(last);
+      const idealBeamY = (layout) => {
+        const top = Math.min(...layout.noteheads.map((head) => head.y));
+        const bottom = Math.max(...layout.noteheads.map((head) => head.y));
+        if (tablature) return (staffBottom ?? topY) + stemLength;
+        if (direction === "up") return (percussion ? Math.min(percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`) ?? top, top) : top) - stemLength;
+        return bottom + stemLength;
+      };
+      const firstIdeal = idealBeamY(first);
+      const lastIdeal = idealBeamY(last);
+      const beamDx = lastStemX - firstStemX;
+      const maxSlope = 1 / 3;
+      const rawSlope = tablature || Math.abs(beamDx) < 1e-9 ? 0 : (lastIdeal - firstIdeal) / beamDx;
+      const slope = Math.max(-maxSlope, Math.min(maxSlope, rawSlope));
+      let intercept = firstIdeal - slope * firstStemX;
+      const lineAt = (x2) => intercept + slope * x2;
+      if (!tablature) {
+        const clearance = direction === "up" ? Math.min(...layouts.map((layout) => idealBeamY(layout) - lineAt(stemXFor(layout)))) : Math.max(...layouts.map((layout) => idealBeamY(layout) - lineAt(stemXFor(layout))));
+        intercept += clearance;
+      }
+      const beamYAt = (x2) => intercept + slope * x2;
       for (const layout of layouts) {
-        const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+        const stemX = stemXFor(layout);
+        const beamY = beamYAt(stemX);
         replaceEvent(layout.eventId, {
           ...layout,
           stem: tablature ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing } : direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
@@ -19015,12 +19085,9 @@ var MSharingNotationEngine = (() => {
         return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
       });
       const beamCount = Math.max(1, ...beamLevels);
-      const stemXFor = (layout) => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
-      const firstStemX = stemXFor(first);
-      const lastStemX = stemXFor(last);
       const segments = [];
       if (beamCount > 1) {
-        segments.push({ level: 0, x1: firstStemX, x2: lastStemX });
+        segments.push({ level: 0, x1: firstStemX, x2: lastStemX, y1: beamYAt(firstStemX), y2: beamYAt(lastStemX) });
         const stub = 0.9;
         for (let level = 1; level < beamCount; level += 1) {
           let runStart = -1;
@@ -19032,10 +19099,12 @@ var MSharingNotationEngine = (() => {
               const startX = stemXFor(layouts[runStart]);
               const endX = stemXFor(layouts[runEnd]);
               if (runEnd > runStart) {
-                segments.push({ level, x1: startX, x2: endX });
+                segments.push({ level, x1: startX, x2: endX, y1: beamYAt(startX), y2: beamYAt(endX) });
               } else {
                 const towardRight = runStart < layouts.length - 1;
-                segments.push({ level, x1: towardRight ? startX : startX - stub, x2: towardRight ? startX + stub : startX });
+                const fromX = towardRight ? startX : startX - stub;
+                const toX = towardRight ? startX + stub : startX;
+                segments.push({ level, x1: fromX, x2: toX, y1: beamYAt(fromX), y2: beamYAt(toX) });
               }
               runStart = -1;
             }
@@ -19046,9 +19115,9 @@ var MSharingNotationEngine = (() => {
         eventIds: ids,
         pageIndex: first.pageIndex,
         x1: firstStemX,
-        y1: beamY,
+        y1: beamYAt(firstStemX),
         x2: lastStemX,
-        y2: beamY,
+        y2: beamYAt(lastStemX),
         thickness: 0.5,
         ...beamCount > 1 ? { beamCount } : {},
         ...beamCount > 1 ? { direction } : {},
@@ -19665,18 +19734,19 @@ var MSharingNotationEngine = (() => {
     for (const beam of layout.beams) {
       if (beam.pageIndex !== void 0 && beam.pageIndex !== pageIndex) continue;
       const offset = beam.thickness * 1.8;
-      const yFor = (level) => beam.y1 + (beam.direction === "down" ? level * offset : -level * offset);
+      const baseAt = (x2) => beam.x2 === beam.x1 ? beam.y1 : beam.y1 + (beam.y2 - beam.y1) * ((x2 - beam.x1) / (beam.x2 - beam.x1));
+      const shifted = (y, level) => y + (beam.direction === "down" ? level * offset : -level * offset);
       if (beam.segments !== void 0) {
         for (const segment of beam.segments) {
-          const y = yFor(segment.level);
-          parts.push(`<line x1="${number(segment.x1)}" y1="${number(y)}" x2="${number(segment.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+          const y1 = shifted(segment.y1 ?? baseAt(segment.x1), segment.level);
+          const y2 = shifted(segment.y2 ?? baseAt(segment.x2), segment.level);
+          parts.push(`<line x1="${number(segment.x1)}" y1="${number(y1)}" x2="${number(segment.x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
         }
         continue;
       }
       const count = beam.beamCount ?? 1;
       for (let index = 0; index < count; index += 1) {
-        const y = yFor(index);
-        parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+        parts.push(`<line x1="${number(beam.x1)}" y1="${number(shifted(beam.y1, index))}" x2="${number(beam.x2)}" y2="${number(shifted(beam.y2, index))}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
       }
     }
     return parts.join("");

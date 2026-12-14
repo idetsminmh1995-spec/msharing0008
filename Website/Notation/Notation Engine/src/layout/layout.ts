@@ -73,6 +73,51 @@ function spacingGap(delta: number, floor: number): number {
   return Math.max(minimumSpacingForDelta(delta, floor), Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
 }
 
+function spanCurveHeight(x1: number, y1: number, x2: number, y2: number, base: number, below: boolean): number {
+  const distance = Math.hypot(x2 - x1, y2 - y1);
+  const height = Math.min(3.6, Math.max(base, base + distance * 0.075 + Math.abs(y2 - y1) * 0.1));
+  return below ? -height : height;
+}
+
+function engravingPaddingForMeasure(staffEntries: readonly StaffEntry[], measureIndex: number): number {
+  let lyricWidth = 0;
+  let dynamicWidth = 0;
+  let accidentalColumns = 0;
+  for (const entry of staffEntries) {
+    const measure = entry.measures[measureIndex];
+    if (measure === undefined) continue;
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
+        for (const dynamic of event.kind === "rest" ? [] : event.dynamics ?? []) dynamicWidth = Math.max(dynamicWidth, dynamic.value.length * 0.58);
+        const tones = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.tones.map((tone) => tone.pitch) : [];
+        accidentalColumns = Math.max(accidentalColumns, tones.filter((pitch) => pitch.alter !== 0).length);
+      }
+    }
+  }
+  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+}
+
+function engravingPaddingAt(staffEntries: readonly StaffEntry[], measureIndex: number, position: Fraction): number {
+  let lyricWidth = 0;
+  let dynamicWidth = 0;
+  let accidentalColumns = 0;
+  for (const entry of staffEntries) {
+    const measure = entry.measures[measureIndex];
+    if (measure === undefined) continue;
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        if (compareFractions(event.position, position) !== 0) continue;
+        for (const lyric of event.kind === "rest" ? [] : event.lyrics ?? []) lyricWidth = Math.max(lyricWidth, lyric.text.length * 0.62);
+        for (const dynamic of event.kind === "rest" ? [] : event.dynamics ?? []) dynamicWidth = Math.max(dynamicWidth, dynamic.value.length * 0.58);
+        const tones = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.tones.map((tone) => tone.pitch) : [];
+        accidentalColumns = Math.max(accidentalColumns, tones.filter((pitch) => pitch.alter !== 0).length);
+      }
+    }
+  }
+  return Math.max(0, lyricWidth - 2.1, dynamicWidth - 1.4, (accidentalColumns - 1) * 0.9);
+}
+
 function rhythmicWidth(onsets: readonly Fraction[], length: Fraction, minimum: number): number {
   const points = [...onsets, length].sort(compareFractions);
   const seen = new Set<string>();
@@ -480,7 +525,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       fractionToNumber(duration) * DURATION_SPACING_SCALE,
       rhythmicWidth(measureOnsetPoints(staffEntries, index), duration, noteSpacing),
     );
-    return settings.minMeasureWidth + rhythmic;
+    return settings.minMeasureWidth + rhythmic + engravingPaddingForMeasure(staffEntries, index);
   });
   const layoutBreaks = Array.from({ length: measureCount }, (_, index) => {
     let value: "system" | "page" | undefined;
@@ -843,7 +888,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         for (const point of spacingPoints) {
           const delta = Math.max(0, fractionToNumber(point) - spacingPrevious);
           spacingTotal += spacingGap(delta, noteSpacing);
-          if (onsetKeys.has(fractionKey(point))) spacingFractions.set(fractionKey(point), spacingTotal);
+          if (onsetKeys.has(fractionKey(point))) {
+            spacingFractions.set(fractionKey(point), spacingTotal);
+            spacingTotal += engravingPaddingAt(staffEntries, measureIndex, point);
+          }
           spacingPrevious = fractionToNumber(point);
         }
         if (spacingTotal > 0) {
@@ -926,7 +974,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-            y: placement === "below" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 4.2 * lineSpacing : staffTop - 7.8 * lineSpacing,
             placement,
             ...(glyphName === undefined ? { text: direction.value } : { glyphName }),
           });
@@ -947,7 +995,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x,
-            y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop - 8 * lineSpacing),
             placement,
             ...(chord.frame === undefined ? {} : { frame: chord.frame, frameX }),
           });
@@ -963,7 +1011,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x: eventLeft + spacingFraction(figured.position) * contentWidth,
-            y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing) : staffTop + 8 * lineSpacing,
+            y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 10 * lineSpacing) : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 12.5 * lineSpacing,
             placement,
           });
         }
@@ -976,7 +1024,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             pageIndex,
             systemIndex,
             x: eventLeft + (navigation.position === undefined ? 0 : spacingFraction(navigation.position) * contentWidth),
-            y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
+            y: Math.max(settings.margin + 1, staffTop - 6.8 * lineSpacing),
             ...(glyphName === undefined ? {} : { glyphName }),
             ...(text === undefined ? {} : { text }),
           });
@@ -1150,9 +1198,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               }
             }
             const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
+            const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
               pageIndex, text: lyric.text, verse: lyric.verse, x,
-              y: lyric.placement === "above" ? lyricTop - (2 + verseIndex) * lineSpacing : staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+              y: lyric.placement === "above" ? lyricTop - (6.2 + verseIndex * 1.6) * lineSpacing : lyricBottom + (4.2 + verseIndex * 1.6) * lineSpacing,
               ...(lyric.syllabic === undefined ? {} : { syllabic: lyric.syllabic }),
               ...(lyric.extend === undefined ? {} : { extend: lyric.extend }),
               ...(lyric.placement === undefined ? {} : { placement: lyric.placement }),
@@ -1244,7 +1293,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
-              const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 2.5 * lineSpacing : staffTop + 4 * lineSpacing + 2.5 * lineSpacing;
+              const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+              const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 3 * lineSpacing : dynamicBottom + 2.2 * lineSpacing;
               marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y, ...(dynamic.placement === undefined ? {} : { placement: dynamic.placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
             lyrics.push(...eventLyrics);
@@ -1426,7 +1476,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const target = eventLayouts.get(next.event.id);
       const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
       if (target !== undefined && targetHead !== undefined && !(layout.tablature === true && target.tablature === true)) {
-        spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+        const tieX1 = sourceHead.x + 0.4;
+        const tieX2 = targetHead.x - 0.4;
+        spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: tieX1, y1: sourceHead.y, x2: tieX2, y2: targetHead.y, height: spanCurveHeight(tieX1, sourceHead.y, tieX2, targetHead.y, 0.8, false), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
       }
     }
     if (model.slur?.start === true) {
@@ -1443,7 +1495,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const targetEdge = below
             ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5
             : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
-          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: below ? -1.5 : 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: spanCurveHeight(layout.x, edge, target.x, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
     }
@@ -1601,9 +1653,6 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const topY = tablature ? staffBottom ?? 0 : Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const bottomY = tablature ? staffBottom ?? 0 : Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const stemLength = 3.5 * lineSpacing;
-    const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
-    const beamTopY = percussion ? percussionTop ?? topY : topY;
-    const beamY = tablature ? topY + stemLength : direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
     const stemOffsets = new Map<number, number>();
     for (const layout of layouts) {
       if (tablature) {
@@ -1616,8 +1665,34 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset)
         : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
     }
+    const stemXFor = (layout: EventLayout): number => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+    const firstStemX = stemXFor(first);
+    const lastStemX = stemXFor(last);
+    const idealBeamY = (layout: EventLayout): number => {
+      const top = Math.min(...layout.noteheads.map((head) => head.y));
+      const bottom = Math.max(...layout.noteheads.map((head) => head.y));
+      if (tablature) return (staffBottom ?? topY) + stemLength;
+      if (direction === "up") return (percussion ? Math.min(percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`) ?? top, top) : top) - stemLength;
+      return bottom + stemLength;
+    };
+    const firstIdeal = idealBeamY(first);
+    const lastIdeal = idealBeamY(last);
+    const beamDx = lastStemX - firstStemX;
+    const maxSlope = 1 / 3;
+    const rawSlope = tablature || Math.abs(beamDx) < 1e-9 ? 0 : (lastIdeal - firstIdeal) / beamDx;
+    const slope = Math.max(-maxSlope, Math.min(maxSlope, rawSlope));
+    let intercept = firstIdeal - slope * firstStemX;
+    const lineAt = (x: number): number => intercept + slope * x;
+    if (!tablature) {
+      const clearance = direction === "up"
+        ? Math.min(...layouts.map((layout) => idealBeamY(layout) - lineAt(stemXFor(layout))))
+        : Math.max(...layouts.map((layout) => idealBeamY(layout) - lineAt(stemXFor(layout))));
+      intercept += clearance;
+    }
+    const beamYAt = (x: number): number => intercept + slope * x;
     for (const layout of layouts) {
-      const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+      const stemX = stemXFor(layout);
+      const beamY = beamYAt(stemX);
       replaceEvent(layout.eventId, {
         ...layout,
         stem: tablature
@@ -1632,12 +1707,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
     });
     const beamCount = Math.max(1, ...beamLevels);
-    const stemXFor = (layout: EventLayout): number => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
-    const firstStemX = stemXFor(first);
-    const lastStemX = stemXFor(last);
     const segments: BeamSegment[] = [];
     if (beamCount > 1) {
-      segments.push({ level: 0, x1: firstStemX, x2: lastStemX });
+      segments.push({ level: 0, x1: firstStemX, x2: lastStemX, y1: beamYAt(firstStemX), y2: beamYAt(lastStemX) });
       const stub = 0.9;
       for (let level = 1; level < beamCount; level += 1) {
         let runStart = -1;
@@ -1649,10 +1721,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const startX = stemXFor(layouts[runStart]!);
             const endX = stemXFor(layouts[runEnd]!);
             if (runEnd > runStart) {
-              segments.push({ level, x1: startX, x2: endX });
+              segments.push({ level, x1: startX, x2: endX, y1: beamYAt(startX), y2: beamYAt(endX) });
             } else {
               const towardRight = runStart < layouts.length - 1;
-              segments.push({ level, x1: towardRight ? startX : startX - stub, x2: towardRight ? startX + stub : startX });
+              const fromX = towardRight ? startX : startX - stub;
+              const toX = towardRight ? startX + stub : startX;
+              segments.push({ level, x1: fromX, x2: toX, y1: beamYAt(fromX), y2: beamYAt(toX) });
             }
             runStart = -1;
           }
@@ -1660,7 +1734,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
     }
     beams.push({
-      eventIds: ids, pageIndex: first.pageIndex, x1: firstStemX, y1: beamY, x2: lastStemX, y2: beamY, thickness: 0.5,
+      eventIds: ids, pageIndex: first.pageIndex, x1: firstStemX, y1: beamYAt(firstStemX), x2: lastStemX, y2: beamYAt(lastStemX), thickness: 0.5,
       ...(beamCount > 1 ? { beamCount } : {}),
       ...(beamCount > 1 ? { direction } : {}),
       ...(segments.length > 0 ? { segments } : {}),

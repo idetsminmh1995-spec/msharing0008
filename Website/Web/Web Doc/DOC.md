@@ -2412,6 +2412,19 @@ rhythm, and MIDI CC7 volume/CC10 pan plus truncation diagnostics. MIDI remains
 a generated preview, as documented in `FORMAT_SUPPORT.md`.
 
 The Web pages were re-keyed to the rebuilt bundle:
-`notation-engine-public.js?v=2d84e9c8cfbc`.
+`notation-engine-public.js?v=4f334b1a111a`.
 
 Verification: `npm run verify` in the Notation Engine passes **319/319** tests.
+
+
+## 2026-12-06 — Engraving quality fixtures
+
+The Notation Engine now has a 30-fixture engraving-quality suite that measures
+accidental columns, lyric/dynamic collision bands, slur and tie arc growth,
+beam slope and cross-staff beams, and spacing for dense and text-heavy
+measures. Lyrics and dynamics use separate vertical bands; long lyrics,
+dynamics and accidental columns reserve local spacing; beams slope with a
+1/3 cap and secondary segments follow it.
+
+The Web pages were re-keyed to `notation-engine-public.js?v=4f334b1a111a`.
+`npm run verify` passes **349/349** tests.

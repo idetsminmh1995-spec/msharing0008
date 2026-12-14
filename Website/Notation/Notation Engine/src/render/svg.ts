@@ -443,18 +443,19 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   for (const beam of layout.beams) {
     if (beam.pageIndex !== undefined && beam.pageIndex !== pageIndex) continue;
     const offset = beam.thickness * 1.8;
-    const yFor = (level: number): number => beam.y1 + (beam.direction === "down" ? level * offset : -level * offset);
+    const baseAt = (x: number): number => beam.x2 === beam.x1 ? beam.y1 : beam.y1 + (beam.y2 - beam.y1) * ((x - beam.x1) / (beam.x2 - beam.x1));
+    const shifted = (y: number, level: number): number => y + (beam.direction === "down" ? level * offset : -level * offset);
     if (beam.segments !== undefined) {
       for (const segment of beam.segments) {
-        const y = yFor(segment.level);
-        parts.push(`<line x1="${number(segment.x1)}" y1="${number(y)}" x2="${number(segment.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+        const y1 = shifted(segment.y1 ?? baseAt(segment.x1), segment.level);
+        const y2 = shifted(segment.y2 ?? baseAt(segment.x2), segment.level);
+        parts.push(`<line x1="${number(segment.x1)}" y1="${number(y1)}" x2="${number(segment.x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
       }
       continue;
     }
     const count = beam.beamCount ?? 1;
     for (let index = 0; index < count; index += 1) {
-      const y = yFor(index);
-      parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+      parts.push(`<line x1="${number(beam.x1)}" y1="${number(shifted(beam.y1, index))}" x2="${number(beam.x2)}" y2="${number(shifted(beam.y2, index))}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
     }
   }
   return parts.join("");

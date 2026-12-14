@@ -2472,4 +2472,51 @@ Verification: `npm run verify` passes **319/319** Engine tests. New coverage is
 in `test/read-formats.test.mjs`: MuseScore Part grouping, repeat/volta/chord
 symbol/ornament reading, text-line/trill spanners, ABC voices/endings/chord
 symbols/broken rhythm, and MIDI volume/pan and preview-limit diagnostics. The
-published browser bundle is `notation-engine-public.js?v=2d84e9c8cfbc`.
+published browser bundle is `notation-engine-public.js?v=4f334b1a111a`.
+
+
+## 2026-12-06 — Engraving quality: 30 measured fixtures
+
+A fixed 30-fixture suite now defines "good enough" for the engraving pass. The
+fixtures live in `test/engraving-quality.test.mjs`; each one builds a
+`ScoreDocument`, runs `layoutScore()`, and asserts measurable geometry rather
+than looking at a picture:
+
+- **01–03 accidentals** — accidental columns have finite geometry and do not
+  overlap each other; a three-accidental chord and a natural cancellation are
+  covered.
+- **04–12 collisions** — long lyrics, two lyric verses, below/above lyrics,
+  dynamics, articulations, ornaments, chord symbols, figured bass and text
+  directions are checked with text boxes for overlap.
+- **13–17 slur/tie** — a slur has a positive arc, a longer slur grows it, a
+  below slur has a negative arc; a tie has a non-zero arc and a longer tie is
+  wider. Heights are length-dependent and capped at 3.6 staff spaces.
+- **18–23 beams** — ascending, descending and level beams; the slope is capped
+  at 1/3; sixteenth beams keep sloped secondary segments; a cross-staff beam
+  is one beam whose `eventIds` span both staves, including a two-level
+  sixteenth cross-staff beam.
+- **24–28 spacing** — dense sixteenths keep at least two staff spaces between
+  onsets; a long lyric widens the gap after its onset; a chord with many
+  accidentals widens the gap; two voices at one onset are horizontally offset;
+  a grand staff shares one system and one measure grid.
+- **29–30 mixed** — lyrics, dynamics, accidentals and beams together, and a
+  grand-staff chord with lyrics and a slur.
+
+What changed in the engine:
+
+- Lyrics and dynamics now use separate vertical bands (above and below the
+  staff) instead of sharing fixed baselines. Chord symbols, figured bass, text
+  directions, tempo and navigation were moved to their own bands as well.
+- Measure spacing reserves local width at an onset for long lyrics, attached
+  dynamics and multiple accidental columns, in addition to the rhythmic
+  spacing minimum.
+- Slur and tie heights scale with span length and endpoint pitch difference,
+  with a 3.6-space cap and a negative sign for below slurs.
+- Beams have a fitted, limited slope instead of a flat line. Secondary beam
+  segments carry their own endpoints, and the renderer follows the slope.
+- Cross-staff beaming remains one beam across both staves; the fixture checks
+  the beam's `eventIds` belong to staff 1 and staff 2.
+
+Verification: `npm run verify` passes **349/349** Engine tests (30 new
+engraving fixtures included). Published browser bundle:
+`notation-engine-public.js?v=4f334b1a111a`.
