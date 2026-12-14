@@ -540,3 +540,29 @@ Verification: Writer history/output tests **5/5**; Notation Engine
 **410/410**. No Web UI button was added in this pass: the ownership contract
 and host-ready plan are implemented, and the browser export button remains a
 separate Web workflow.
+
+## 2026-12-06 — Editor hit-testing and cursor map
+
+The Editor score surface now sends a pointer in layout space, not just the
+DOM hit rectangle. `notation-workspace.js` converts the click through the
+page SVG's `getScreenCTM()` (falling back to the viewBox) and calls
+`onScoreHit({ pageIndex, x, y })`. The Web host asks the Notation Engine's
+`hitTest()` for the event, chord symbol or measure under that point.
+
+- An event hit selects the real event. A chord-tone id such as
+  `chord-id-2` is resolved to its parent chord, so the edit cursor and the
+  selection highlight use the event's own source id.
+- An empty measure's synthetic `measure-rest-*` hit is treated as a measure
+  click, so Note Entry still writes at the clicked pitch and onset.
+- A chord-symbol hit selects the symbol and its measure.
+- Playback now uses `buildCursorMap()` and `cursorAtTime()`. One map is built
+  per part and staff; the current note-on chooses the map, and the cursor is
+  drawn from the map's page, x, staff top/bottom and measure number. The old
+  source-map lookup remains the edit cursor and the fallback when a cursor
+  map is unavailable.
+
+Verification: Writer workspace **26/26**; the Web Editor browser flow passes
+file opening, page/continuous view, Note Entry, Select, chord stacking, drum
+mapping, toolbar edits, keyboard entry and Add bar. Cache keys:
+`writer-notation-workspace.js?v=0dacb287bd12`,
+`notation-editor.js?v=7b1125a8ea13`.

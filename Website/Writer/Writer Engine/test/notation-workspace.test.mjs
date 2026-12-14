@@ -236,9 +236,54 @@ test("notation toolbar controls name Bravura glyphs and the published glyph asse
 
 test("Writer score surface exposes source-map selection to the host", async () => {
   const source = await readFile(new URL("notation-workspace.js", writerRoot), "utf8");
-  for (const contract of ["onSourceSelect", "data-source-id", "scorePages.dataset.sourceMap = JSON.stringify(sourceMap)", "sourceMap = []"]) {
+  for (const contract of ["onSourceSelect", "onScoreHit", "scorePointFromEvent", "getScreenCTM", "data-source-id", "scorePages.dataset.sourceMap = JSON.stringify(sourceMap)", "sourceMap = []"]) {
     assert.ok(source.includes(contract), `Missing source-map contract: ${contract}`);
   }
+});
+
+test("Editor uses the Engine hit-test and resolves chord-tone hits to the parent event", async () => {
+  const host = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
+  for (const contract of [
+    "notationEngine.hitTest(currentLayout, { pageIndex, x, y })",
+    "onScoreHit: (point) => handleScoreHit(point)",
+    "function sourceMapEntryFor(sourceId)",
+    "selectedSourceId = location?.event.id ?? sourceId",
+    "candidate.pitches.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)",
+    'hit.sourceId?.startsWith("measure-rest-")',
+    "function selectChordSymbol(sourceId)",
+    "findChordSymbolLocation(sourceId)",
+    "buildCursorMap(canonical, rendered.layout, timeline",
+    "cursorAtTime(map, Math.max(0, seconds))",
+    "setPlaybackCursorAtTime",
+  ]) assert.ok(host.includes(contract), `Missing hit-test contract: ${contract}`);
+
+  const engine = notationEngine;
+  const quarter = engine.makeWrittenDuration(4);
+  const attributes = engine.makeAttributes({ clef: engine.makeClef("G", 2), key: engine.makeKey(0), time: engine.makeTime(4, 4) });
+  const chord = engine.makeChord({
+    id: "chord-hit", position: engine.fraction(0, 4), writtenDuration: quarter,
+    pitches: [engine.makePitch("C", 0, 5), engine.makePitch("E", 0, 5)],
+  });
+  const measure = engine.makeMeasure({ id: "m1", number: "1", attributes, voices: [engine.makeVoice({ id: "v1", number: 1, events: [chord] })] });
+  const score = engine.makeScore({
+    id: "hit-score", instruments: [engine.makeInstrument({ id: "i1", name: "Piano" })],
+    parts: [engine.makePart({ id: "p1", name: "Piano", instrumentId: "i1", staves: [engine.makeStaff({ id: "s1", number: 1, measures: [measure] })] })],
+  });
+  const layout = engine.layoutScore(score);
+  const event = layout.events.find((candidate) => candidate.kind === "chord");
+  const head = event?.noteheads[0];
+  assert.ok(event && head, "the chord should lay out");
+  const hit = engine.hitTest(layout, { x: head.x, y: head.y });
+  assert.equal(hit?.sourceId, "chord-hit-1");
+  assert.equal(hit?.sourceId?.startsWith(`${event.eventId}-`), true);
+  const timeline = engine.buildPlaybackTimeline(score);
+  const cursorMap = engine.buildCursorMap(score, layout, timeline, { partId: "p1", staffNumber: 1 });
+  assert.ok(cursorMap.anchors.length >= 3, "the cursor map must carry measure and event anchors");
+  const atStart = engine.cursorAtTime(cursorMap, 0);
+  assert.equal(atStart?.pageIndex, 0);
+  assert.equal(atStart?.measureNumber, "1");
+  assert.equal(typeof atStart?.x, "number");
+  assert.equal(typeof atStart?.staffTop, "number");
 });
 
 

@@ -121,6 +121,31 @@ export function mountNotationWorkspace(root, handlers = {}) {
   const query = (selector) => root.querySelector(selector);
   const settings = query("[data-editor-settings]");
   const scorePages = query("[data-editor-score-pages]");
+  const scorePointFromEvent = (event) => {
+    if (!scorePages.contains(event.target)) return null;
+    const page = event.target.closest(".writer-editor-score-page");
+    const svg = page?.querySelector("svg");
+    if (!page || !svg) return null;
+    const pages = [...scorePages.querySelectorAll(".writer-editor-score-page")];
+    const pageIndex = pages.indexOf(page);
+    if (pageIndex < 0) return null;
+    const matrix = svg.getScreenCTM?.();
+    if (matrix !== null && matrix !== undefined) {
+      const point = svg.createSVGPoint();
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const local = point.matrixTransform(matrix.inverse());
+      return { pageIndex, x: local.x, y: local.y };
+    }
+    const bounds = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox?.baseVal;
+    if (bounds.width <= 0 || bounds.height <= 0 || viewBox === undefined) return null;
+    return {
+      pageIndex,
+      x: viewBox.x + ((event.clientX - bounds.left) / bounds.width) * viewBox.width,
+      y: viewBox.y + ((event.clientY - bounds.top) / bounds.height) * viewBox.height,
+    };
+  };
 
   root.addEventListener("click", (event) => {
     const back = event.target.closest("[data-editor-header-back]");
@@ -139,6 +164,8 @@ export function mountNotationWorkspace(root, handlers = {}) {
       handlers.onTransport?.(transport.dataset.editorTransport);
       return;
     }
+    const scorePoint = scorePointFromEvent(event);
+    if (scorePoint !== null && handlers.onScoreHit?.(scorePoint) === true) return;
     const measure = event.target.closest("[data-measure-hit]");
     if (measure && scorePages.contains(measure)) {
       const bounds = measure.getBoundingClientRect();

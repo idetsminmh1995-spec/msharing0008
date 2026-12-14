@@ -2455,3 +2455,23 @@ model/layout/SVG, and layout-space `hitTest()` including
 `hitTestChordSymbol()`. A Web host that adds the export button must call
 `renderPageSvg()` and the Writer output plan; it must not add PDF/PNG writing
 to Notation.
+
+## 2026-12-06 — Editor consumes hit-test and cursor-map APIs
+
+`notation-editor.js` now uses the Notation Engine's layout-space `hitTest()`
+instead of deriving selection from DOM rectangles. The Writer workspace
+converts pointer coordinates through the page SVG's `getScreenCTM()` and
+reports `{ pageIndex, x, y }`; the host resolves notes, chord tones, chord
+symbols, empty-measure rests and bare measures. Chord-tone hits select their
+parent chord, so both the selection highlight and edit cursor keep a valid
+source id.
+
+Playback uses `buildCursorMap()` and `cursorAtTime()` for every part/staff.
+The cursor now follows the map's real page, x, staff top/bottom and measure
+number, including repeat and navigation jumps, instead of looking up only the
+last note-on event in the source map.
+
+Verification: Writer workspace **26/26**; the Web Editor browser flow passed
+all of its file-open, view, entry-mode, drum, toolbar, keyboard and Add-bar
+assertions. Cache keys: `writer-notation-workspace.js?v=0dacb287bd12`,
+`notation-editor.js?v=7b1125a8ea13`.

@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=8eb004f34951";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=35c2794ccdca";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=0dacb287bd12";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=4b20d1bc0daf";
 import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
@@ -60,6 +60,7 @@ let insertionRatio = null;
 let insertionYRatio = null;
 let insertionPitch = null;
 let currentLayout = null;
+let cursorMaps = [];
 let editorMode = "note-entry";
 let chordMode = false;
 let lastEntry = null;
@@ -106,78 +107,154 @@ editor = mountNotationWorkspace(workspaceRoot, {
   },
   onEditorControl: (id) => handleEditorControl(id),
   onTransport: (action) => handleTransport(action),
-  onSourceSelect: (sourceId) => {
-    const location = findEventLocation(sourceId);
-    if (editorMode === "note-entry" && location) {
-      const pitch = location.event.kind === "note"
-        ? location.event.pitch
-        : location.event.kind === "chord" ? location.event.pitches?.[0] : null;
-      if (pitch !== null && pitch !== undefined) {
-        const onset = location.event.onsetPosition || timingPosition(0, 1);
-        const next = addTimingPositions(onset, effectiveTimingDuration(location.event.duration, location.event.tuplet));
-        selectedMeasureId = location.measure.id;
-        selectedVoiceId = location.voice.id;
-        selectedVoiceNumber = location.voice.number;
-        selectedSourceId = null;
-        insertionRatio = chordMode ? null : onsetRatio(next, location.measure);
-        insertionYRatio = null;
-        insertionPitch = pitch;
-        insertEvent("note", {
-          measureId: location.measure.id,
-          voiceId: location.voice.id,
-          duration: selectedDuration,
-          ...(chordMode ? { onsetPosition: onset } : {}),
-          step: pitch.step,
-          octave: pitch.octave,
-          alter: pitch.alter,
-        });
-        return;
+  onSourceSelect: (sourceId) => selectSource(sourceId),
+  onMeasureSelect: (selection) => selectMeasure(selection),
+  onScoreHit: (point) => handleScoreHit(point),
+});
+
+function findEventLocation(sourceId) {
+  if (!documentModel || !sourceId) return null;
+  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+    for (const voice of measure.voices) {
+      const event = voice.events.find((candidate) => candidate.id === sourceId
+        || (candidate.kind === "chord" && Array.isArray(candidate.pitches)
+          && candidate.pitches.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)));
+      if (event) {
+        const toneIndex = event.kind === "chord" && event.id !== sourceId
+          ? event.pitches?.findIndex((_, index) => `${event.id}-${index + 1}` === sourceId)
+          : undefined;
+        return { part, staff, measure, voice, event, ...(toneIndex === undefined || toneIndex < 0 ? {} : { toneIndex }) };
       }
     }
-    selectedSourceId = sourceId;
-    insertionRatio = null;
-    insertionYRatio = null;
-    insertionPitch = location?.event.kind === "note" ? location.event.pitch : null;
-    if (location) {
+  }
+  return null;
+}
+
+function findChordSymbolLocation(sourceId) {
+  if (!documentModel || !sourceId) return null;
+  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+    const symbol = measure.chordSymbols?.find((candidate) => candidate.id === sourceId);
+    if (symbol) return { part, staff, measure, symbol };
+  }
+  return null;
+}
+
+function selectChordSymbol(sourceId) {
+  const location = findChordSymbolLocation(sourceId);
+  selectedSourceId = sourceId;
+  insertionRatio = null;
+  insertionYRatio = null;
+  insertionPitch = null;
+  if (location) {
+    selectedMeasureId = location.measure.id;
+    const voice = location.measure.voices[selectedVoiceNumber - 1] ?? location.measure.voices[0];
+    selectedVoiceId = voice?.id ?? null;
+    selectedVoiceNumber = voice?.number ?? 1;
+    status = `Selected chord symbol ${location.symbol.value} in measure ${location.measure.number}.`;
+  } else {
+    status = `Selected score event ${sourceId}.`;
+  }
+  updateWorkspace();
+}
+
+function selectSource(sourceId, hit = {}) {
+  const location = findEventLocation(sourceId);
+  const hitPitch = hit.pitch ?? (location?.toneIndex === undefined ? undefined : location.event.pitches?.[location.toneIndex]);
+  if (editorMode === "note-entry" && location) {
+    const pitch = hitPitch ?? (location.event.kind === "note"
+      ? location.event.pitch
+      : location.event.kind === "chord" ? location.event.pitches?.[0] : null);
+    if (pitch !== null && pitch !== undefined) {
+      const onset = location.event.onsetPosition || timingPosition(0, 1);
+      const next = addTimingPositions(onset, effectiveTimingDuration(location.event.duration, location.event.tuplet));
       selectedMeasureId = location.measure.id;
       selectedVoiceId = location.voice.id;
       selectedVoiceNumber = location.voice.number;
-      status = `Selected ${location.event.kind} in measure ${location.measure.number}.`;
-    } else {
-      status = sourceId ? `Selected score event ${sourceId}.` : status;
-    }
-    updateWorkspace();
-  },
-  onMeasureSelect: ({ measureId, ratio, verticalRatio }) => {
-    const location = findMeasureLocation(measureId);
-    if (!location) return;
-    const voice = location.measure.voices[selectedVoiceNumber - 1] ?? location.measure.voices[0];
-    selectedMeasureId = location.measure.id;
-    selectedVoiceId = voice?.id ?? null;
-    selectedVoiceNumber = voice?.number ?? 1;
-    selectedSourceId = null;
-    insertionRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : null;
-    insertionYRatio = Number.isFinite(verticalRatio) ? Math.max(-3, Math.min(3, verticalRatio)) : null;
-    insertionPitch = null;
-    if (editorMode === "note-entry") {
-      if (voice === undefined) return;
-      const chord = chordMode && lastEntry !== null
-        && lastEntry.measureId === location.measure.id
-        && lastEntry.voiceId === voice.id;
-      if (chord) insertionRatio = lastEntry.ratio;
+      selectedSourceId = null;
+      insertionRatio = chordMode ? null : onsetRatio(next, location.measure);
+      insertionYRatio = null;
+      insertionPitch = pitch;
       insertEvent("note", {
         measureId: location.measure.id,
-        voiceId: voice.id,
+        voiceId: location.voice.id,
         duration: selectedDuration,
-        ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+        ...(chordMode ? { onsetPosition: onset } : {}),
+        step: pitch.step,
+        octave: pitch.octave,
+        alter: pitch.alter,
       });
       return;
     }
-    chordMode = false;
-    status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
-    updateWorkspace();
-  },
-});
+  }
+  selectedSourceId = location?.event.id ?? sourceId;
+  insertionRatio = null;
+  insertionYRatio = null;
+  insertionPitch = hitPitch ?? (location?.event.kind === "note" ? location.event.pitch : null);
+  if (location) {
+    selectedMeasureId = location.measure.id;
+    selectedVoiceId = location.voice.id;
+    selectedVoiceNumber = location.voice.number;
+    status = `Selected ${location.event.kind} in measure ${location.measure.number}.`;
+  } else {
+    status = sourceId ? `Selected score event ${sourceId}.` : status;
+  }
+  updateWorkspace();
+}
+
+function selectMeasure({ measureId, ratio, verticalRatio }) {
+  const location = findMeasureLocation(measureId);
+  if (!location) return;
+  const voice = location.measure.voices[selectedVoiceNumber - 1] ?? location.measure.voices[0];
+  selectedMeasureId = location.measure.id;
+  selectedVoiceId = voice?.id ?? null;
+  selectedVoiceNumber = voice?.number ?? 1;
+  selectedSourceId = null;
+  insertionRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : null;
+  insertionYRatio = Number.isFinite(verticalRatio) ? Math.max(-3, Math.min(3, verticalRatio)) : null;
+  insertionPitch = null;
+  if (editorMode === "note-entry") {
+    if (voice === undefined) return;
+    const chord = chordMode && lastEntry !== null
+      && lastEntry.measureId === location.measure.id
+      && lastEntry.voiceId === voice.id;
+    if (chord) insertionRatio = lastEntry.ratio;
+    insertEvent("note", {
+      measureId: location.measure.id,
+      voiceId: voice.id,
+      duration: selectedDuration,
+      ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+    });
+    return;
+  }
+  chordMode = false;
+  status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
+  updateWorkspace();
+}
+
+function handleScoreHit({ pageIndex, x, y }) {
+  if (currentLayout === null || typeof notationEngine?.hitTest !== "function") return false;
+  const hit = notationEngine.hitTest(currentLayout, { pageIndex, x, y });
+  if (hit === undefined) return false;
+  if (hit.kind === "measure" || (hit.sourceId?.startsWith("measure-rest-") ?? false)) {
+    if (!hit.measureId) return false;
+    selectMeasure({
+      measureId: hit.measureId,
+      ratio: hit.measure.width > 0 ? (x - hit.measure.x) / hit.measure.width : 0,
+      verticalRatio: hit.measure.height > 0 ? (y - hit.measure.y) / hit.measure.height : null,
+    });
+    return true;
+  }
+  if (hit.kind === "chord-symbol") {
+    if (!hit.sourceId) return false;
+    selectChordSymbol(hit.sourceId);
+    return true;
+  }
+  const sourceId = hit.sourceId ?? hit.eventId;
+  if (!sourceId) return false;
+  const pitch = hit.event?.noteheads?.[hit.noteheadIndex ?? 0]?.pitch;
+  selectSource(sourceId, { ...(pitch === undefined ? {} : { pitch }) });
+  return true;
+}
 
 function createId(prefix) {
   const suffix = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -312,17 +389,6 @@ function selectedLocations() {
   return { measures, selectedMeasureId, voices, selectedVoiceId };
 }
 
-function findEventLocation(sourceId) {
-  if (!documentModel || !sourceId) return null;
-  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
-    for (const voice of measure.voices) {
-      const event = voice.events.find((candidate) => candidate.id === sourceId);
-      if (event) return { part, staff, measure, voice, event };
-    }
-  }
-  return null;
-}
-
 function findMeasureLocation(measureId) {
   if (!documentModel || !measureId) return null;
   for (const part of documentModel.parts) for (const staff of part.staves) {
@@ -428,6 +494,15 @@ function renderNotation() {
     });
     scoreSourceMap = rendered.sourceMap;
     currentLayout = rendered.layout;
+    cursorMaps = [];
+    if (typeof notationEngine.buildCursorMap === "function" && typeof notationEngine.buildPlaybackTimeline === "function") {
+      try {
+        const timeline = notationEngine.buildPlaybackTimeline(canonical, playbackSwingOptions());
+        cursorMaps = canonical.parts.flatMap((part) => part.staves.map((staff) => notationEngine.buildCursorMap(canonical, rendered.layout, timeline, { partId: part.id, staffNumber: staff.number })));
+      } catch {
+        cursorMaps = [];
+      }
+    }
     const eventCount = rendered.sourceMap.filter((entry) => !entry.sourceId.startsWith("measure-rest-")).length;
     const pages = view === "continuous"
       ? [{ label: "Continuous notation", svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }), rendered.layout, 0) }]
@@ -472,7 +547,7 @@ function updateWorkspace() {
     canRedo: (history?.future?.length ?? 0) > 0,
   });
   editor.setNotation(renderNotation());
-  if (isPlaying || isPaused) setPlaybackCursor(lastCursorEventId);
+  if (isPlaying || isPaused) setPlaybackCursorAtTime(soundEngine?.positionSeconds ?? 0);
   else if (selectedSourceId !== null) setEditCursor(selectedSourceId);
   else setPlaybackCursor(null);
 }
@@ -974,6 +1049,10 @@ function scheduleSoundPreload() {
   }, 1200);
 }
 
+function playbackSwingOptions() {
+  return swing === "straight" ? {} : { swing: { ratio: swing === "hard" ? 0.75 : 2 / 3, unit: 8 } };
+}
+
 async function playScore() {
   if (!documentModel || !soundEngine || !loadedSoundModel) return;
   try {
@@ -989,7 +1068,7 @@ async function playScore() {
       }, 700);
     }
     soundEngine.stop();
-    const playback = soundEngine.play(documentModel, swing === "straight" ? {} : { swing: { ratio: swing === "hard" ? 0.75 : 2 / 3, unit: 8 } });
+    const playback = soundEngine.play(documentModel, playbackSwingOptions());
     diagnostics = [...diagnostics.filter((item) => item.code !== "SOUND_PLAYBACK_DIAGNOSTIC"), ...playback.diagnostics.map((item) => ({ ...item, code: `SOUND_${item.code}` }))];
     playbackEvents = playback.events;
     cursorEvents = playback.events.filter((item) => item.type === "note-on").sort((left, right) => left.timeSeconds - right.timeSeconds);
@@ -1052,8 +1131,7 @@ function startCursorLoop() {
     const position = soundEngine.positionSeconds;
     if (!isPlaying) return;
     while (cursorIndex + 1 < cursorEvents.length && cursorEvents[cursorIndex + 1].timeSeconds <= position) cursorIndex += 1;
-    const event = cursorEvents[cursorIndex];
-    if (event !== undefined) setPlaybackCursor(event.eventId);
+    setPlaybackCursorAtTime(position, cursorEvents[cursorIndex]);
     if (isPlaying) playbackAnimation = window.requestAnimationFrame(tick);
   };
   playbackAnimation = window.requestAnimationFrame(tick);
@@ -1064,26 +1142,22 @@ function stopCursorLoop() {
   playbackAnimation = null;
 }
 
-function setCursor(eventId, color) {
-  const svgs = [...document.querySelectorAll("[data-editor-score-pages] svg")];
-  const hideAll = () => {
-    for (const svg of svgs) svg.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
-  };
-  if (eventId === null || eventId === undefined) {
-    lastCursorEventId = null;
-    hideAll();
-    return;
-  }
-  const entry = scoreSourceMap.find((item) => item.sourceId === eventId);
-  if (entry === undefined) {
-    hideAll();
-    return;
-  }
-  const svg = svgs[entry.pageIndex ?? 0] ?? svgs[0];
-  if (!svg) return;
-  for (const other of svgs) {
-    if (other !== svg) other.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
-  }
+function sourceMapEntryFor(sourceId) {
+  const direct = scoreSourceMap.find((item) => item.sourceId === sourceId);
+  if (direct !== undefined) return direct;
+  const location = findEventLocation(sourceId);
+  return location === null ? undefined : scoreSourceMap.find((item) => item.sourceId === location.event.id);
+}
+
+function cursorSvgs() {
+  return [...document.querySelectorAll("[data-editor-score-pages] svg")];
+}
+
+function hideCursors(svgs) {
+  for (const svg of svgs) svg.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
+}
+
+function drawCursorOn(svg, { x, staffTop, staffBottom, label }, color) {
   let cursor = svg.querySelector("[data-playback-cursor]");
   if (cursor === null) {
     cursor = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -1092,12 +1166,7 @@ function setCursor(eventId, color) {
     svg.append(cursor);
   }
   cursor.replaceChildren();
-  const shape = notationEngine.computeCursorShape({
-    x: entry.x,
-    staffTop: entry.staffTop ?? entry.y - 4,
-    staffBottom: entry.staffBottom ?? entry.y + 4,
-    label: entry.measureNumber ?? "",
-  });
+  const shape = notationEngine.computeCursorShape({ x, staffTop, staffBottom, label });
   const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
   outline.setAttribute("data-cursor-outline", "");
   outline.setAttribute("d", shape.path);
@@ -1107,22 +1176,79 @@ function setCursor(eventId, color) {
   outline.setAttribute("stroke-linecap", "round");
   outline.setAttribute("stroke-linejoin", "round");
   cursor.append(outline);
-  if ((entry.measureNumber ?? "") !== "") {
-    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    label.setAttribute("data-cursor-label", "");
-    label.setAttribute("x", String(shape.labelX));
-    label.setAttribute("y", String(shape.labelY));
-    label.setAttribute("font-size", String(shape.labelFontSize));
-    label.setAttribute("text-anchor", "middle");
-    label.setAttribute("fill", color);
-    label.setAttribute("fill-opacity", "0.7");
-    label.textContent = entry.measureNumber;
-    cursor.append(label);
+  if (label !== "") {
+    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    text.setAttribute("data-cursor-label", "");
+    text.setAttribute("x", String(shape.labelX));
+    text.setAttribute("y", String(shape.labelY));
+    text.setAttribute("font-size", String(shape.labelFontSize));
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("fill", color);
+    text.setAttribute("fill-opacity", "0.7");
+    text.textContent = label;
+    cursor.append(text);
   }
-  lastCursorEventId = eventId;
   cursor.setAttribute("display", "inline");
 }
 
+function setCursor(eventId, color) {
+  const svgs = cursorSvgs();
+  if (eventId === null || eventId === undefined) {
+    lastCursorEventId = null;
+    hideCursors(svgs);
+    return;
+  }
+  const entry = sourceMapEntryFor(eventId);
+  if (entry === undefined) {
+    hideCursors(svgs);
+    return;
+  }
+  const svg = svgs[entry.pageIndex ?? 0] ?? svgs[0];
+  if (!svg) return;
+  for (const other of svgs) if (other !== svg) hideCursors([other]);
+  drawCursorOn(svg, {
+    x: entry.x,
+    staffTop: entry.staffTop ?? entry.y - 4,
+    staffBottom: entry.staffBottom ?? entry.y + 4,
+    label: entry.measureNumber ?? "",
+  }, color);
+  lastCursorEventId = eventId;
+}
+
+function cursorMapForEvent(event) {
+  const partId = event?.partId;
+  const entry = event?.eventId === undefined ? undefined : sourceMapEntryFor(event.eventId);
+  const staffNumber = event?.staffNumber ?? entry?.staffNumber;
+  return cursorMaps.find((map) => map.partId === partId && map.staffNumber === staffNumber)
+    ?? cursorMaps.find((map) => map.partId === partId)
+    ?? cursorMaps[0];
+}
+
+function setCursorLocation(location, color) {
+  const svgs = cursorSvgs();
+  if (location === undefined) {
+    hideCursors(svgs);
+    return;
+  }
+  const svg = svgs[location.pageIndex ?? 0] ?? svgs[0];
+  if (!svg) return;
+  for (const other of svgs) if (other !== svg) hideCursors([other]);
+  drawCursorOn(svg, {
+    x: location.x,
+    staffTop: location.staffTop,
+    staffBottom: location.staffBottom,
+    label: location.measureNumber ?? "",
+  }, color);
+}
+
+function setPlaybackCursorAtTime(seconds, event) {
+  if (cursorMaps.length === 0 || typeof notationEngine.cursorAtTime !== "function") {
+    if (event?.eventId) setPlaybackCursor(event.eventId);
+    return;
+  }
+  const map = cursorMapForEvent(event);
+  setCursorLocation(map === undefined ? undefined : notationEngine.cursorAtTime(map, Math.max(0, seconds)), themeCursorColor());
+}
 function themeCursorColor() {
   const value = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   return value === "" ? "#FF0006" : value;
