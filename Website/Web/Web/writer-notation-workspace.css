@@ -47,3 +47,6 @@
   .writer-editor-header__control { width: 29px; height: 30px; flex-basis: 29px; }
   .writer-editor-score-surface { padding-inline: 10px; }
 }
+.writer-editor-export__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.writer-editor-export__actions button { min-height: 36px; border: 1px solid var(--header-border); border-radius: 6px; color: var(--ink); background: var(--page); font: inherit; font-weight: 650; cursor: pointer; }
+.writer-editor-export__actions button:hover { background: var(--surface-muted); }

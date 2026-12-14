@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -76,6 +76,9 @@ try {
     pending.set(current, resolve);
     socket.send(JSON.stringify({ id: current, method, params }));
   });
+  const downloadPath = `/tmp/notation-export-${process.pid}`;
+  await mkdir(downloadPath, { recursive: true });
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath });
   const evaluate = async (expression) => {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.result?.exceptionDetails) throw new Error(JSON.stringify(result.result.exceptionDetails));
@@ -508,6 +511,41 @@ try {
     const afterRedo = await read();
     return { before, afterUp, afterUndo, afterRedo, undoTitle, redoTitle };
   })();
+  const exportFlow = await (async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const waitForDownload = async (extension) => {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const names = await readdir(downloadPath).catch(() => []);
+        const name = names.find((candidate) => candidate.endsWith(extension));
+        if (name !== undefined) {
+          const path = join(downloadPath, name);
+          if ((await stat(path)).size > 0) return path;
+        }
+        await wait(100);
+      }
+      throw new Error(`No ${extension} download appeared`);
+    };
+    const status = () => evaluate(`document.querySelector('[data-editor-status]')?.textContent ?? ''`);
+    await evaluate(`document.querySelector('[data-editor-control="export"]').click()`);
+    await wait(80);
+    const dialogOpen = await evaluate(`document.querySelector('[data-editor-export]')?.open === true`);
+    await evaluate(`document.querySelector('[data-editor-export-format="musicxml"]').click()`);
+    const musicXmlPath = await waitForDownload('.musicxml');
+    const musicXmlStatus = await status();
+    const musicXmlText = await readFile(musicXmlPath, 'utf8');
+    await evaluate(`document.querySelector('[data-editor-control="export"]').click()`);
+    await wait(80);
+    await evaluate(`document.querySelector('[data-editor-export-format="midi"]').click()`);
+    const midiPath = await waitForDownload('.mid');
+    const midiHeader = (await readFile(midiPath)).subarray(0, 4).toString('ascii');
+    await evaluate(`document.querySelector('[data-editor-control="export"]').click()`);
+    await wait(80);
+    await evaluate(`document.querySelector('[data-editor-export-format="png"]').click()`);
+    const pngPath = await waitForDownload('.png');
+    const pngSignature = (await readFile(pngPath)).subarray(0, 8).toString('hex');
+    const pngStatus = await status();
+    return { dialogOpen, musicXmlStatus, musicXmlText, midiHeader, pngSignature, pngStatus };
+  })();
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
   assert.equal(editorFlow.selected.events.length, 0, 'select mode must select the bar without writing a note');
   assert.equal(editorFlow.selected.selected, 1, 'select mode must highlight one whole bar');
@@ -533,6 +571,12 @@ try {
   assert.deepEqual(transposeHistory.afterRedo, transposeHistory.afterUp, 'Redo must restore the transposed pitches');
   assert.match(transposeHistory.undoTitle, /transpose up 1 semitone/i, 'Undo must name the transposed edit');
   assert.match(transposeHistory.redoTitle, /transpose up 1 semitone/i, 'Redo must name the transposed edit');
+  assert.equal(exportFlow.dialogOpen, true, 'the Export button must open the export menu');
+  assert.match(exportFlow.musicXmlStatus, /MusicXML downloaded/, 'MusicXML export must report its download');
+  assert.match(exportFlow.musicXmlText, /<score-partwise/, 'MusicXML export must write a score-partwise document');
+  assert.equal(exportFlow.midiHeader, 'MThd', 'MIDI export must write a standard MIDI header');
+  assert.equal(exportFlow.pngSignature, '89504e470d0a1a0a', 'PNG export must write a PNG file');
+  assert.match(exportFlow.pngStatus, /Downloaded \d+ PNG page/, 'PNG export must report its downloaded pages');
   assert.equal(entryModes.selectState.select, 'true', 'Select mode must be the only active mode');
   assert.equal(entryModes.selectState.noteEntry, 'false', 'Select mode must release Note Entry mode');
   assert.equal(entryModes.selectState.duration, 'false', 'Select mode must not keep a Note Entry duration active');
@@ -550,7 +594,7 @@ try {
   assert.equal(entryModes.afterSelect.select, 'true', 'Select mode must be active after leaving Chord mode');
   assert.equal(entryModes.afterSelect.noteEntry, 'false', 'Select mode must still release Note Entry mode');
   assert.equal(entryModes.afterSelect.chord, 'false', 'Select mode must release Chord mode');
-  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes, keyboardEntry, transposeHistory, addBarPointer }, null, 2));
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes, keyboardEntry, transposeHistory, exportFlow, addBarPointer }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

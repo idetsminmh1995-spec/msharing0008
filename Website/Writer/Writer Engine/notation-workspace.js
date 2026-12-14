@@ -36,13 +36,14 @@ const HEADER_CONTROLS = [
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
   { id: "transpose-down", label: "Transpose down one semitone", glyph: editorSvg(`<path d="M12 4v16m-5-5 5 5 5-5" ${editorStroke}/>`), action: "transpose-down" },
   { id: "transpose-up", label: "Transpose up one semitone", glyph: editorSvg(`<path d="M12 20V4m-5 5 5-5 5 5" ${editorStroke}/>`), action: "transpose-up" },
+  { id: "export", label: "Export score", glyph: editorSvg(`<path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" ${editorStroke}/>`), action: "export" },
   { id: "undo", label: "Undo last edit", glyph: editorSvg(`<path d="M9.5 7 5 11.5 9.5 16" ${editorStroke}/><path d="M5 11.5h8.2a5.3 5.3 0 0 1 0 10.6H9" ${editorStroke}/>`), action: "undo" },
   { id: "redo", label: "Redo last edit", glyph: editorSvg(`<path d="m14.5 7 4.5 4.5-4.5 4.5" ${editorStroke}/><path d="M19 11.5h-8.2a5.3 5.3 0 0 0 0 10.6H15" ${editorStroke}/>`), action: "redo" },
   { id: "view-page", label: "Page view", glyph: editorSvg(`<path d="M6 3.5h8l4 4v13H6Z" ${editorStroke}/><path d="M14 3.5v4h4M9 12h6M9 15h6" ${editorStroke}/>`), view: "page" },
   { id: "view-continuous", label: "Continuous view", glyph: editorSvg(`<path d="M4 8h16M4 12h16M4 16h16" ${editorStroke}/>`), view: "continuous" },
 ];
 
-const HEADER_GROUP_SIZES = [4, 9, 5, 2, 4, 4, 3, 2, 2];
+const HEADER_GROUP_SIZES = [4, 9, 5, 2, 4, 4, 4, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;
@@ -95,6 +96,18 @@ export function createNotationWorkspaceMarkup() {
             <button class="writer-editor-header__settings-close" type="submit">Done</button>
           </form>
         </dialog>
+        <dialog class="writer-editor-header__settings writer-editor-export" data-editor-export aria-labelledby="writer-editor-export-title">
+          <form method="dialog">
+            <h2 id="writer-editor-export-title">Export score</h2>
+            <div class="writer-editor-export__actions">
+              <button type="button" data-editor-export-format="musicxml">MusicXML</button>
+              <button type="button" data-editor-export-format="midi">MIDI</button>
+              <button type="button" data-editor-export-format="pdf">PDF</button>
+              <button type="button" data-editor-export-format="png">PNG</button>
+            </div>
+            <button class="writer-editor-header__settings-close" type="submit">Close</button>
+          </form>
+        </dialog>
       </header>
       <section class="writer-editor-score-surface" data-editor-score-surface aria-label="Notation Engine score display">
         <div class="writer-editor-score-pages" data-editor-score-pages></div>
@@ -122,6 +135,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
   root.innerHTML = createNotationWorkspaceMarkup();
   const query = (selector) => root.querySelector(selector);
   const settings = query("[data-editor-settings]");
+  const exportDialog = query("[data-editor-export]");
   const scorePages = query("[data-editor-score-pages]");
   const scorePointFromEvent = (event) => {
     if (!scorePages.contains(event.target)) return null;
@@ -155,9 +169,16 @@ export function mountNotationWorkspace(root, handlers = {}) {
       handlers.onBack?.();
       return;
     }
+    const exportFormat = event.target.closest("[data-editor-export-format]");
+    if (exportFormat && root.contains(exportFormat)) {
+      exportDialog.close();
+      handlers.onExport?.(exportFormat.dataset.editorExportFormat);
+      return;
+    }
     const button = event.target.closest("[data-editor-control]");
     if (!button || !root.contains(button)) return;
     if (button.dataset.editorControl === "settings") settings.showModal();
+    if (button.dataset.editorControl === "export") exportDialog.showModal();
     handlers.onEditorControl?.(button.dataset.editorControl);
   });
   root.addEventListener("click", (event) => {

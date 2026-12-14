@@ -596,3 +596,36 @@ Cache keys: `notation-editor.js?v=f655caf2e44b`,
 `writer-notation-workspace.js?v=b87fd9e1f8cd`,
 `writer-score-adapter.js?v=f0a662080e88`,
 `writer-history.js?v=4d81ca8c29d3`.
+
+## 2026-12-06 — Editor export menu: MusicXML, MIDI, PDF and PNG
+
+The Editor Header now has an **Export** control after Transpose. It opens a
+dialog with four actions:
+
+- **MusicXML** downloads `exportMusicXml()` text as
+  `application/vnd.recordare.musicxml+xml`.
+- **MIDI** downloads `exportMidi()` bytes as `audio/midi`.
+- **PDF** builds an A4 export plan from the Engine-rendered page SVGs and
+  sends `buildPrintDocument()` to a hidden print iframe, where the browser's
+  print dialog writes the PDF.
+- **PNG** builds the same plan and rasterizes each page SVG onto a 2x canvas,
+  then downloads the PNG pages.
+
+`output.js` is published byte-identically as
+`Website/Web/Web/writer-output.js`; the Writer mirror test now covers it. The
+host converts the current Writer document to canonical before every export,
+so export follows the same model the editor draws. Errors and diagnostics are
+shown in the Header status instead of failing silently.
+
+Verification: Writer suite **29/29**. The Editor browser flow downloaded a
+MusicXML document beginning `<score-partwise`, a MIDI file beginning `MThd`,
+and a PNG beginning `89504e470d0a1a0a`; the PNG status read
+`Downloaded 1 PNG page.` The PDF path is covered by the A4 print-document
+test and the host contract.
+
+Cache keys: `notation-editor.js?v=22c2ed87673f`,
+`writer-notation-workspace.js?v=c1b3761a9753`,
+`writer-notation-workspace.css?v=db59e2c29ef1`,
+`writer-score-adapter.js?v=f0a662080e88`,
+`writer-history.js?v=4d81ca8c29d3`,
+`writer-output.js?v=a15a52ed52e3`.

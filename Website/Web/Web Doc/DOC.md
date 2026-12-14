@@ -2498,3 +2498,25 @@ Cache keys: `notation-editor.js?v=f655caf2e44b`,
 `writer-notation-workspace.js?v=b87fd9e1f8cd`,
 `writer-score-adapter.js?v=f0a662080e88`,
 `writer-history.js?v=4d81ca8c29d3`.
+
+## 2026-12-06 — Editor export menu
+
+The Editor Header Export control opens MusicXML, MIDI, PDF and PNG actions.
+MusicXML and MIDI come from the Notation Engine's `exportMusicXml()` /
+`exportMidi()` on the canonical score. PDF and PNG use the Writer output plan:
+`createExportPlan()` builds A4 pages from `renderScore()` /
+`renderPageSvg()`, PDF goes through `buildPrintDocument()` in a hidden print
+iframe, and PNG rasterizes each page SVG to a 2x canvas before downloading.
+`writer-output.js` is the published mirror of Writer `output.js`.
+
+The export menu reports its result in the Header status and keeps Engine
+diagnostics visible. Browser verification downloaded MusicXML
+(`<score-partwise`), MIDI (`MThd`) and PNG (`89504e470d0a1a0a`) files; the PDF
+print document is covered by the Writer output test.
+
+Cache keys: `notation-editor.js?v=22c2ed87673f`,
+`writer-notation-workspace.js?v=c1b3761a9753`,
+`writer-notation-workspace.css?v=db59e2c29ef1`,
+`writer-score-adapter.js?v=f0a662080e88`,
+`writer-history.js?v=4d81ca8c29d3`,
+`writer-output.js?v=a15a52ed52e3`.

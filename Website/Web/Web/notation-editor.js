@@ -14,9 +14,10 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=8eb004f34951";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=b87fd9e1f8cd";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=c1b3761a9753";
 import { WriterHistory } from "./writer-history.js?v=4d81ca8c29d3";
 import { toCanonicalScore, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
+import { buildPrintDocument, createExportPlan, exportFileName } from "./writer-output.js?v=a15a52ed52e3";
 import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
@@ -104,6 +105,7 @@ editor = mountNotationWorkspace(workspaceRoot, {
     updateWorkspace();
   },
   onEditorControl: (id) => handleEditorControl(id),
+  onExport: (format) => exportScore(format),
   onTransport: (action) => handleTransport(action),
   onSourceSelect: (sourceId) => selectSource(sourceId),
   onMeasureSelect: (selection) => selectMeasure(selection),
@@ -636,6 +638,170 @@ function transposeScore(semitones) {
   status = `Transposed ${semitones > 0 ? "up" : "down"} ${Math.abs(semitones)} semitone${Math.abs(semitones) === 1 ? "" : "s"} through the Notation Engine.`;
   persistDraft();
   render();
+}
+
+function exportStem() {
+  return exportFileName(documentModel?.title ?? "Score", "pdf").replace(/\.pdf$/, "");
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadExportData(data, fileName, type) {
+  downloadBlob(new Blob([data], { type }), fileName);
+}
+
+function exportCanonicalScore() {
+  if (!documentModel) return null;
+  return toCanonicalScore(documentModel, notationEngine, { composer });
+}
+
+function exportMusicXmlFile() {
+  const canonical = exportCanonicalScore();
+  if (canonical === null) return;
+  const result = notationEngine.exportMusicXml(canonical);
+  diagnostics = [...(result.diagnostics ?? [])];
+  if (typeof result.text !== "string") {
+    status = diagnostics.find((item) => item.severity === "error")?.message ?? "The Notation Engine could not write MusicXML.";
+    updateWorkspace();
+    return;
+  }
+  downloadExportData(result.text, `${exportStem()}.musicxml`, "application/vnd.recordare.musicxml+xml");
+  status = "MusicXML downloaded through the Notation Engine.";
+  updateWorkspace();
+}
+
+function exportMidiFile() {
+  const canonical = exportCanonicalScore();
+  if (canonical === null) return;
+  const result = notationEngine.exportMidi(canonical);
+  diagnostics = [...(result.diagnostics ?? [])];
+  if (!(result.bytes instanceof Uint8Array)) {
+    status = diagnostics.find((item) => item.severity === "error")?.message ?? "The Notation Engine could not write MIDI.";
+    updateWorkspace();
+    return;
+  }
+  downloadExportData(result.bytes, `${exportStem()}.mid`, "audio/midi");
+  status = "MIDI downloaded through the Notation Engine.";
+  updateWorkspace();
+}
+
+function exportRenderedPages() {
+  const canonical = exportCanonicalScore();
+  if (canonical === null) throw new Error("Create or open a score before exporting.");
+  const rendered = notationEngine.renderScore(canonical, {
+    glyphs: glyphLibrary,
+    title: documentModel.title,
+    layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT, layoutMode: "page" },
+    measureHitTargets: false,
+  });
+  return rendered.layout.pages.map((page) => ({
+    index: page.index,
+    width: page.width,
+    height: page.height,
+    svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: false }),
+  }));
+}
+
+function printExportDocument(html) {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;";
+  frame.srcdoc = html;
+  frame.addEventListener("load", () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } finally {
+      setTimeout(() => frame.remove(), 1500);
+    }
+  }, { once: true });
+  document.body.append(frame);
+}
+
+function exportPdfFile() {
+  const pages = exportRenderedPages();
+  const plan = createExportPlan(pages, { format: "pdf", title: documentModel.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
+  printExportDocument(buildPrintDocument(plan));
+  diagnostics = [];
+  status = "PDF print dialog opened for the current score.";
+  updateWorkspace();
+}
+
+function rasterizeExportPage(page, scale) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([page.svg], { type: "image/svg+xml" }));
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(page.width * scale));
+      canvas.height = Math.max(1, Math.round(page.height * scale));
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        reject(new Error("This browser could not create a PNG canvas."));
+        return;
+      }
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (blob === null) {
+          reject(new Error("This browser could not encode the PNG page."));
+          return;
+        }
+        downloadBlob(blob, page.fileName);
+        resolve();
+      }, "image/png");
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("The rendered page could not be rasterized."));
+    };
+    image.src = url;
+  });
+}
+
+async function exportPngFiles() {
+  try {
+    const pages = exportRenderedPages();
+    const plan = createExportPlan(pages, { format: "png", title: documentModel.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
+    for (const page of plan.pages) await rasterizeExportPage(page, plan.scale);
+    diagnostics = [];
+    status = `Downloaded ${plan.pages.length} PNG page${plan.pages.length === 1 ? "" : "s"}.`;
+  } catch (error) {
+    diagnostics = [{ code: "PNG_EXPORT_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }];
+    status = diagnostics[0].message;
+  }
+  updateWorkspace();
+}
+
+function exportScore(format) {
+  if (!documentModel) {
+    status = "Create or open a score before exporting.";
+    updateWorkspace();
+    return;
+  }
+  try {
+    if (format === "musicxml") return exportMusicXmlFile();
+    if (format === "midi") return exportMidiFile();
+    if (format === "pdf") return exportPdfFile();
+    if (format === "png") return exportPngFiles();
+  } catch (error) {
+    diagnostics = [{ code: "EXPORT_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }];
+    status = diagnostics[0].message;
+    updateWorkspace();
+  }
 }
 
 function nextMeasureTarget(target) {
