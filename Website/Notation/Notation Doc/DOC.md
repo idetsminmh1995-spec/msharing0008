@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **423/423** Engine
-tests; published browser bundle `notation-engine-public.js?v=32efc44848de`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **424/424** Engine
+tests; published browser bundle `notation-engine-public.js?v=96bf97f17e37`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,10 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **A TAB staff draws no key signature (2026-12-06).** The tablature display
+  now suppresses the key block while still drawing the TAB clef and the time
+  signature. `layout.test.mjs` uses a two-sharp key and asserts zero `key`
+  symbols with the `time` symbols still present.
 - **Parenthesized accidentals clear the notehead (2026-12-06).** The right
   parenthesis is 1.344 spaces from the accidental's origin, so the old 1.3-space
   accidental offset put its ink 0.044 spaces inside the notehead. Cautionary,

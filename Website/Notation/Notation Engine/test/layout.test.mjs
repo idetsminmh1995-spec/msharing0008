@@ -683,6 +683,20 @@ test("a TAB note sits on its string and draws its fret number", () => {
   assert.ok(Math.abs(event.noteheads[0].y - result.staves[0].y) < 0.001);
 });
 
+test("a TAB staff draws its time signature but no key signature", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(2), time: makeTime(4, 4) });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: tabAttributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3 }),
+    ] })],
+  });
+  const tabStaff = makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] });
+  const result = layoutScore(makeScore({ id: "tab-key", parts: [makePart({ id: "p1", name: "Guitar", staves: [tabStaff] })] }));
+  assert.equal(result.symbols.filter((symbol) => symbol.kind === "key").length, 0, "TAB has no key signature");
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "time"), "the time signature still shows");
+});
+
 test("TAB rhythm sits below the staff and a tied fret is marked", () => {
   const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
   const measure = makeMeasure({

@@ -18200,7 +18200,7 @@ var MSharingNotationEngine = (() => {
               symbolX += metrics(glyphName).advanceWidth + 0.5;
             }
           }
-          if (keyChanged && key !== void 0) {
+          if (keyChanged && key !== void 0 && entry.display !== "tab") {
             if (previousKey !== void 0) {
               for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
                 const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;

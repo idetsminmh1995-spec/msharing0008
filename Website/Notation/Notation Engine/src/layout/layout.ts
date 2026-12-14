@@ -857,7 +857,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           }
         }
-        if (keyChanged && key !== undefined) {
+        if (keyChanged && key !== undefined && entry.display !== "tab") {
           if (previousKey !== undefined) {
             for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
               const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;
