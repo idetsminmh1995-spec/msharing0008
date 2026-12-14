@@ -177,6 +177,19 @@ test("MEI reads a multi-measure rest", () => {
   assert.equal(measure.multiMeasureRest, 4);
 });
 
+test("MuseScore chords without a Tremolo element do not gain a tremolo", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Rest><durationType>quarter</durationType></Rest></voice></Measure></Staff></Score></museScore>`;
+  const events = readMuseScore(source).score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].tremolo, undefined);
+  assert.equal(events[1].tremolo, undefined);
+});
+
+test("MuseScore Tremolo without a subtype is not invented", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Tremolo/><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const event = readMuseScore(source).score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.tremolo, undefined);
+});
+
 test("MuseScore reads arpeggio and single tremolo", () => {
   const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Arpeggio><subtype>2</subtype></Arpeggio><Tremolo><subtype>2</subtype></Tremolo><Note><pitch>60</pitch><tpc>14</tpc></Note><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
   const result = readMuseScore(source);

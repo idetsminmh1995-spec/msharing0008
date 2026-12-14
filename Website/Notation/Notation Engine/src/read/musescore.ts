@@ -236,9 +236,12 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
   const arpeggioValue = arpeggio === undefined ? undefined : { direction: arpeggioSubtype === "2" || arpeggioSubtype === "5" ? "down" as const : "up" as const };
   const tremolo = child(element, "Tremolo");
-  const tremoloSubtype = Number(textOf(child(tremolo, "subtype")));
+  const tremoloSubtypeText = textOf(child(tremolo, "subtype"));
+  const tremoloSubtype = tremoloSubtypeText.length === 0 ? Number.NaN : Number(tremoloSubtypeText);
   const tremoloMarks = tremoloSubtype === 6 ? 3 : tremoloSubtype + 1;
-  const tremoloValue = Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" as const } : undefined;
+  const tremoloValue = tremolo !== undefined && Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6
+    ? { marks: tremoloMarks, type: "single" as const }
+    : undefined;
   const glissando = notes.map(parseGlissando).find((value) => value !== undefined);
   if (pitches.length === 1) {
     return makeNote({

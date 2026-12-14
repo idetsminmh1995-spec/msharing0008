@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **410/410** Engine
-tests; published browser bundle `notation-engine-public.js?v=4a4bc5ae7bdd`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **412/412** Engine
+tests; published browser bundle `notation-engine-public.js?v=cfec7c1f7775`.
 
 ## Responsibilities and boundary
 
@@ -85,6 +85,13 @@ round-trip adapter checks.
   `ScoreHistory`, no transpose command and no editor undo stack.
 - Accuracy beyond the declared scope is tracked in Plan §8. A green unit suite
   and deterministic SVG do not by themselves prove musical accuracy.
+
+## Verified fixes
+
+- **MuseScore tremolo is presence-checked (2026-12-06).** A `.mscx`
+  `<Chord>` gets `tremolo` only when its `<Tremolo>` child exists and carries
+  an integer subtype 0-6. A missing `<Tremolo>` and a `<Tremolo>` without a
+  subtype now stay untremoloed; `read-formats.test.mjs` covers both.
 
 ## Documents
 

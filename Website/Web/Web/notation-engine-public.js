@@ -22498,9 +22498,10 @@ var MSharingNotationEngine = (() => {
     const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
     const arpeggioValue = arpeggio === void 0 ? void 0 : { direction: arpeggioSubtype === "2" || arpeggioSubtype === "5" ? "down" : "up" };
     const tremolo = child(element2, "Tremolo");
-    const tremoloSubtype = Number(textOf(child(tremolo, "subtype")));
+    const tremoloSubtypeText = textOf(child(tremolo, "subtype"));
+    const tremoloSubtype = tremoloSubtypeText.length === 0 ? Number.NaN : Number(tremoloSubtypeText);
     const tremoloMarks = tremoloSubtype === 6 ? 3 : tremoloSubtype + 1;
-    const tremoloValue = Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" } : void 0;
+    const tremoloValue = tremolo !== void 0 && Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" } : void 0;
     const glissando = notes.map(parseGlissando).find((value) => value !== void 0);
     if (pitches.length === 1) {
       return makeNote({
