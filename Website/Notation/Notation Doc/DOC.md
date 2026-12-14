@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **430/430** Engine
-tests; published browser bundle `notation-engine-public.js?v=9ec2a949097a`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **433/433** Engine
+tests; published browser bundle `notation-engine-public.js?v=d28c5b1c5d0b`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 410 tests
+npm run verify       # typecheck + build + browser bundle + 433 tests
 npm run release:check
 ```
 
@@ -88,6 +88,17 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **MuseScore navigation, instrument changes and cross-staff beams
+  (2026-12-06).** `<Marker>` labels (segno/coda/fine) and `<Jump>` text
+  (D.C./D.S./To Coda/Fine) become `NavigationControl`s; D.S. and To Coda are
+  resolved to the first segno/coda measure, so `buildPlaybackTimeline()` and
+  the SVG navigations both use the score's own targets. `<InstrumentChange>`
+  declarations become score instruments and measure changes, with a visible
+  text direction and playback `instrumentChanges` / per-note `instrumentId`.
+  `<staffMove>` moves an event to the target staff in a separate voice while
+  carrying `beamVoice`, so the existing cross-staff beam pass joins the two
+  staves without creating a `VOICE_OVERLAP`. `read-formats.test.mjs` covers
+  each path and the MuseScore corpus still validates cleanly.
 - **Guitar Pro drum notation, alternate endings and chord diagrams
   (2026-12-06).** A percussion track's note value is now read as a General
   MIDI kit key: `drumDisplayFor()` supplies the written pitch, notehead and

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { layoutScore, midiToScore, midiToScoreWithDiagnostics, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
+import { buildPlaybackTimeline, layoutScore, midiToScore, midiToScoreWithDiagnostics, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
 
 const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
 const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
@@ -584,6 +584,57 @@ test("MuseScore reads repeat barlines, voltas, chord symbols and ornaments", () 
   assert.deepEqual(measures[1].barlines?.find((barline) => barline.endings !== undefined)?.endings, [{ number: "1", type: "stop" }]);
   assert.equal(measures[0].chordSymbols?.[0].value, "Cmaj7");
   assert.deepEqual(measures[0].voices[0].events[0].ornaments, ["trill"]);
+});
+
+test("MuseScore reads segno, coda, jumps and fine with resolved targets", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1">
+    <Measure number="1"><Marker><label>segno</label><text><sym>segno</sym></text></Marker><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>
+    <Measure number="2"><voice><Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice></Measure>
+    <Measure number="3"><Jump><jumpTo>segno</jumpTo><text>D.S.</text></Jump><voice><Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure>
+    <Measure number="4"><Marker><label>coda</label><text><sym>coda</sym></text></Marker><Marker><label>fine</label><text>Fine</text></Marker><voice><Chord><durationType>whole</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord></voice></Measure>
+  </Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].navigation?.map((control) => control.kind), ["segno"]);
+  assert.deepEqual(measures[2].navigation?.map((control) => [control.kind, control.targetId]), [["dal-segno", measures[0].id]]);
+  assert.deepEqual(measures[3].navigation?.map((control) => control.kind), ["coda", "fine"]);
+  assert.deepEqual(buildPlaybackTimeline(result.score).jumps?.map((jump) => [jump.kind, jump.toMeasureIndex]), [["dal-segno", 0]]);
+  assert.ok(layoutScore(result.score).navigations.some((navigation) => navigation.kind === "segno"));
+});
+
+test("MuseScore instrument changes reach score instruments and playback notes", () => {
+  const source = `<museScore version="4.0"><Score>
+    <Part><Staff id="1"/><trackName>Clarinet</trackName><Instrument><trackName>Clarinet</trackName><Channel><program value="71"/><channel>0</channel></Channel></Instrument></Part>
+    <Staff id="1">
+      <Measure number="1"><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>
+      <Measure number="2"><InstrumentChange><Instrument><trackName>Flute</trackName><Channel><program value="73"/><channel>2</channel></Channel></Instrument><text>Flute</text></InstrumentChange><voice><Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice></Measure>
+    </Staff>
+  </Score></museScore>`;
+  const result = readMuseScore(source);
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.deepEqual(result.score.instruments.map((instrument) => [instrument.name, instrument.midiProgram, instrument.midiChannel]), [["Clarinet", 71, 0], ["Flute", 73, 2]]);
+  assert.deepEqual(measures[1].instrumentChanges?.map((change) => [change.name, change.midiProgram]), [["Flute", 73]]);
+  assert.deepEqual(measures[1].directions?.map((direction) => [direction.kind, direction.value]), [["text", "Flute"]]);
+  const timeline = buildPlaybackTimeline(result.score);
+  assert.deepEqual(timeline.instrumentChanges?.map((change) => [change.name, change.tick]), [["Flute", 3840]]);
+  assert.equal(timeline.notes[1].instrumentId, measures[1].instrumentChanges?.[0].instrumentId);
+});
+
+test("MuseScore staffMove auto-beams the moved event across staves", () => {
+  const source = `<museScore version="4.0"><Score>
+    <Part><Staff id="1"/><Staff id="2"/><trackName>Piano</trackName><Instrument><trackName>Piano</trackName><Channel><program value="0"/><channel>0</channel></Channel></Instrument></Part>
+    <Staff id="1"><Measure number="1"><voice>
+      <Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><staffMove>1</staffMove><durationType>eighth</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord>
+    </voice></Measure></Staff>
+    <Staff id="2"><Measure number="1"><voice><Rest><durationType>whole</durationType></Rest></voice></Measure></Staff>
+  </Score></museScore>`;
+  const result = readMuseScore(source);
+  const staves = result.score.parts[0].staves;
+  assert.deepEqual(staves[0].measures[0].voices[0].events.map((event) => event.id), ["mscx-s1-m1-v1-e1"]);
+  assert.deepEqual(staves[1].measures[0].voices.flatMap((voice) => voice.events).map((event) => event.id), ["mscx-s2-m1-v1-e1", "mscx-s1-m1-v1-e2"]);
+  const layout = layoutScore(result.score);
+  assert.deepEqual(layout.beams.map((beam) => beam.eventIds), [["mscx-s1-m1-v1-e1", "mscx-s1-m1-v1-e2"]]);
 });
 
 test("MuseScore reads text-line and trill spanners", () => {

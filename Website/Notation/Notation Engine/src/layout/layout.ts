@@ -1405,13 +1405,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const eventDrumLike = entry.percussion || (event.kind === "note" && event.notehead === "x");
             if (event.beam !== undefined && !eventDrumLike) {
               const [beamNumber = "1", beamState = ""] = event.beam.split(":");
-              const baseKey = `${entry.partId}:${voice.number}:${measureIndex}:${beamNumber}`;
+              const beamVoice = event.beamVoice ?? voice.number;
+              const baseKey = `${entry.partId}:${beamVoice}:${measureIndex}:${beamNumber}`;
               let group = beamGroupState.get(baseKey);
               if (beamState === "begin" || group === undefined || group.closed) {
                 group = { serial: (group?.serial ?? 0) + 1, closed: false };
                 beamGroupState.set(baseKey, group);
               }
-              const beamKey = `${entry.partId}:${entry.staffNumber}:${voice.number}:${measureIndex}:${beamNumber}:${group.serial}`;
+              const beamKey = `${entry.partId}:${entry.staffNumber}:${beamVoice}:${measureIndex}:${beamNumber}:${group.serial}`;
               const bucket = beamBuckets.get(beamKey) ?? [];
               bucket.push(event.id);
               beamBuckets.set(beamKey, bucket);
@@ -1471,7 +1472,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const autoBeamGroups: string[][] = [];
   const byVoice = new Map<string, EventRecord[]>();
   for (const record of eventModels.values()) {
-    const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+    const ownerStaff = record.event.beamStaff ?? record.staffNumber;
+    const ownerVoice = record.event.beamVoice ?? record.voiceNumber;
+    const key = `${record.partId}:${ownerStaff}:${ownerVoice}:${record.measureIndex}`;
     const list = byVoice.get(key) ?? [];
     list.push(record);
     byVoice.set(key, list);

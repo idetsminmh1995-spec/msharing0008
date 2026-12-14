@@ -36,6 +36,8 @@ export interface PlaybackNote {
   readonly percussion: boolean;
   readonly midiNote: number;
   readonly tieGroup?: string;
+  /** Set when an instrument change is active for this event. */
+  readonly instrumentId?: string;
 }
 
 export interface PlaybackTrack {
@@ -62,6 +64,17 @@ export interface TimeSignatureEvent {
 export interface KeySignatureEvent {
   readonly tick: number;
   readonly key: KeySignature;
+}
+
+export interface PlaybackInstrumentChange {
+  readonly id: string;
+  readonly partId: string;
+  readonly tick: number;
+  readonly instrumentId: string;
+  readonly name: string;
+  readonly midiProgram?: number;
+  readonly midiChannel?: number;
+  readonly percussion?: boolean;
 }
 
 export interface PlaybackPerformanceEvent {
@@ -125,6 +138,7 @@ export interface PlaybackTimeline {
   readonly jumps?: readonly PlaybackJump[];
   readonly performanceEvents: readonly PlaybackPerformanceEvent[];
   readonly techniqueEvents?: readonly PlaybackTechniqueEvent[];
+  readonly instrumentChanges?: readonly PlaybackInstrumentChange[];
   readonly tracks: readonly PlaybackTrack[];
   readonly notes: readonly PlaybackNote[];
   readonly diagnostics: readonly Diagnostic[];

@@ -3,7 +3,7 @@ import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type { StaffDisplay } from "./model.js";
 import type {
-  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordFrame, ChordFrameNote, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
+  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordFrame, ChordFrameNote, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, InstrumentChange, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, StringSetup, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -143,6 +143,7 @@ export interface NoteInput {
   readonly graceSlash?: boolean;
   readonly string?: number;
   readonly fret?: number;
+  readonly staffMove?: number;
 }
 
 export function makeNote(input: NoteInput): NoteEvent {
@@ -181,10 +182,11 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.noteSize === undefined ? {} : { noteSize: input.noteSize }),
     ...(input.string === undefined ? {} : { string: input.string }),
     ...(input.fret === undefined ? {} : { fret: input.fret }),
+    ...(input.staffMove === undefined ? {} : { staffMove: input.staffMove }),
   };
 }
 
-export function makeRest(input: { readonly id: string; readonly position: Fraction; readonly writtenDuration: WrittenDuration; readonly displayPitch?: Pitch }): RestEvent {
+export function makeRest(input: { readonly id: string; readonly position: Fraction; readonly writtenDuration: WrittenDuration; readonly displayPitch?: Pitch; readonly staffMove?: number }): RestEvent {
   return {
     kind: "rest",
     id: input.id,
@@ -192,6 +194,7 @@ export function makeRest(input: { readonly id: string; readonly position: Fracti
     duration: writtenDurationToFraction(input.writtenDuration),
     writtenDuration: input.writtenDuration,
     ...(input.displayPitch === undefined ? {} : { displayPitch: input.displayPitch }),
+    ...(input.staffMove === undefined ? {} : { staffMove: input.staffMove }),
   };
 }
 
@@ -230,6 +233,7 @@ export interface ChordInput {
   readonly toneFrets?: readonly (number | undefined)[];
   readonly toneNoteheads?: readonly (string | undefined)[];
   readonly toneNoteheadParentheses?: readonly (boolean | undefined)[];
+  readonly staffMove?: number;
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -273,6 +277,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.noteSize === undefined ? {} : { noteSize: input.noteSize }),
     ...(input.string === undefined ? {} : { string: input.string }),
     ...(input.fret === undefined ? {} : { fret: input.fret }),
+    ...(input.staffMove === undefined ? {} : { staffMove: input.staffMove }),
   };
 }
 
@@ -295,6 +300,7 @@ export function makeMeasure(input: {
   readonly chordSymbols?: readonly ChordSymbol[];
   readonly figuredBass?: readonly FiguredBass[];
   readonly navigation?: readonly NavigationControl[];
+  readonly instrumentChanges?: readonly InstrumentChange[];
 }): Measure {
   return {
     id: input.id,
@@ -311,6 +317,7 @@ export function makeMeasure(input: {
     ...(input.chordSymbols === undefined ? {} : { chordSymbols: input.chordSymbols }),
     ...(input.figuredBass === undefined ? {} : { figuredBass: input.figuredBass }),
     ...(input.navigation === undefined ? {} : { navigation: input.navigation }),
+    ...(input.instrumentChanges === undefined ? {} : { instrumentChanges: input.instrumentChanges }),
   };
 }
 

@@ -1,6 +1,6 @@
 import { unzipBounded } from "./zip.js";
-import { addFractions, fraction } from "../fraction.js";
-import type { Barline, ChordSymbol, Clef, Diagnostic, Direction, FiguredBass, Glissando, GuitarTechnique, GuitarTechniqueKind, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
+import { addFractions, compareFractions, fraction } from "../fraction.js";
+import type { Barline, ChordSymbol, Clef, Diagnostic, Direction, FiguredBass, Glissando, GuitarTechnique, GuitarTechniqueKind, InstrumentChange, KeySignature, Measure, NavigationControl, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
 import { makeAttributes, makeBarline, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -180,6 +180,58 @@ function parseTie(note: XmlElement, tieIds: Set<string>): { start?: boolean; sto
   return undefined;
 }
 
+function staffMoveOf(element: XmlElement): number | undefined {
+  const text = textOf(child(element, "staffMove")).trim();
+  const value = text === "" ? Number.NaN : Number(text);
+  return Number.isInteger(value) && value !== 0 ? Math.max(-7, Math.min(7, value)) : undefined;
+}
+
+function parseMarker(element: XmlElement, position: ReturnType<typeof fraction>): NavigationControl | undefined {
+  const label = textOf(child(element, "label")).trim().toLowerCase();
+  const text = textOf(child(element, "text")).trim().toLowerCase();
+  const value = `${label} ${text}`;
+  if (value.includes("segno")) return { kind: "segno", position };
+  if (value.includes("coda")) return { kind: "coda", position };
+  if (value.includes("fine")) return { kind: "fine", position };
+  return undefined;
+}
+
+function parseJump(element: XmlElement, position: ReturnType<typeof fraction>): NavigationControl | undefined {
+  const text = textOf(child(element, "text")).trim().toLowerCase();
+  const jumpTo = textOf(child(element, "jumpTo")).trim().toLowerCase();
+  const playUntil = textOf(child(element, "playUntil")).trim().toLowerCase();
+  if (/\b(d\.?\s*c\.?|da\s+capo)\b/.test(text) || jumpTo === "start") return { kind: "da-capo", position };
+  if (/\b(d\.?\s*s\.?|dal\s+segno)\b/.test(text) || jumpTo === "segno") return { kind: "dal-segno", position };
+  if (text.includes("fine")) return { kind: "fine", position };
+  if (text.includes("coda") || jumpTo === "coda" || playUntil === "coda") return { kind: "to-coda", position };
+  return undefined;
+}
+
+function parseNavigationElement(element: XmlElement, position: ReturnType<typeof fraction>): NavigationControl | undefined {
+  const name = localName(element.name);
+  if (name === "Marker") return parseMarker(element, position);
+  if (name === "Jump") return parseJump(element, position);
+  return undefined;
+}
+
+function parseInstrumentChange(element: XmlElement, position: ReturnType<typeof fraction>, id: string): InstrumentChange | undefined {
+  const instrument = child(element, "Instrument");
+  const name = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId")) || textOf(child(element, "text")) || textOf(child(element, "name"))).trim();
+  if (name.length === 0) return undefined;
+  const text = textOf(child(element, "text")).trim() || name;
+  const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
+  const program = programValue === undefined ? Number.NaN : Number(programValue);
+  const channelText = textOf(child(child(instrument, "Channel"), "channel")).trim();
+  const channel = channelText === "" ? Number.NaN : Number(channelText);
+  const instrumentId = `mscx-instrument-change-${id}`;
+  return {
+    id, position, instrumentId, name, text,
+    ...(Number.isInteger(program) && program >= 0 && program <= 127 ? { midiProgram: program } : {}),
+    ...(Number.isInteger(channel) && channel >= 0 && channel <= 15 ? { midiChannel: channel } : {}),
+    ...(/drum|percussion|kit|snare|cymbal/i.test(name) || channel === 9 ? { percussion: true } : {}),
+  };
+}
+
 function parseChord(element: XmlElement, id: string, position: ReturnType<typeof fraction>, writtenDuration: ReturnType<typeof makeWrittenDuration>, diagnostics: Diagnostic[], grace = false, tieIds: Set<string> = new Set(), slurIds: Set<string> = new Set()): ScoreEvent | undefined {
   const notes = children(element, "Note");
   const pitches = notes.map(notePitch).filter((value): value is Pitch => value !== undefined);
@@ -187,6 +239,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     diagnostics.push({ code: "MUSESCORE_CHORD_WITHOUT_PITCH", severity: "warning", message: "A MuseScore chord has no readable pitch" });
     return undefined;
   }
+  const staffMove = staffMoveOf(element);
   const lyrics = [...parseLyrics(element), ...notes.flatMap(parseLyrics)];
   const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
   const guitarTechniques = [...parseGuitarTechniques(element), ...notes.flatMap(parseGuitarTechniques)];
@@ -258,6 +311,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(glissando === undefined ? {} : { glissando }),
       ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
       ...(grace ? { grace: true } : {}),
+      ...(staffMove === undefined ? {} : { staffMove }),
     });
   }
   return makeChord({
@@ -274,6 +328,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(glissando === undefined ? {} : { glissando }),
     ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
     ...(grace ? { grace: true } : {}),
+    ...(staffMove === undefined ? {} : { staffMove }),
   });
 }
 
@@ -397,11 +452,34 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
     const directions: Direction[] = [];
     const chordSymbols: ChordSymbol[] = [];
     const figuredBass: FiguredBass[] = [];
+    const navigation: NavigationControl[] = [];
+    const instrumentChanges: InstrumentChange[] = [];
     const barlines: Barline[] = [];
     let measureTempo: ReturnType<typeof makeTempo> | undefined;
     const voiceElements = children(measureElement, "voice");
     const tracked = voiceElements.length === 0;
     const voiceContainers = tracked ? [measureElement] : voiceElements;
+    const addNavigation = (node: XmlElement, position: ReturnType<typeof fraction>): void => {
+      if (staffNumber !== 1) return;
+      const parsed = parseNavigationElement(node, position);
+      if (parsed !== undefined) navigation.push(parsed);
+    };
+    const addInstrumentChange = (node: XmlElement, position: ReturnType<typeof fraction>): void => {
+      if (staffNumber !== 1) return;
+      const id = `mscx-s${staffNumber}-m${measureIndex + 1}-ic${instrumentChanges.length + 1}`;
+      const change = parseInstrumentChange(node, position, id);
+      if (change === undefined) return;
+      instrumentChanges.push(change);
+      directions.push({ id: `${id}-text`, position, kind: "text", value: change.text ?? change.name, placement: "above" });
+    };
+    if (!tracked) {
+      for (const node of measureElement.children) {
+        if (typeof node === "string") continue;
+        const name = localName(node.name);
+        if (name === "Marker" || name === "Jump") addNavigation(node, fraction(0, 1));
+        else if (name === "InstrumentChange") addInstrumentChange(node, fraction(0, 1));
+      }
+    }
     for (const container of [measureElement, ...voiceElements]) {
       for (const barlineElement of [...children(container, "BarLine"), ...children(container, "Barline")]) barlines.push(...barlineFromElement(barlineElement));
       for (const spanner of children(container, "Spanner")) barlines.push(...voltaBarlines(spanner));
@@ -427,6 +505,16 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
           if (tracked && name === "tick") {
             const tick = Number(textOf(node));
             if (Number.isFinite(tick)) cursors.set(currentTrack, fraction(tick - measureStartTick, division * 4));
+            continue;
+          }
+          if (name === "Marker" || name === "Jump") {
+            const track = tracked ? currentTrack : voiceIndex;
+            addNavigation(node, tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor);
+            continue;
+          }
+          if (name === "InstrumentChange") {
+            const track = tracked ? currentTrack : voiceIndex;
+            addInstrumentChange(node, tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor);
             continue;
           }
           if (name === "Spanner") {
@@ -513,12 +601,16 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
               : cursor;
             const statedDuration = durationFractionOf(node);
             const eventDuration = measureRest ? fraction(time.beats, time.beatUnit) : statedDuration ?? writtenDurationToFraction(writtenDuration);
+            for (const childNode of node.children) {
+              if (typeof childNode !== "string" && localName(childNode.name) === "InstrumentChange") addInstrumentChange(childNode, position);
+            }
             const grace = name === "Chord" && isGrace(node);
             const voiceNumber = tracked ? (track % 4) + 1 : voiceIndex + 1;
             const sequence = tracked ? ++trackedEventIndex : ++eventIndex;
             const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}-e${sequence}`;
+            const staffMove = staffMoveOf(node);
             let event = name === "Rest"
-              ? makeRest({ id, position, writtenDuration })
+              ? makeRest({ id, position, writtenDuration, ...(staffMove === undefined ? {} : { staffMove }) })
               : parseChord(node, id, position, writtenDuration, diagnostics, grace, tieIds, slurIds);
             if (event !== undefined && (measureRest || statedDuration !== undefined)) event = { ...event, duration: eventDuration, durationStated: true };
             if (event !== undefined) {
@@ -559,10 +651,79 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
       ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
       ...(figuredBass.length === 0 ? {} : { figuredBass }),
       ...(barlines.length === 0 ? {} : { barlines }),
+      ...(navigation.length === 0 ? {} : { navigation }),
+      ...(instrumentChanges.length === 0 ? {} : { instrumentChanges }),
     }));
     absoluteTick += Math.round((time.beats / time.beatUnit) * division * 4);
   }
   return measures;
+}
+
+function applyStaffMoves(stavesById: ReadonlyMap<number, ReturnType<typeof makeStaff>>, diagnostics: Diagnostic[]): Map<number, ReturnType<typeof makeStaff>> {
+  const moves: { targetStaff: number; measureIndex: number; voiceNumber: number; event: ScoreEvent }[] = [];
+  const cleaned = new Map<number, ReturnType<typeof makeStaff>>();
+  for (const [staffNumber, staff] of stavesById) {
+    const measures = staff.measures.map((measure, measureIndex) => {
+      let changed = false;
+      const voices = measure.voices.map((voice) => {
+        const events = voice.events.filter((event) => {
+          const move = event.staffMove;
+          if (move === undefined || move === 0) return true;
+          const targetStaff = staffNumber + move;
+          if (!stavesById.has(targetStaff) || stavesById.get(targetStaff)?.measures[measureIndex] === undefined) {
+            diagnostics.push({ code: "MUSESCORE_STAFF_MOVE_TARGET_MISSING", severity: "warning", message: `MuseScore staffMove ${move} from staff ${staffNumber} has no target staff` });
+            return true;
+          }
+          moves.push({ targetStaff, measureIndex, voiceNumber: voice.number, event: { ...event, beamVoice: event.beamVoice ?? voice.number, beamStaff: event.beamStaff ?? staffNumber } });
+          changed = true;
+          return false;
+        });
+        return events.length === voice.events.length ? voice : makeVoice({ ...voice, events });
+      });
+      return changed ? { ...measure, voices } : measure;
+    });
+    cleaned.set(staffNumber, measures.every((measure, index) => measure === staff.measures[index]) ? staff : { ...staff, measures });
+  }
+  const assignedVoices = new Map<string, number>();
+  for (const move of moves) {
+    const target = cleaned.get(move.targetStaff);
+    const measure = target?.measures[move.measureIndex];
+    if (target === undefined || measure === undefined) continue;
+    const voiceKey = `${move.targetStaff}:${move.measureIndex}:${move.voiceNumber}`;
+    let targetVoice = assignedVoices.get(voiceKey);
+    if (targetVoice === undefined) {
+      targetVoice = Math.max(0, ...measure.voices.map((voice) => voice.number)) + 1;
+      assignedVoices.set(voiceKey, targetVoice);
+    }
+    const voiceIndex = measure.voices.findIndex((voice) => voice.number === targetVoice);
+    const voices = voiceIndex < 0
+      ? [...measure.voices, makeVoice({ id: `mscx-moved-s${move.targetStaff}-m${move.measureIndex + 1}-v${targetVoice}`, number: targetVoice, events: [move.event] })]
+      : measure.voices.map((voice) => voice.number === targetVoice
+        ? { ...voice, events: [...voice.events, move.event].sort((left, right) => compareFractions(left.position, right.position)) }
+        : voice);
+    cleaned.set(move.targetStaff, { ...target, measures: target.measures.map((candidate, index) => index === move.measureIndex ? { ...candidate, voices } : candidate) });
+  }
+  return cleaned;
+}
+
+function resolveNavigationTargets(parts: readonly ReturnType<typeof makePart>[]): readonly ReturnType<typeof makePart>[] {
+  const staffOneMeasures = parts[0]?.staves.find((staff) => staff.number === 1)?.measures ?? parts[0]?.staves[0]?.measures ?? [];
+  const segnoTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "segno"))?.id;
+  const codaTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "coda"))?.id;
+  return parts.map((part) => ({
+    ...part,
+    staves: part.staves.map((staff) => ({
+      ...staff,
+      measures: staff.measures.map((measure) => {
+        if (measure.navigation === undefined) return measure;
+        const resolved = measure.navigation.map((control) => {
+          const targetId = control.kind === "dal-segno" ? segnoTarget : control.kind === "to-coda" ? codaTarget : undefined;
+          return targetId === undefined || control.targetId !== undefined ? control : { ...control, targetId };
+        });
+        return resolved.some((control, index) => control !== measure.navigation?.[index]) ? { ...measure, navigation: resolved } : measure;
+      }),
+    })),
+  }));
 }
 
 export function readMuseScore(source: string, options: ReadOptions = {}): ReadResult {
@@ -602,9 +763,10 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     diagnostics.push({ code: "MUSESCORE_NO_READABLE_STAVES", severity: "error", message: "MuseScore has no readable Staff element" });
     return { format: "mscx", diagnostics };
   }
+  const movedStaves = applyStaffMoves(stavesById, diagnostics);
   const partElements = children(scoreElement, "Part");
   const assigned = new Set<number>();
-  const partInfos: { name: string; instrumentId: string; program?: number; channel?: number; percussion?: boolean; staves: ReturnType<typeof makeStaff>[] }[] = [];
+  const partInfos: { name: string; instrumentId: string; program?: number; channel?: number; percussion?: boolean; staves: ReturnType<typeof makeStaff>[]; additionalInstruments?: ReturnType<typeof makeInstrument>[] }[] = [];
   const instrumentNameOf = (partElement: XmlElement): string => {
     const direct = textOf(child(partElement, "trackName")).trim();
     if (direct.length > 0) return direct;
@@ -631,7 +793,7 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
       return Number.isInteger(id) ? [id] : [];
     });
     const staves = ids.flatMap((id) => {
-      const staff = stavesById.get(id);
+      const staff = movedStaves.get(id);
       if (staff === undefined || assigned.has(id)) return [];
       assigned.add(id);
       return [staff];
@@ -643,15 +805,30 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     const name = instrumentNameOf(partElement) || `MuseScore part ${index + 1}`;
     const program = programOf(partElement);
     const channel = channelOf(partElement);
+    const instrumentNumber = partInfos.length + 1;
+    const additionalInstruments = children(partElement, "Instrument").slice(1).map((instrument, extraIndex) => {
+      const instrumentName = (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim() || `${name} ${extraIndex + 2}`;
+      const programValue = attribute(child(instrument, "program"), "value") ?? attribute(child(child(instrument, "Channel"), "program"), "value");
+      const extraProgram = programValue === undefined ? Number.NaN : Number(programValue);
+      const channelText = textOf(child(child(instrument, "Channel"), "channel")).trim();
+      const extraChannel = channelText === "" ? Number.NaN : Number(channelText);
+      return makeInstrument({
+        id: `mscx-instrument-${instrumentNumber}-${extraIndex + 2}`, name: instrumentName,
+        ...(percussionOf(instrumentName, Number.isInteger(extraChannel) ? extraChannel : undefined) ? { percussion: true } : {}),
+        ...(Number.isInteger(extraProgram) && extraProgram >= 0 && extraProgram <= 127 ? { midiProgram: extraProgram } : {}),
+        ...(Number.isInteger(extraChannel) && extraChannel >= 0 && extraChannel <= 15 ? { midiChannel: extraChannel } : {}),
+      });
+    });
     partInfos.push({
-      name, instrumentId: `mscx-instrument-${partInfos.length + 1}`,
+      name, instrumentId: `mscx-instrument-${instrumentNumber}`,
       ...(program === undefined ? {} : { program }),
       ...(channel === undefined ? {} : { channel }),
       ...(percussionOf(name, channel) ? { percussion: true } : {}),
       staves,
+      ...(additionalInstruments.length === 0 ? {} : { additionalInstruments }),
     });
   }
-  for (const [number, staff] of stavesById) {
+  for (const [number, staff] of movedStaves) {
     if (assigned.has(number)) continue;
     partInfos.push({
       name: `MuseScore staff ${number}`,
@@ -660,11 +837,25 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     });
   }
   if (partInfos.length === 0) {
-    partInfos.push({ name: "MuseScore part", instrumentId: "mscx-instrument-1", staves: [...stavesById.values()] });
+    partInfos.push({ name: "MuseScore part", instrumentId: "mscx-instrument-1", staves: [...movedStaves.values()] });
   }
-  const parts = partInfos.map((info, index) => makePart({
+  const parts = resolveNavigationTargets(partInfos.map((info, index) => makePart({
     id: `mscx-part-${index + 1}`, name: info.name, instrumentId: info.instrumentId, staves: info.staves,
-  }));
+  })));
+  const changedInstruments = new Map<string, ReturnType<typeof makeInstrument>>();
+  for (const staff of movedStaves.values()) {
+    for (const measure of staff.measures) {
+      for (const change of measure.instrumentChanges ?? []) {
+        if (changedInstruments.has(change.instrumentId)) continue;
+        changedInstruments.set(change.instrumentId, makeInstrument({
+          id: change.instrumentId, name: change.name,
+          ...(change.percussion === true ? { percussion: true } : {}),
+          ...(change.midiProgram === undefined ? {} : { midiProgram: change.midiProgram }),
+          ...(change.midiChannel === undefined ? {} : { midiChannel: change.midiChannel }),
+        }));
+      }
+    }
+  }
   const metaTags = children(scoreElement, "metaTag");
   const meta = (name: string): string | undefined => {
     const value = textOf(metaTags.find((tag) => attribute(tag, "name") === name));
@@ -681,12 +872,18 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     ...(composer === undefined ? {} : { composer }),
     ...(lyricist === undefined ? {} : { lyricist }),
     ...(copyright === undefined ? {} : { copyright }),
-    instruments: partInfos.map((info) => makeInstrument({
-      id: info.instrumentId, name: info.name,
-      ...(info.percussion === true ? { percussion: true } : {}),
-      ...(info.program === undefined ? {} : { midiProgram: info.program }),
-      ...(info.channel === undefined ? {} : { midiChannel: info.channel }),
-    })),
+    instruments: [
+      ...partInfos.flatMap((info) => [
+        makeInstrument({
+          id: info.instrumentId, name: info.name,
+          ...(info.percussion === true ? { percussion: true } : {}),
+          ...(info.program === undefined ? {} : { midiProgram: info.program }),
+          ...(info.channel === undefined ? {} : { midiChannel: info.channel }),
+        }),
+        ...(info.additionalInstruments ?? []),
+      ]),
+      ...changedInstruments.values(),
+    ],
     parts,
   });
   diagnostics.push(...validateScore(score));

@@ -132,6 +132,23 @@ export interface BaseEvent {
   readonly durationStated?: boolean;
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
+  /** MuseScore staffMove: draw this event on staff number + staffMove while it belongs to this staff's voice. */
+  readonly staffMove?: number;
+  /** Voice number that owns the beam when staffMove places the event in another staff's voice list. */
+  readonly beamVoice?: number;
+  /** Source staff that owns the beam when staffMove places the event in another staff's voice list. */
+  readonly beamStaff?: number;
+}
+
+export interface InstrumentChange {
+  readonly id: string;
+  readonly position: Fraction;
+  readonly instrumentId: string;
+  readonly name: string;
+  readonly text?: string;
+  readonly midiProgram?: number;
+  readonly midiChannel?: number;
+  readonly percussion?: boolean;
 }
 
 export type AccidentalDisplay = "normal" | "cautionary" | "editorial" | "parentheses";
@@ -337,6 +354,7 @@ export interface Measure {
   readonly chordSymbols?: readonly ChordSymbol[];
   readonly figuredBass?: readonly FiguredBass[];
   readonly navigation?: readonly NavigationControl[];
+  readonly instrumentChanges?: readonly InstrumentChange[];
 }
 
 export const STAFF_DISPLAYS = ["standard", "tab", "both", "slash", "numbered"] as const;

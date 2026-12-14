@@ -4,7 +4,7 @@ import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
 import { dynamicVelocity } from "./dynamics.js";
 import type {
-  KeySignatureEvent, PlaybackJump, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
+  KeySignatureEvent, PlaybackInstrumentChange, PlaybackJump, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
   TempoEvent, TimeSignatureEvent,
 } from "./types.js";
 
@@ -210,7 +210,7 @@ function addNote(
   input: {
     sourceId: string; partId: string; staffNumber: number; voiceNumber: number; measureIndex: number; measureNumber: string;
     occurrence: number; pitch: PlaybackNote["pitch"]; soundingPitch: PlaybackNote["soundingPitch"]; startTick: number; durationTicks: number;
-    velocity: number; velocityExplicit?: boolean; percussion: boolean; channel: number; tieStart: boolean; tieStop: boolean;
+    velocity: number; velocityExplicit?: boolean; percussion: boolean; channel: number; tieStart: boolean; tieStop: boolean; instrumentId?: string;
   },
   diagnostics: Diagnostic[],
 ): void {
@@ -232,6 +232,7 @@ function addNote(
     pitch: input.pitch, soundingPitch: input.soundingPitch, startTick: input.startTick, durationTicks: input.durationTicks,
     endTick: input.startTick + input.durationTicks, velocity: input.velocity, ...(input.velocityExplicit === true ? { velocityExplicit: true } : {}), channel: input.channel,
     percussion: input.percussion, midiNote: midiNoteOf(input.soundingPitch),
+    ...(input.instrumentId === undefined ? {} : { instrumentId: input.instrumentId }),
     ...(input.tieStart ? { tieGroup: key } : {}),
   };
   notes.push(note);
@@ -249,6 +250,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const occurrences = measureSequence(measures, measureTicks, maxMeasures, diagnostics);
   const notes: PlaybackNote[] = [];
   const techniqueEvents: PlaybackTechniqueEvent[] = [];
+  const instrumentChanges: PlaybackInstrumentChange[] = [];
   const tempoEvents: TempoEvent[] = [];
   const timeSignatureEvents: TimeSignatureEvent[] = [];
   const keySignatureEvents: KeySignatureEvent[] = [];
@@ -317,6 +319,29 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     for (const part of score.parts) {
       const percussion = partIsPercussion(score, part);
       const channel = channelByPart.get(part.id) ?? 0;
+      const instrumentChangesInMeasure = part.staves
+        .flatMap((staff) => staff.measures[occurrence.measureIndex]?.instrumentChanges ?? [])
+        .filter((change, index, values) => values.findIndex((candidate) => candidate.id === change.id) === index)
+        .sort((left, right) => compareFractions(left.position, right.position));
+      for (const change of instrumentChangesInMeasure) {
+        const instrument = score.instruments.find((candidate) => candidate.id === change.instrumentId);
+        instrumentChanges.push({
+          id: `${change.id}@${occurrence.occurrence}`, partId: part.id,
+          tick: occurrence.startTick + ticks(change.position, tpq, diagnostics, `${change.id}.position`),
+          instrumentId: change.instrumentId, name: change.name,
+          ...(change.midiProgram === undefined ? {} : { midiProgram: change.midiProgram }),
+          ...(change.midiChannel === undefined ? {} : { midiChannel: change.midiChannel }),
+          ...((change.percussion ?? instrument?.percussion) === true ? { percussion: true } : {}),
+        });
+      }
+      const activeInstrumentAt = (position: Fraction): string | undefined => {
+        let current = part.instrumentId;
+        for (const change of instrumentChangesInMeasure) {
+          if (compareFractions(change.position, position) > 0) break;
+          current = change.instrumentId;
+        }
+        return current === part.instrumentId ? undefined : current;
+      };
       const dynamicChanges = part.staves
         .flatMap((staff) => staff.measures[occurrence.measureIndex]?.directions ?? [])
         .filter((direction) => direction.kind === "dynamic")
@@ -377,11 +402,12 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
             const articulationScale = articulationDurationScale(event.articulations);
             const articulatedDuration = Math.max(1, Math.round(swung.durationTicks * articulationScale));
             const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
+            const activeInstrument = activeInstrumentAt(event.position);
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               addTechniqueEvents(event, event.id, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, event.string, event.fret);
@@ -391,7 +417,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
               addTechniqueEvents(event, `${event.id}-tone-${toneIndex + 1}`, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, tone.string, tone.fret);
@@ -432,5 +458,5 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     .map((event) => ({ ...event, tick: Math.round((event.tick * tpq) / performanceTicksPerQuarter) }))
     .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
   techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, ...(jumps.length === 0 ? {} : { jumps }), performanceEvents, ...(techniqueEvents.length === 0 ? {} : { techniqueEvents }), tracks, notes, diagnostics };
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, ...(jumps.length === 0 ? {} : { jumps }), performanceEvents, ...(techniqueEvents.length === 0 ? {} : { techniqueEvents }), ...(instrumentChanges.length === 0 ? {} : { instrumentChanges }), tracks, notes, diagnostics };
 }

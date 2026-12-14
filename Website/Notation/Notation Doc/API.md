@@ -32,7 +32,10 @@ exportScore(score, format, options?): { data?, diagnostics }
 `Part.stringSetup` is `{ count, tuning, capo? }`: `tuning` is ordered low
 string first in sounding pitch. `makeStringSetup()` builds one; the engine
 presets are `GUITAR_STANDARD`, `GUITAR_DROP_D`, `GUITAR_SEVEN_STRING`,
-`BASS_FOUR_STRING` and `BASS_FIVE_STRING`.
+`BASS_FOUR_STRING` and `BASS_FIVE_STRING`. A `Measure.instrumentChanges`
+entry names a mid-measure instrument switch; the target instrument is declared
+in `ScoreDocument.instruments`. `staffMove` records a MuseScore cross-staff
+placement, and `beamVoice` keeps a moved event in the beam group that owns it.
 
 ## String and fret
 
@@ -436,7 +439,9 @@ the second ending plays after it. Navigation controls (`da-capo`,
 needed, a resolved `targetId`; sound-only `<sound>` navigation feeds the same
 controls. `PlaybackTimeline.jumps` names every repeat/D.C./D.S./To Coda
 transition as `{ kind, fromMeasureIndex, toMeasureIndex, fromOccurrence,
-tick }`, and the entered `PlaybackMeasure.jump` carries the same record. See
+tick }`, and the entered `PlaybackMeasure.jump` carries the same record.
+`PlaybackTimeline.instrumentChanges` lists score instrument switches, and a
+note after one carries the active `PlaybackNote.instrumentId`. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
 Articulations are part of playback. `staccato` releases after half the
