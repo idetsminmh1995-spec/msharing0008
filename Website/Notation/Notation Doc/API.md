@@ -542,9 +542,11 @@ each mark keeps that tone's string and fret.
 A `<harmony>` may carry `<frame>`; it becomes `ChordSymbol.frame` with
 `strings`, `frets`, optional `firstFret` and `frame-note` entries. The chord
 symbol renderer draws a compact fret grid beside the chord name, with filled
-dots for stopped notes, `O` for open strings and the first-fret number. A
-`placement="below"` chord keeps its frame below the text baseline; the frame
-group carries the chord symbol's `data-source-id` so a host can find it.
+dots for stopped notes, `O` for open strings and the first-fret number. An
+above-staff frame shares the chord text baseline; a `placement="below"` chord
+keeps its frame below that baseline. The layout reserves the frame's top edge
+inside the page and stacks the chord above the tempo and any high note. The
+frame group carries the chord symbol's `data-source-id` so a host can find it.
 
 `validateScore()` also checks chord-symbol identity, placement and frame
 geometry (`INVALID_CHORD_SYMBOL`, `MISSING_CHORD_SYMBOL`,

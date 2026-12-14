@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 447/447 tests at this update.
+passed 449/449 tests at this update.
 
 ## 1. Decisions
 
@@ -766,7 +766,7 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **447/447** tests; corpus render hashes
+- Full Engine verification passes **449/449** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
 
 ## 5bd. 2026-12-14 Guitar Pro bend and whammy units
@@ -779,7 +779,7 @@ with the full Engine verification.
   a raw 300 bend reads as 6.
 - Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
   whammy block with raw 100 reads `alter: 2`.
-- Full Engine verification passes **447/447** tests; the corpus SVG hash
+- Full Engine verification passes **449/449** tests; the corpus SVG hash
   changed because the bend label now shows semitones instead of the raw
   scaled value (geometry metrics unchanged).
 
@@ -796,8 +796,31 @@ with the full Engine verification.
   staff's systems may pack fewer measures per system than before.
 - Regression: a two-staff single part draws exactly one "Piano" symbol at the
   staff-group midpoint and starts its staves after the name gutter.
-- Full Engine verification passes **447/447** tests; corpus render hashes
+- Full Engine verification passes **449/449** tests; corpus render hashes
   were regenerated (metrics unchanged, only the part-name y moved).
+
+## 5bf. 2026-12-14 Chord diagram vertical stack
+
+- **Root cause:** an above-staff chord frame started at `y - 1.4 - height`
+  while the chord text sat at `y`; the frame floated above the text instead
+  of sharing its baseline. The frame's top was not part of the system's top
+  padding, so a first system with no title (or a high note that moved the
+  tempo up) clipped the diagram at the page edge and put it on top of the
+  tempo text.
+- **Fix:** `src/chord-frame.ts` owns the frame spacing, width, height and top
+  edge; layout, SVG rendering and hit-testing all call it. An above-staff
+  frame now shares the chord text baseline (`top = y - height`). The system
+  reserves enough top padding for the chord text or frame, and the chord
+  stack is placed above the tempo: `chordRelative = min(-8 spaces,
+  tempoRelative - 2 spaces)`, where `tempoRelative` already clears the
+  measure's highest note. A high note therefore moves the tempo and chord
+  down together instead of making them collide. Chord text without a frame
+  also reserves its top edge.
+- Regression: a no-title first system with a tempo and a 4-fret diagram keeps
+  the frame inside the 4-unit page margin, the chord above the tempo, and the
+  tempo above a C8 note. The GP5/GPX chord corpus hashes changed only because
+  the diagram moved; metrics are unchanged.
+- Full Engine verification passes **449/449** tests.
 
 ## 6. Declared-scope coverage and open gaps
 

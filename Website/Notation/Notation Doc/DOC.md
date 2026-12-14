@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **447/447** Engine
-tests; published browser bundle `notation-engine-public.js?v=9fd5a406b3ab`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **449/449** Engine
+tests; published browser bundle `notation-engine-public.js?v=83006aa97cf2`.
 
 ## Responsibilities and boundary
 
@@ -262,7 +262,7 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 447/447 tests.
+corpus test asserts both totals. Engine verification passes 449/449 tests.
 
 ## 2026-12-14 — Chord-tone ties across systems
 
@@ -276,7 +276,7 @@ both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
 resolves source and target through that map and computes each system's staff
 top independently. A chord tie or slur crossing a system break now draws one
 horizontal segment per system at the correct notehead y. Engine verification
-passes 447/447 tests.
+passes 449/449 tests.
 
 ## 2026-12-14 — Guitar Pro bend and whammy units
 
@@ -285,7 +285,7 @@ reader divided by 2. A 2-semitone bend (raw 100) therefore read as 50, making
 the technique label 25 times too large. The conversion is now
 `GP_BEND_UNITS_PER_SEMITONE = 50`, shared by note bends and beat whammy bars.
 `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5 whammy block with
-raw 100 reads `alter: 2`. Engine verification passes 447/447 tests; the corpus
+raw 100 reads `alter: 2`. Engine verification passes 449/449 tests; the corpus
 SVG hash changed only because the bend label now shows semitones.
 
 ## 2026-12-14 — Part names on grand staves
@@ -297,5 +297,18 @@ of the part's staff group. Names now show for multiple parts or any part with
 more than one staff, and the label's y is the midpoint of the part's top and
 bottom staff plus half a staff space for the text baseline. Empty names are
 skipped. The name gutter still reserves the label's width, so a grand staff may
-pack fewer measures per system. Engine verification passes 447/447 tests; corpus
+pack fewer measures per system. Engine verification passes 449/449 tests; corpus
 hashes changed only from the moved label.
+
+## 2026-12-14 — Chord diagram vertical stack
+
+An above-staff chord frame used to start above the chord text instead of
+sharing its baseline, and its height was not part of the system's top
+padding. On a first system with no title the diagram was clipped at the page
+edge; when a high note pushed the tempo up, the diagram and tempo overlapped.
+`src/chord-frame.ts` now owns the frame spacing, width, height and top edge, so
+layout, SVG rendering and hit-testing agree. The frame shares the chord text
+baseline, the system reserves the frame or text top edge, and the chord stack
+sits two staff spaces above the tempo. A high note moves both down together.
+Engine verification passes 449/449 tests; the GP5/GPX chord corpus hashes moved
+with the diagram and their metrics did not change.

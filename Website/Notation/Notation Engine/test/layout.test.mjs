@@ -196,6 +196,40 @@ test("multiple parts reserve a left gutter for their names", () => {
   assert.ok(system.x + system.width <= 76, "the gutter must not push the system past the right margin");
 });
 
+test("a chord diagram reserves room above the staff and clears the tempo", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "t1", position: fraction(0, 4), kind: "tempo", value: "120" }],
+    chordSymbols: [{ id: "h1", position: fraction(0, 4), value: "C", frame: { strings: 6, frets: 4, notes: [{ string: 1, fret: 3 }] } }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(makeScore({ id: "chord-top", title: "", parts: [makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })] }));
+  const chord = result.chordSymbols[0];
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  assert.ok(chord?.frame !== undefined && tempo !== undefined);
+  const frameTop = chord.y - chord.frame.frets * 0.9;
+  assert.ok(frameTop >= 4 - 1e-9, "the diagram stays inside the page's top margin");
+  assert.ok(chord.y <= tempo.y - 1.5, "the chord text stays above the tempo text");
+  assert.ok(frameTop < tempo.y - 1.9, "the diagram stays above the tempo text");
+});
+
+test("a high note moves the tempo and chord diagram down together", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "t1", position: fraction(0, 4), kind: "tempo", value: "120" }],
+    chordSymbols: [{ id: "h1", position: fraction(0, 4), value: "C", frame: { strings: 6, frets: 4, notes: [{ string: 1, fret: 3 }] } }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 8) })] })],
+  });
+  const result = layoutScore(makeScore({ id: "chord-high", title: "", parts: [makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })] }));
+  const chord = result.chordSymbols[0];
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  const note = result.events[0]?.noteheads[0];
+  assert.ok(chord?.frame !== undefined && tempo !== undefined && note !== undefined);
+  assert.ok(chord.y - chord.frame.frets * 0.9 >= 4 - 1e-9, "the diagram stays inside the page");
+  assert.ok(chord.y < tempo.y, "the chord stays above the tempo");
+  assert.ok(tempo.y < note.y, "the tempo stays above the high note");
+});
+
 test("a grand-staff part keeps one name centred on its staff group", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

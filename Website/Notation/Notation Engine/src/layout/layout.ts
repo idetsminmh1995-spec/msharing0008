@@ -4,6 +4,7 @@ import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, Lay
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
+import { chordFrameHeight } from "../chord-frame.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
@@ -730,9 +731,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
     return Math.max(entryHeight(entry), own.below + nextAbove);
   });
-  const entryTopsFor = (spacing: LayoutSpacing | undefined): { tops: number[]; total: number } => {
+  const entryTopsFor = (spacing: LayoutSpacing | undefined, minimumTop = 0): { tops: number[]; total: number } => {
     const tops: number[] = [];
-    const topPad = lyricExtentsByEntry[0]?.above ?? 0;
+    const topPad = Math.max(lyricExtentsByEntry[0]?.above ?? 0, minimumTop);
     let nextEntryTop = topPad;
     let total = topPad;
     for (const [index, height] of entryHeights.entries()) {
@@ -745,6 +746,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   };
   const entryHeightByKey = new Map<string, number>();
   for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryBodyHeights[index]!);
+  const tempoRelativeY = (measure: Measure, clef: Clef | undefined, entry: StaffEntry, measureIndex: number): number => {
+    const floor = -(entry.percussion ? 5 : 6) * lineSpacing;
+    const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
+    return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
+  };
+  const chordRelativeY = (measure: Measure, clef: Clef | undefined, entry: StaffEntry, measureIndex: number): number =>
+    Math.min(-8 * lineSpacing, tempoRelativeY(measure, clef, entry, measureIndex) - 2 * lineSpacing);
+  const chordAboveExtents = staffEntries.map((entry) => {
+    if (entry.staffNumber !== 1) return 0;
+    let above = 0;
+    for (const [measureIndex, measure] of entry.measures.entries()) {
+      const chordRelative = chordRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
+      for (const chord of measure.chordSymbols ?? []) {
+        if ((chord.placement ?? "above") === "below") continue;
+        const top = chordRelative - (chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame));
+        above = Math.max(above, -top);
+      }
+    }
+    return above;
+  });
 
   const lastTempoByStaff = new Map<string, Tempo>();
   const octaveStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; size: number; direction: "up" | "down" }>();
@@ -753,8 +774,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const [groupIndex, measureIndexes] of groups.entries()) {
     const firstMeasureIndex = measureIndexes[0];
     const systemSpacing = layoutSpacingAt(score, firstMeasureIndex ?? 0);
-    const { tops: systemEntryTops, total: systemStaffGapTotal } = entryTopsFor(systemSpacing);
-    const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+    const chordTopExtent = chordAboveExtents[0] ?? 0;
+    let systemEntryTops: number[] = [];
+    let systemStaffGapTotal = 0;
+    let systemHeight = 0;
+    const computeSystemGeometry = (): void => {
+      const minimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
+      const geometry = entryTopsFor(systemSpacing, minimumTop);
+      systemEntryTops = geometry.tops;
+      systemStaffGapTotal = geometry.total;
+      systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+    };
+    computeSystemGeometry();
     const previousSystem = systems.at(-1);
     if (!continuous && firstMeasureIndex !== undefined && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== undefined && previousSystem.pageIndex === pageIndex) {
       pageIndex += 1;
@@ -768,6 +799,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       pageIndex += 1;
       cursorY = settings.margin;
     }
+    computeSystemGeometry();
     const systemIndex = systems.length;
     const naturalWidths = measureIndexes.map((index, positionInSystem) => {
       const statedHeader = headerWidths[index] ?? 0;
@@ -945,9 +977,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
         const pushTempo = (value: number, beatUnit: number, dots = 0, position?: Fraction): void => {
           const x = position === undefined ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
-          const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
-          const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight, entry.attributes[measureIndex]?.clefChanges);
-          const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
+          const y = staffTop + tempoRelativeY(measure, clef, entry, measureIndex);
           const glyphName = metronomeGlyph(beatUnit);
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
           symbols.push({
@@ -964,7 +994,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (entry.staffNumber === 1 && tempoDirection !== undefined) {
           const value = Number(tempoDirection.value);
           if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0, tempoDirection.position);
-          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop - (entry.percussion ? 7 : 8) * lineSpacing, text: tempoDirection.value });
+          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop + tempoRelativeY(measure, clef, entry, measureIndex), text: tempoDirection.value });
           if (tempo !== undefined) lastTempoByStaff.set(tempoKey, tempo);
         } else if (entry.staffNumber === 1 && tempo !== undefined && !sameTempo(tempo, previousTempo)) {
           pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
@@ -1120,7 +1150,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x,
-            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop - 8 * lineSpacing),
+            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex)),
             placement,
             ...(chord.frame === undefined ? {} : { frame: chord.frame, frameX }),
           });

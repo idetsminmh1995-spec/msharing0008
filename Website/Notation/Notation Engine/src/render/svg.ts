@@ -2,6 +2,7 @@ import type { Glyph, GlyphBBox } from "../smufl/types.js";
 import type { LayoutOptions, LayoutResult, PageLayout } from "../layout/types.js";
 import { layoutScore } from "../layout/layout.js";
 import type { ScoreDocument } from "../model.js";
+import { CHORD_FRAME_SPACING, chordFrameHeight, chordFrameTop, chordFrameWidth } from "../chord-frame.js";
 
 export interface GlyphProvider {
   glyph(name: string): Glyph;
@@ -374,10 +375,10 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
 }
 
 function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["frame"]>, x: number, y: number, ink: string, placement: "above" | "below" | undefined, sourceId: string): string {
-  const spacing = 0.9;
-  const width = Math.max(0, frame.strings - 1) * spacing;
-  const height = frame.frets * spacing;
-  const top = placement === "below" ? y + 1.4 : y - 1.4 - height;
+  const spacing = CHORD_FRAME_SPACING;
+  const width = chordFrameWidth(frame);
+  const height = chordFrameHeight(frame);
+  const top = chordFrameTop(y, frame, placement);
   const firstFret = frame.firstFret ?? 1;
   const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" data-source-id="${escapeXml(sourceId)}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
   for (let string = 0; string < frame.strings; string += 1) {

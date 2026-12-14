@@ -1,4 +1,5 @@
 import type { ChordSymbolLayout, EventLayout, LayoutResult, MeasureLayout, StaffLayout } from "./layout/types.js";
+import { chordFrameHeight, chordFrameTop, chordFrameWidth } from "./chord-frame.js";
 
 export interface HitTestPoint {
   readonly x: number;
@@ -79,11 +80,10 @@ function chordSymbolBox(chord: ChordSymbolLayout): Box {
   const textWidth = Math.max(2, chord.value.length * 0.82);
   const text = { left: chord.x, right: chord.x + textWidth, top: chord.y - 1.4, bottom: chord.y + 0.35 };
   if (chord.frame === undefined) return text;
-  const spacing = 0.9;
-  const width = Math.max(0, chord.frame.strings - 1) * spacing;
-  const height = chord.frame.frets * spacing;
+  const width = chordFrameWidth(chord.frame);
+  const height = chordFrameHeight(chord.frame);
   const left = chord.frameX ?? chord.x + 4;
-  const top = chord.placement === "below" ? chord.y + 1.4 : chord.y - 1.4 - height;
+  const top = chordFrameTop(chord.y, chord.frame, chord.placement);
   return {
     left: Math.min(text.left, left), right: Math.max(text.right, left + width),
     top: Math.min(text.top, top), bottom: Math.max(text.bottom, top + height),

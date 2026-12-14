@@ -17446,6 +17446,18 @@ var MSharingNotationEngine = (() => {
     return passes;
   }
 
+  // src/chord-frame.ts
+  var CHORD_FRAME_SPACING = 0.9;
+  function chordFrameWidth(frame) {
+    return Math.max(0, frame.strings - 1) * CHORD_FRAME_SPACING;
+  }
+  function chordFrameHeight(frame) {
+    return frame.frets * CHORD_FRAME_SPACING;
+  }
+  function chordFrameTop(y, frame, placement) {
+    return placement === "below" ? y + 1.4 : y - chordFrameHeight(frame);
+  }
+
   // src/layout/layout.ts
   var GUITAR_TECHNIQUE_TEXT = {
     bend: "B",
@@ -18089,9 +18101,9 @@ var MSharingNotationEngine = (() => {
       const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
       return Math.max(entryHeight(entry), own.below + nextAbove);
     });
-    const entryTopsFor = (spacing) => {
+    const entryTopsFor = (spacing, minimumTop = 0) => {
       const tops = [];
-      const topPad = lyricExtentsByEntry[0]?.above ?? 0;
+      const topPad = Math.max(lyricExtentsByEntry[0]?.above ?? 0, minimumTop);
       let nextEntryTop = topPad;
       let total = topPad;
       for (const [index, height] of entryHeights.entries()) {
@@ -18104,14 +18116,43 @@ var MSharingNotationEngine = (() => {
     };
     const entryHeightByKey = /* @__PURE__ */ new Map();
     for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryBodyHeights[index]);
+    const tempoRelativeY = (measure, clef, entry, measureIndex) => {
+      const floor = -(entry.percussion ? 5 : 6) * lineSpacing;
+      const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
+      return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
+    };
+    const chordRelativeY = (measure, clef, entry, measureIndex) => Math.min(-8 * lineSpacing, tempoRelativeY(measure, clef, entry, measureIndex) - 2 * lineSpacing);
+    const chordAboveExtents = staffEntries.map((entry) => {
+      if (entry.staffNumber !== 1) return 0;
+      let above = 0;
+      for (const [measureIndex, measure] of entry.measures.entries()) {
+        const chordRelative = chordRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
+        for (const chord of measure.chordSymbols ?? []) {
+          if ((chord.placement ?? "above") === "below") continue;
+          const top = chordRelative - (chord.frame === void 0 ? 1.4 : chordFrameHeight(chord.frame));
+          above = Math.max(above, -top);
+        }
+      }
+      return above;
+    });
     const lastTempoByStaff = /* @__PURE__ */ new Map();
     const octaveStarts = /* @__PURE__ */ new Map();
     const pedalStarts = /* @__PURE__ */ new Map();
     for (const [groupIndex, measureIndexes] of groups.entries()) {
       const firstMeasureIndex = measureIndexes[0];
       const systemSpacing = layoutSpacingAt(score, firstMeasureIndex ?? 0);
-      const { tops: systemEntryTops, total: systemStaffGapTotal } = entryTopsFor(systemSpacing);
-      const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+      const chordTopExtent = chordAboveExtents[0] ?? 0;
+      let systemEntryTops = [];
+      let systemStaffGapTotal = 0;
+      let systemHeight = 0;
+      const computeSystemGeometry = () => {
+        const minimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
+        const geometry = entryTopsFor(systemSpacing, minimumTop);
+        systemEntryTops = geometry.tops;
+        systemStaffGapTotal = geometry.total;
+        systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+      };
+      computeSystemGeometry();
       const previousSystem = systems.at(-1);
       if (!continuous && firstMeasureIndex !== void 0 && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== void 0 && previousSystem.pageIndex === pageIndex) {
         pageIndex += 1;
@@ -18125,6 +18166,7 @@ var MSharingNotationEngine = (() => {
         pageIndex += 1;
         cursorY = settings.margin;
       }
+      computeSystemGeometry();
       const systemIndex = systems.length;
       const naturalWidths = measureIndexes.map((index, positionInSystem) => {
         const statedHeader = headerWidths[index] ?? 0;
@@ -18290,9 +18332,7 @@ var MSharingNotationEngine = (() => {
           const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
           const pushTempo = (value, beatUnit, dots = 0, position) => {
             const x2 = position === void 0 ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
-            const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
-            const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight, entry.attributes[measureIndex]?.clefChanges);
-            const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
+            const y = staffTop + tempoRelativeY(measure, clef, entry, measureIndex);
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
             symbols.push({
@@ -18316,7 +18356,7 @@ var MSharingNotationEngine = (() => {
           if (entry.staffNumber === 1 && tempoDirection !== void 0) {
             const value = Number(tempoDirection.value);
             if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0, tempoDirection.position);
-            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop - (entry.percussion ? 7 : 8) * lineSpacing, text: tempoDirection.value });
+            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop + tempoRelativeY(measure, clef, entry, measureIndex), text: tempoDirection.value });
             if (tempo !== void 0) lastTempoByStaff.set(tempoKey, tempo);
           } else if (entry.staffNumber === 1 && tempo !== void 0 && !sameTempo(tempo, previousTempo)) {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
@@ -18494,7 +18534,7 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: x2,
-              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop - 8 * lineSpacing),
+              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex)),
               placement,
               ...chord.frame === void 0 ? {} : { frame: chord.frame, frameX }
             });
@@ -19881,10 +19921,10 @@ var MSharingNotationEngine = (() => {
     return parts.join("");
   }
   function chordFrameSvg(frame, x2, y, ink, placement, sourceId) {
-    const spacing = 0.9;
-    const width = Math.max(0, frame.strings - 1) * spacing;
-    const height = frame.frets * spacing;
-    const top = placement === "below" ? y + 1.4 : y - 1.4 - height;
+    const spacing = CHORD_FRAME_SPACING;
+    const width = chordFrameWidth(frame);
+    const height = chordFrameHeight(frame);
+    const top = chordFrameTop(y, frame, placement);
     const firstFret = frame.firstFret ?? 1;
     const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" data-source-id="${escapeXml(sourceId)}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
     for (let string2 = 0; string2 < frame.strings; string2 += 1) {
@@ -27883,11 +27923,10 @@ ${parts.join("\n")}
     const textWidth = Math.max(2, chord.value.length * 0.82);
     const text = { left: chord.x, right: chord.x + textWidth, top: chord.y - 1.4, bottom: chord.y + 0.35 };
     if (chord.frame === void 0) return text;
-    const spacing = 0.9;
-    const width = Math.max(0, chord.frame.strings - 1) * spacing;
-    const height = chord.frame.frets * spacing;
+    const width = chordFrameWidth(chord.frame);
+    const height = chordFrameHeight(chord.frame);
     const left = chord.frameX ?? chord.x + 4;
-    const top = chord.placement === "below" ? chord.y + 1.4 : chord.y - 1.4 - height;
+    const top = chordFrameTop(chord.y, chord.frame, chord.placement);
     return {
       left: Math.min(text.left, left),
       right: Math.max(text.right, left + width),
