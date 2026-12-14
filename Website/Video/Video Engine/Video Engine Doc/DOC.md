@@ -120,10 +120,10 @@ node Website/Web/test-create-video-browser.mjs
 node Website/Web/test-device-audio-check-browser.mjs
 ```
 
-Current results: Video Engine **28/28**, Web drum map **3/3**, Create Video
+Current results: Video Engine **31/31**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
-pages with VP9 and Opus, a 54-second score-length clip, the red metadata
-borders and an uploaded blue logo read back from the exported frame.
+pages with VP9 and Opus, a 62-second score-length clip at 1080p60, the red
+metadata borders and an uploaded blue logo read back from the exported frame.
 
 ## Limits and preview contract
 
@@ -264,3 +264,38 @@ event, including active controllers, so the host can start the score after the
 Count Voice bar without a `setTimeout` race. The Video Engine suite is **29/29**;
 the Sound Engine suite is **68/68**. Cache keys:
 `video-session.js?v=fc13a85b8beb`, `sound-engine.js?v=253a8a8458ce`.
+
+## 2026-12-06 — Selectable export quality and format
+
+The export path is no longer fixed at 30 fps / 6 Mbps. `video-encoder.js`
+exports `VIDEO_QUALITY_PRESETS`:
+
+| Preset | Frame rate | Video bitrate | Audio bitrate |
+| --- | --- | --- | --- |
+| `best` | 60 fps | 12 Mbps | 192 kbps |
+| `high` | 30 fps | 8 Mbps | 160 kbps |
+| `light` | 30 fps | 4 Mbps | 128 kbps |
+
+`supportedVideoMimeType(Recorder, preference)` keeps the Plan's WebM V1 path
+first for `auto`: VP9, VP8, plain WebM, then MP4. The `mp4` preference tries
+`video/mp4;codecs=avc1`, then `video/mp4`, and falls back to WebM when the
+browser cannot record MP4. `webm` stays WebM-only.
+
+`recordCanvasVideo()` accepts `quality`, `mimePreference`, `frameRate`,
+`bitsPerSecond`, `audioBitsPerSecond` and `onProgress`; it passes the chosen
+frame rate to `canvas.captureStream()` and both bitrates to `MediaRecorder`,
+and stamps `videoFrameRate` / `videoBitsPerSecond` on the returned Blob.
+Drum Studio exposes **Export Format** and **Export Quality** selects and a
+determinate progress bar. The download extension comes from the recorded MIME
+type, so an MP4 recording is saved as `.mp4` and a WebM recording as `.webm`.
+
+Measured in headless Chromium on `drum-44-30.musicxml` with the default
+`best` preset:
+
+- 62-second 1920×1080 VP9 WebM with Opus audio, 20,893,663 bytes.
+- Status: `Video ready with audio (VP9 WebM · 1080p60 · 12 Mbps · 19.9 MB).`
+- Progress reaches 100%; `videoFrameRate` is 60; the download name ends in
+  `.webm`.
+- A 1-second MP4 smoke export through the same encoder produced
+  `video/mp4;codecs=avc1` with audio (18,233 bytes).
+- Video Engine **31/31**; `test-create-video-browser.mjs` pass.

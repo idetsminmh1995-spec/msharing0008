@@ -123,13 +123,16 @@ test("score timeline uses event times and falls back to equal pages without even
   assert.deepEqual(fallback.frames.map((frame) => frame.startSeconds), [0, 3, 6]);
 });
 
-test("supported MIME type prefers VP9, then VP8, then WebM", () => {
+test("supported MIME type prefers VP9, then VP8, then WebM, and can prefer MP4", () => {
   const recorder = (supported) => ({ isTypeSupported: (type) => supported.includes(type) });
   assert.equal(supportedVideoMimeType(recorder(["video/webm;codecs=vp9"])), "video/webm;codecs=vp9");
   assert.equal(supportedVideoMimeType(recorder(["video/webm;codecs=vp8"])), "video/webm;codecs=vp8");
   assert.equal(supportedVideoMimeType(recorder(["video/webm"])), "video/webm");
   assert.equal(supportedVideoMimeType(recorder([])), null);
   assert.equal(supportedVideoMimeType({}), "video/webm");
+  assert.equal(supportedVideoMimeType(recorder(["video/mp4;codecs=avc1"]), "mp4"), "video/mp4;codecs=avc1");
+  assert.equal(supportedVideoMimeType(recorder(["video/mp4"]), "mp4"), "video/mp4");
+  assert.equal(supportedVideoMimeType(recorder(["video/webm;codecs=vp9"]), "mp4"), "video/webm;codecs=vp9", "MP4 preference falls back to WebM when the browser cannot record MP4");
 });
 
 test("encoder requires audio when the export mode says so", async () => {
@@ -187,6 +190,56 @@ test("encoder reports recorder and draw failures instead of hanging", async () =
     drawAt: () => { throw new Error("draw failed"); },
     Recorder: class { static isTypeSupported() { return true; } start() {} stop() { this.onstop?.(); } },
   }), /draw failed/);
+});
+
+test("encoder applies a quality preset and reports progress", async () => {
+  let captured;
+  const progress = [];
+  class FakeRecorder {
+    static isTypeSupported(type) { return type === "video/webm;codecs=vp9"; }
+    constructor(stream, options) { captured = { stream, options }; }
+    start() { this.ondataavailable?.({ data: new Blob(["frame"]) }); }
+    stop() { this.onstop?.(); }
+  }
+  let clock = 0;
+  const blob = await recordCanvasVideo({
+    canvas: { captureStream: (fps) => ({ fps, addTrack() {}, getTracks: () => [] }) },
+    durationSeconds: 2,
+    drawAt: () => {},
+    quality: "best",
+    onProgress: (info) => progress.push(info.progress),
+    Recorder: FakeRecorder,
+    requestFrame: (callback) => { clock += 1000; queueMicrotask(callback); },
+    now: () => clock,
+  });
+  assert.equal(captured.stream.fps, 60);
+  assert.equal(captured.options.videoBitsPerSecond, 12_000_000);
+  assert.equal(captured.options.audioBitsPerSecond, 192_000);
+  assert.equal(blob.videoFrameRate, 60);
+  assert.equal(blob.videoBitsPerSecond, 12_000_000);
+  assert.deepEqual(progress, [0.5, 1]);
+});
+
+test("encoder honors an explicit MP4 preference", async () => {
+  let captured;
+  class FakeRecorder {
+    static isTypeSupported(type) { return type === "video/mp4;codecs=avc1"; }
+    constructor(stream, options) { captured = { stream, options }; }
+    start() { this.ondataavailable?.({ data: new Blob(["frame"]) }); }
+    stop() { this.onstop?.(); }
+  }
+  let clock = 0;
+  const blob = await recordCanvasVideo({
+    canvas: { captureStream: () => ({ addTrack() {}, getTracks: () => [] }) },
+    durationSeconds: 1,
+    drawAt: () => {},
+    mimePreference: "mp4",
+    Recorder: FakeRecorder,
+    requestFrame: (callback) => { clock += 1000; queueMicrotask(callback); },
+    now: () => clock,
+  });
+  assert.equal(captured.options.mimeType, "video/mp4;codecs=avc1");
+  assert.equal(blob.videoMimeType, "video/mp4;codecs=avc1");
 });
 
 test("encoder reports the shared audio clock at start", async () => {

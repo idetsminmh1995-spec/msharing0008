@@ -2561,3 +2561,23 @@ Verification:
 Cache keys: `chord-lyrics.css?v=d81d48f8cb94`,
 `chord-lyrics.js?v=5e0e72a96e53`,
 `chord-lyrics-core.js?v=101ebe883f93`.
+
+## 2026-12-06 — Drum Studio export quality and format
+
+Drum Studio now lets the host choose the export format and quality before
+recording. **Export Format** is `Auto · best available`, `MP4 · H.264` or
+`WebM · VP9`; **Export Quality** is `Best · 1080p60 · 12 Mbps`,
+`High · 1080p30 · 8 Mbps` or `Light · 1080p30 · 4 Mbps`.
+
+The encoder keeps WebM VP9 first for `Auto`, so the Plan's V1 path is
+unchanged. Choosing MP4 tries H.264 (`video/mp4;codecs=avc1`) and falls back
+to WebM when the browser cannot record it. The export progress bar fills
+while the canvas is recorded, the status line reports format, quality and
+file size, and the download name uses `.mp4` or `.webm` from the recorded
+MIME type.
+
+Measured on `drum-44-30.musicxml` in headless Chromium: 62-second 1920×1080
+VP9 WebM with Opus audio, 20,893,663 bytes, `1080p60`, progress 100%, and a
+separate MP4 smoke export at `video/mp4;codecs=avc1` with audio.
+Cache keys: `video-encoder.js?v=2e9248399a25` (re-derived after this record),
+`drum-studio.js` hash in `create-video.html`, `styles.css?v=2026-12-06a`.

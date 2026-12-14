@@ -2,6 +2,7 @@
 
 | Record | Scope |
 | --- | --- |
+| [`Video-Export-Quality-2026-12-06.md`](Video-Export-Quality-2026-12-06.md) | Video export quality/format controls, progress and the measured 1080p60 VP9/Opus export. |
 | [`Chord-Lyrics-Hub-2026-12-14.md`](Chord-Lyrics-Hub-2026-12-14.md) | Two-box Chord & Lyrics hub, artist/song views, bottom playback bar and instrument chord rack. |
 | [`Notation-Corpus-Semantics-2026-12-14.md`](Notation-Corpus-Semantics-2026-12-14.md) | Corpus clef/tie/bend semantic checks, part-name gutter review and the regenerated expected hashes. |
 | [`Archive/Notation-Engine-Worklog-archive.md`](Archive/Notation-Engine-Worklog-archive.md) | Chronological Notation Engine work log retained for provenance. Current behavior is summarized in [`Website/Notation/Notation Doc/DOC.md`](../Notation/Notation%20Doc/DOC.md). |

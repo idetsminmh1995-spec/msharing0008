@@ -323,6 +323,8 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").dataset.hasLogo'), 'true');
+  assert.equal(await evaluate('document.querySelector("[data-field=video-format]").value'), 'auto');
+  assert.equal(await evaluate('document.querySelector("[data-field=video-quality]").value'), 'best');
   await evaluate('document.querySelector("[data-generate-video]").click()');
   let status = '';
   for (let attempt = 0; attempt < 500; attempt += 1) {
@@ -331,6 +333,11 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   assert.match(status, /Video ready with audio/);
+  assert.match(status, /1080p60/, `the best preset must be reported, got: ${status}`);
+  assert.equal(await evaluate('document.querySelector("[data-download-video]").dataset.videoName.endsWith(".webm")'), true);
+  assert.equal(await evaluate('document.querySelector("[data-download-video]").dataset.videoFrameRate'), '60');
+  assert.equal(await evaluate('document.querySelector("[data-export-progress]").hidden'), false);
+  assert.equal(await evaluate('Number(document.querySelector("[data-export-progress-bar]").value)'), 100);
   const blob = await evaluate(`(async () => {
     const download = document.querySelector('[data-download-video]');
     if (!download.dataset.videoUrl) return { url: false };
@@ -377,7 +384,47 @@ try {
   assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
   assert.ok(visual.bottomInk > 5000, `the exported frame should show the R2 drum kit, got ${visual.bottomInk} pixels`);
-  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
+  const mp4 = await evaluate(`(async () => {
+    const { recordCanvasVideo } = await import('/video-encoder.js');
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const context = canvas.getContext('2d');
+    const audio = new AudioContext();
+    await audio.resume();
+    const destination = audio.createMediaStreamDestination();
+    const oscillator = audio.createOscillator();
+    oscillator.connect(destination);
+    oscillator.start();
+    const file = await recordCanvasVideo({
+      canvas,
+      durationSeconds: 1,
+      drawAt: (seconds) => {
+        context.fillStyle = seconds < 0.5 ? '#e53935' : '#1e88e5';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      },
+      audioTrack: destination.stream.getAudioTracks()[0],
+      audioMode: 'required',
+      audioContext: audio,
+      quality: 'light',
+      mimePreference: 'mp4',
+    });
+    oscillator.stop();
+    await audio.close();
+    return {
+      supportsMp4: MediaRecorder.isTypeSupported('video/mp4;codecs=avc1'),
+      type: file.videoMimeType,
+      size: file.size,
+      hasAudio: file.hasAudio,
+      frameRate: file.videoFrameRate,
+    };
+  })()`);
+  assert.equal(mp4.hasAudio, true, 'the MP4/WebM preference smoke export must keep audio');
+  assert.ok(mp4.size > 1_000, `the format smoke export must contain frames, got ${mp4.size} bytes`);
+  assert.equal(mp4.frameRate, 30);
+  if (mp4.supportsMp4) assert.match(mp4.type, /^video\/mp4/, `MP4 preference should record MP4 when supported, got ${mp4.type}`);
+  else assert.match(mp4.type, /^video\/webm/, `MP4 preference must fall back to WebM when unsupported, got ${mp4.type}`);
+  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual, mp4 }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

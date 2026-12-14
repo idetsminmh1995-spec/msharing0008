@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Create Video — M Sharing</title>
-    <link rel="stylesheet" href="styles.css?v=2026-12-07x" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-06a" />
     <script src="theme.js" defer></script>
     <script src="notation-engine-public.js?v=0ce4001dd923"></script>
-    <script type="module" src="drum-studio.js?v=268ad817cb25"></script>
+    <script type="module" src="drum-studio.js?v=6b18127edeee"></script>
   </head>
   <body>
     <header class="site-header">
@@ -68,6 +68,8 @@
               <div class="control-field"><span>Notation View</span><div class="control-box"><select data-field="notation-view"><option value="horizontal">Horizontal</option><option value="page">Page</option></select></div></div>
               <div class="control-field"><span>Video Ratio</span><div class="control-box"><select data-live-field data-field="ratio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select></div></div>
               <div class="control-field"><span>Video Color</span><div class="control-box"><select data-live-field data-field="color"><option value="black">Black</option><option value="white">White</option></select></div></div>
+              <div class="control-field"><span>Export Format</span><div class="control-box"><select data-field="video-format"><option value="auto">Auto · best available</option><option value="mp4">MP4 · H.264</option><option value="webm">WebM · VP9</option></select></div></div>
+              <div class="control-field"><span>Export Quality</span><div class="control-box"><select data-field="video-quality"><option value="best">Best · 1080p60 · 12 Mbps</option><option value="high">High · 1080p30 · 8 Mbps</option><option value="light">Light · 1080p30 · 4 Mbps</option></select></div></div>
             </div>
               <p class="studio-status" data-studio-status role="status">Preview settings are ready to edit.</p>
               <details class="notation-diagnostics" data-notation-diagnostics hidden>
@@ -82,7 +84,7 @@
               <canvas class="preview-canvas" data-preview-canvas width="1920" height="1080" aria-label="Video preview"></canvas>
             </div>
             <div class="preview-controls" aria-label="Preview video controls"><button class="preview-control" type="button" data-preview-play aria-label="Play preview">Play</button><input class="preview-progress" data-preview-progress type="range" min="0" max="100" value="0" aria-label="Preview video timeline" /><span class="preview-time" data-preview-time>0:00</span><button class="preview-control" type="button" data-preview-fullscreen aria-label="View preview full screen">Full screen</button></div>
-            <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>
+            <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button><div class="export-progress" data-export-progress hidden><progress max="100" value="0" data-export-progress-bar></progress><span data-export-percent>0%</span></div></div>
           </section>
         </div>
       </section>

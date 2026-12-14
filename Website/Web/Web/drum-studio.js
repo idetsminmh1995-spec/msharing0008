@@ -2,7 +2,7 @@ import { renderMusicXmlPreview } from "./notation-preview.js?v=d93dc9dc91e6";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=8eb004f34951";
 import { composeVideoFrame } from "./video-composition.js?v=9fb42e07e74e";
-import { recordCanvasVideo } from "./video-encoder.js?v=23427023a4ed";
+import { VIDEO_QUALITY_PRESETS, recordCanvasVideo } from "./video-encoder.js?v=2e9248399a25";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=fc13a85b8beb";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
 import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./count-voice.js?v=f2053d724250";
@@ -36,6 +36,8 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     count: page.querySelector("[data-field='count']"),
     ratio: page.querySelector("[data-field='ratio']"),
     color: page.querySelector("[data-field='color']"),
+    format: page.querySelector("[data-field='video-format']"),
+    quality: page.querySelector("[data-field='video-quality']"),
     notationView: page.querySelector("[data-field='notation-view']")
   };
   const preview = {
@@ -54,6 +56,9 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
   const musicXmlInput = page.querySelector("[data-musicxml-input]");
   const status = page.querySelector("[data-studio-status]");
   const download = page.querySelector("[data-download-video]");
+  const exportProgress = page.querySelector("[data-export-progress]");
+  const exportProgressBar = page.querySelector("[data-export-progress-bar]");
+  const exportPercent = page.querySelector("[data-export-percent]");
   const colorValue = page.querySelector("[data-color-value]");
   const diagnosticDetails = page.querySelector("[data-notation-diagnostics]");
   const diagnosticSummary = page.querySelector("[data-notation-diagnostics-summary]");
@@ -366,7 +371,24 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     });
   };
 
-  const blobTypeLabel = (mimeType) => mimeType?.includes("vp9") ? "VP9 WebM" : mimeType?.includes("vp8") ? "VP8 WebM" : "WebM";
+  const blobTypeLabel = (mimeType) => mimeType?.includes("mp4")
+    ? (mimeType?.includes("avc1") ? "MP4 H.264" : "MP4")
+    : mimeType?.includes("vp9") ? "VP9 WebM" : mimeType?.includes("vp8") ? "VP8 WebM" : "WebM";
+
+  const videoExtension = (mimeType) => mimeType?.includes("mp4") ? "mp4" : "webm";
+
+  const setExportProgress = (progress) => {
+    const value = Math.round(Math.min(1, Math.max(0, Number(progress) || 0)) * 100);
+    if (exportProgress) exportProgress.hidden = false;
+    if (exportProgressBar) exportProgressBar.value = value;
+    if (exportPercent) exportPercent.textContent = `${value}%`;
+  };
+
+  const resetExportProgress = () => {
+    if (exportProgress) exportProgress.hidden = true;
+    if (exportProgressBar) exportProgressBar.value = 0;
+    if (exportPercent) exportPercent.textContent = "0%";
+  };
 
   const generateVideo = async () => {
     if (!currentNotationSvg) {
@@ -381,6 +403,10 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     if (status) status.textContent = "Rendering the video preview...";
     const generate = page.querySelector("[data-generate-video]");
     if (generate) generate.disabled = true;
+    const qualityPreset = VIDEO_QUALITY_PRESETS[fields.quality?.value] ?? VIDEO_QUALITY_PRESETS.best;
+    const mimePreference = fields.format?.value || "auto";
+    resetExportProgress();
+    setExportProgress(0);
     try {
       const pages = currentNotationPages?.length ? currentNotationPages : [{ pageIndex: 0, svg: currentNotationSvg }];
       const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
@@ -446,7 +472,10 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
         audioTrack,
         audioMode: "required",
         audioContext: soundAudioContext,
+        quality: fields.quality?.value || "best",
+        mimePreference,
         signal: exportController.signal,
+        onProgress: ({ progress }) => setExportProgress(progress),
         onStart: ({ audioContextTime, mimeType }) => {
           if (exportEngine && currentNotationDocument) {
             const startTime = Number.isFinite(audioContextTime) ? audioContextTime : soundAudioContext.currentTime;
@@ -455,7 +484,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
               defaultTempoBpm: Number(currentBpm) || undefined,
               startDelaySeconds: countIn + 0.05,
             });
-            if (status) status.textContent = `Recording ${snapshot.durationSeconds.toFixed(1)}s at ${blobTypeLabel(mimeType)}${audioContextTime === null ? "" : " with a shared audio clock"}.`;
+            if (status) status.textContent = `Recording ${snapshot.durationSeconds.toFixed(1)}s at ${blobTypeLabel(mimeType)} · ${qualityPreset.label}${audioContextTime === null ? "" : " with a shared audio clock"}.`;
           }
         },
       });
@@ -465,14 +494,19 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
       if (download) {
         download.disabled = false;
         download.dataset.videoUrl = generatedVideoUrl;
-        download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.webm`;
+        download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.${videoExtension(blob.videoMimeType)}`;
         download.dataset.videoDuration = snapshot.durationSeconds.toFixed(3);
         download.dataset.videoType = blob.videoMimeType || "video/webm";
+        download.dataset.videoSize = String(blob.size);
+        download.dataset.videoFrameRate = String(blob.videoFrameRate || qualityPreset.frameRate);
       }
+      setExportProgress(1);
+      const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
       const capNote = snapshot.capped ? ` Video is capped at ${snapshot.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
       const countNote = countVoice.source ? "" : " Count Voice R2 is unavailable; a click was used.";
-      if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)}). Download video is enabled.${capNote}${countNote}`;
+      if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)} · ${qualityPreset.label} · ${sizeMb} MB). Download video is enabled.${capNote}${countNote}`;
     } catch (error) {
+      resetExportProgress();
       if (error?.name === "AbortError") {
         if (status) status.textContent = "Video export cancelled. No download was created.";
       } else if (status) {

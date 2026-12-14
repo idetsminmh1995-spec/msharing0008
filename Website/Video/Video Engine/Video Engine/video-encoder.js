@@ -1,9 +1,22 @@
-const MIME_CANDIDATES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+const WEBM_MIME_CANDIDATES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+const MP4_MIME_CANDIDATES = ["video/mp4;codecs=avc1", "video/mp4"];
+const MIME_CANDIDATES = {
+  auto: [...WEBM_MIME_CANDIDATES, ...MP4_MIME_CANDIDATES],
+  webm: WEBM_MIME_CANDIDATES,
+  mp4: [...MP4_MIME_CANDIDATES, ...WEBM_MIME_CANDIDATES],
+};
 
-export function supportedVideoMimeType(Recorder = globalThis.MediaRecorder) {
+export const VIDEO_QUALITY_PRESETS = Object.freeze({
+  best: Object.freeze({ label: "1080p60 · 12 Mbps", frameRate: 60, bitsPerSecond: 12_000_000, audioBitsPerSecond: 192_000 }),
+  high: Object.freeze({ label: "1080p30 · 8 Mbps", frameRate: 30, bitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 }),
+  light: Object.freeze({ label: "1080p30 · 4 Mbps", frameRate: 30, bitsPerSecond: 4_000_000, audioBitsPerSecond: 128_000 }),
+});
+
+export function supportedVideoMimeType(Recorder = globalThis.MediaRecorder, preference = "auto") {
   if (!Recorder) return null;
   if (typeof Recorder.isTypeSupported !== "function") return "video/webm";
-  return MIME_CANDIDATES.find((mimeType) => Recorder.isTypeSupported(mimeType)) ?? null;
+  const candidates = MIME_CANDIDATES[preference] ?? MIME_CANDIDATES.auto;
+  return candidates.find((mimeType) => Recorder.isTypeSupported(mimeType)) ?? null;
 }
 
 function stopTracks(tracks) {
@@ -33,29 +46,37 @@ export async function recordCanvasVideo(options) {
     audioTrack = null,
     audioMode = "optional",
     audioContext = null,
-    frameRate = 30,
-    bitsPerSecond = 6_000_000,
+    quality = "high",
+    mimePreference = "auto",
+    frameRate,
+    bitsPerSecond,
+    audioBitsPerSecond,
     stopTimeoutMs = 5_000,
     onStart,
+    onProgress,
     signal,
     Recorder = globalThis.MediaRecorder,
     requestFrame = globalThis.requestAnimationFrame,
     cancelFrame = globalThis.cancelAnimationFrame,
     now = () => performance.now(),
   } = options ?? {};
-  const mimeType = supportedVideoMimeType(Recorder);
+  const preset = VIDEO_QUALITY_PRESETS[quality] ?? VIDEO_QUALITY_PRESETS.high;
+  const fps = Number.isFinite(Number(frameRate)) && Number(frameRate) > 0 ? Number(frameRate) : preset.frameRate;
+  const videoBits = Number.isFinite(Number(bitsPerSecond)) && Number(bitsPerSecond) > 0 ? Number(bitsPerSecond) : preset.bitsPerSecond;
+  const audioBits = Number.isFinite(Number(audioBitsPerSecond)) && Number(audioBitsPerSecond) > 0 ? Number(audioBitsPerSecond) : preset.audioBitsPerSecond;
+  const mimeType = supportedVideoMimeType(Recorder, mimePreference);
   if (!mimeType) throw new Error("MEDIA_RECORDER_UNAVAILABLE");
   if (!(durationSeconds > 0)) throw new Error("INVALID_VIDEO_DURATION");
   if (typeof drawAt !== "function") throw new Error("INVALID_DRAW_CALLBACK");
   if (audioMode === "required" && !audioTrack) throw new Error("AUDIO_TRACK_REQUIRED");
   if (signal?.aborted) throw abortError();
 
-  const stream = canvas.captureStream(frameRate);
+  const stream = canvas.captureStream(fps);
   const engineTracks = typeof stream.getTracks === "function" ? [...stream.getTracks()] : [];
   if (audioTrack) stream.addTrack(audioTrack);
   let recorder;
   try {
-    recorder = new Recorder(stream, { mimeType, videoBitsPerSecond: bitsPerSecond });
+    recorder = new Recorder(stream, { mimeType, videoBitsPerSecond: videoBits, audioBitsPerSecond: audioBits });
   } catch (error) {
     stopTracks(engineTracks);
     const wrapped = new Error(`MEDIA_RECORDER_CONSTRUCTOR_FAILED: ${error?.message ?? String(error)}`);
@@ -103,6 +124,8 @@ export async function recordCanvasVideo(options) {
       cleanup();
       const blob = new Blob(chunks, { type: mimeType });
       blob.videoMimeType = mimeType;
+      blob.videoFrameRate = fps;
+      blob.videoBitsPerSecond = videoBits;
       blob.hasAudio = Boolean(audioTrack);
       resolve(blob);
     };
@@ -124,6 +147,8 @@ export async function recordCanvasVideo(options) {
         audioContextTime: Number.isFinite(audioContext?.currentTime) ? audioContext.currentTime : null,
         mimeType,
         durationSeconds,
+        frameRate: fps,
+        bitsPerSecond: videoBits,
         hasAudio: Boolean(audioTrack),
       });
     } catch (error) {
@@ -137,6 +162,9 @@ export async function recordCanvasVideo(options) {
       try {
         const elapsed = (now() - started) / 1000;
         drawAt(Math.min(elapsed, durationSeconds));
+        try {
+          onProgress?.({ elapsedSeconds: Math.min(elapsed, durationSeconds), durationSeconds, progress: Math.min(1, elapsed / durationSeconds) });
+        } catch { /* A progress listener must not stop the recording. */ }
         if (elapsed < durationSeconds) {
           frameHandle = requestFrame(drawNext);
         } else {
