@@ -19633,12 +19633,12 @@ var MSharingNotationEngine = (() => {
       const current = groups.get(key);
       const top = staff.y;
       const bottom = staff.y + staff.height;
-      groups.set(key, current === void 0 ? { top, bottom, x: staff.x } : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x) });
+      groups.set(key, current === void 0 ? { top, bottom, x: staff.x, count: 1 } : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x), count: current.count + 1 });
     }
     const parts = [];
     for (const group of groups.values()) {
       const height = group.bottom - group.top;
-      if (height <= 4.1) continue;
+      if (group.count < 2 || height <= 4.1) continue;
       try {
         const glyph2 = provider.glyph("brace");
         const width = (glyph2.bBox.bBoxNE[0] - glyph2.bBox.bBoxSW[0]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;

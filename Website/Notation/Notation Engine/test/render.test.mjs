@@ -93,6 +93,7 @@ test("a TAB fret number has a white backing, large centred text and a rhythm ste
   assert.match(result.svg, /<text class="tab-fret" data-fret-center="6"[^>]*font-size="1.6"[^>]*>3<\/text>/);
   assert.equal(result.layout.events[0].tablature, true);
   assert.equal(result.layout.events[0].stem?.direction, "down");
+  assert.doesNotMatch(result.svg, /data-system-brace="true"/, "a single TAB staff has no brace");
 });
 
 test("a tied TAB fret is drawn in parentheses", () => {

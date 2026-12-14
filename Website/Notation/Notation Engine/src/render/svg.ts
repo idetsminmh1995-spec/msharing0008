@@ -195,7 +195,7 @@ function partGroupSvg(layout: LayoutResult, pageIndex: number, ink: string): str
 }
 
 function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
-  const groups = new Map<string, { top: number; bottom: number; x: number }>();
+  const groups = new Map<string, { top: number; bottom: number; x: number; count: number }>();
   for (const staff of layout.staves) {
     if (staff.pageIndex !== pageIndex) continue;
     const key = `${staff.partId}:${staff.systemIndex}`;
@@ -203,13 +203,13 @@ function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     const top = staff.y;
     const bottom = staff.y + staff.height;
     groups.set(key, current === undefined
-      ? { top, bottom, x: staff.x }
-      : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x) });
+      ? { top, bottom, x: staff.x, count: 1 }
+      : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x), count: current.count + 1 });
   }
   const parts: string[] = [];
   for (const group of groups.values()) {
     const height = group.bottom - group.top;
-    if (height <= 4.1) continue;
+    if (group.count < 2 || height <= 4.1) continue;
     try {
       const glyph = provider.glyph("brace");
       const width = (glyph.bBox.bBoxNE[0] - glyph.bBox.bBoxSW[0]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;

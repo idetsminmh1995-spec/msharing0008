@@ -12,7 +12,7 @@ there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
 **Last verified:** 2026-12-06 — `npm run verify` passes **424/424** Engine
-tests; published browser bundle `notation-engine-public.js?v=96bf97f17e37`.
+tests; published browser bundle `notation-engine-public.js?v=b6b2b8a1e48d`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,10 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **A single staff draws no brace (2026-12-06).** The brace used the part's
+  total height as its only test, so one 6-line TAB staff (height 5) looked like
+  a grand staff. A brace now requires at least two staves in the part; a
+  two-staff piano still draws one. `render.test.mjs` covers both.
 - **A TAB staff draws no key signature (2026-12-06).** The tablature display
   now suppresses the key block while still drawing the TAB clef and the time
   signature. `layout.test.mjs` uses a two-sharp key and asserts zero `key`
