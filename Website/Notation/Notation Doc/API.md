@@ -210,7 +210,9 @@ explicit `display` keeps TAB behaviour, so existing files are unchanged.
 - `standard` draws pitched noteheads and converts a `TAB` clef to the
   part's pitched clef (treble, or bass for a part named bass).
 - `tab` forces the TAB clef, uses the part's `stringSetup.count` for the
-  staff lines, and draws each fret number on its string.
+  staff lines, and draws each fret number on its string. A fret number in a
+  chord shrinks to fit its string gap, and all white backings are drawn
+  before any number so an upper or lower digit stays readable.
 - `both` keeps the standard noteheads and adds each fret number below the
   staff. It is one combined staff, not a second linked staff.
 - `slash` draws slash noteheads on the middle line with the original rhythm

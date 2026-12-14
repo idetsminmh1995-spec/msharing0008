@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 449/449 tests at this update.
+passed 450/450 tests at this update.
 
 ## 1. Decisions
 
@@ -766,7 +766,7 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **449/449** tests; corpus render hashes
+- Full Engine verification passes **450/450** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
 
 ## 5bd. 2026-12-14 Guitar Pro bend and whammy units
@@ -779,7 +779,7 @@ with the full Engine verification.
   a raw 300 bend reads as 6.
 - Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
   whammy block with raw 100 reads `alter: 2`.
-- Full Engine verification passes **449/449** tests; the corpus SVG hash
+- Full Engine verification passes **450/450** tests; the corpus SVG hash
   changed because the bend label now shows semitones instead of the raw
   scaled value (geometry metrics unchanged).
 
@@ -796,7 +796,7 @@ with the full Engine verification.
   staff's systems may pack fewer measures per system than before.
 - Regression: a two-staff single part draws exactly one "Piano" symbol at the
   staff-group midpoint and starts its staves after the name gutter.
-- Full Engine verification passes **449/449** tests; corpus render hashes
+- Full Engine verification passes **450/450** tests; corpus render hashes
   were regenerated (metrics unchanged, only the part-name y moved).
 
 ## 5bf. 2026-12-14 Chord diagram vertical stack
@@ -820,7 +820,25 @@ with the full Engine verification.
   the frame inside the 4-unit page margin, the chord above the tempo, and the
   tempo above a C8 note. The GP5/GPX chord corpus hashes changed only because
   the diagram moved; metrics are unchanged.
-- Full Engine verification passes **449/449** tests.
+- Full Engine verification passes **450/450** tests.
+
+## 5bg. 2026-12-14 TAB chord fret numbers
+
+- **Root cause:** every TAB fret number used a 1.6-space font and a 2.0-space
+  white backing regardless of the string gap. A chord on adjacent strings
+  therefore stacked backings and digits on top of each other, so the number
+  above or below was unreadable.
+- **Fix:** fret text is measured as a set. The font shrinks to
+  `min(1.6, smallest string gap * 1.2)`, the backing height is capped at the
+  string gap, and all backings are emitted before any fret text. A single
+  TAB note keeps the existing 1.6 font and 2.0 backing. A chord on adjacent
+  strings now uses a 1.2 font and 1.0 backing, so each digit stays inside its
+  own string row.
+- Regression: a three-string TAB chord emits three 1.2-size texts, every
+  backing is at most one staff space tall, and every backing precedes every
+  fret text. The Guitar Pro TAB corpus hashes changed only from the smaller
+  chord digits; metrics are unchanged.
+- Full Engine verification passes **450/450** tests.
 
 ## 6. Declared-scope coverage and open gaps
 

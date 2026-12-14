@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **449/449** Engine
-tests; published browser bundle `notation-engine-public.js?v=83006aa97cf2`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **450/450** Engine
+tests; published browser bundle `notation-engine-public.js?v=a2837af2543b`.
 
 ## Responsibilities and boundary
 
@@ -262,7 +262,7 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 449/449 tests.
+corpus test asserts both totals. Engine verification passes 450/450 tests.
 
 ## 2026-12-14 — Chord-tone ties across systems
 
@@ -276,7 +276,7 @@ both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
 resolves source and target through that map and computes each system's staff
 top independently. A chord tie or slur crossing a system break now draws one
 horizontal segment per system at the correct notehead y. Engine verification
-passes 449/449 tests.
+passes 450/450 tests.
 
 ## 2026-12-14 — Guitar Pro bend and whammy units
 
@@ -285,7 +285,7 @@ reader divided by 2. A 2-semitone bend (raw 100) therefore read as 50, making
 the technique label 25 times too large. The conversion is now
 `GP_BEND_UNITS_PER_SEMITONE = 50`, shared by note bends and beat whammy bars.
 `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5 whammy block with
-raw 100 reads `alter: 2`. Engine verification passes 449/449 tests; the corpus
+raw 100 reads `alter: 2`. Engine verification passes 450/450 tests; the corpus
 SVG hash changed only because the bend label now shows semitones.
 
 ## 2026-12-14 — Part names on grand staves
@@ -297,7 +297,7 @@ of the part's staff group. Names now show for multiple parts or any part with
 more than one staff, and the label's y is the midpoint of the part's top and
 bottom staff plus half a staff space for the text baseline. Empty names are
 skipped. The name gutter still reserves the label's width, so a grand staff may
-pack fewer measures per system. Engine verification passes 449/449 tests; corpus
+pack fewer measures per system. Engine verification passes 450/450 tests; corpus
 hashes changed only from the moved label.
 
 ## 2026-12-14 — Chord diagram vertical stack
@@ -310,5 +310,16 @@ edge; when a high note pushed the tempo up, the diagram and tempo overlapped.
 layout, SVG rendering and hit-testing agree. The frame shares the chord text
 baseline, the system reserves the frame or text top edge, and the chord stack
 sits two staff spaces above the tempo. A high note moves both down together.
-Engine verification passes 449/449 tests; the GP5/GPX chord corpus hashes moved
+Engine verification passes 450/450 tests; the GP5/GPX chord corpus hashes moved
 with the diagram and their metrics did not change.
+
+## 2026-12-14 — TAB chord fret numbers
+
+Every TAB fret number used a 1.6-space font and a 2.0-space white backing
+whatever the string gap, so a chord on adjacent strings stacked backings and
+digits on top of each other. Fret text is now measured as a set: the font
+shrinks to `min(1.6, smallest string gap * 1.2)`, the backing is capped at the
+string gap, and all backings are emitted before any fret text. A single TAB
+note keeps the old 1.6 font; adjacent chord strings use 1.2 on a 1.0 backing.
+Engine verification passes 450/450 tests; the Guitar Pro TAB corpus hashes
+moved only with the smaller chord digits.

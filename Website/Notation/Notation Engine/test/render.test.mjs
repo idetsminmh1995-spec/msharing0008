@@ -96,6 +96,26 @@ test("a TAB fret number has a white backing, large centred text and a rhythm ste
   assert.doesNotMatch(result.svg, /data-system-brace="true"/, "a single TAB staff has no brace");
 });
 
+test("a TAB chord shrinks its stacked fret numbers so both stay readable", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
+  const chord = makeChord({
+    id: "c1", position: fraction(0, 4), writtenDuration: quarter,
+    pitches: [makePitch("E", 0, 4), makePitch("B", 0, 3), makePitch("G", 0, 4)],
+    toneStrings: [1, 2, 3], toneFrets: [3, 0, 2],
+  });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: tabAttributes, voices: [makeVoice({ id: "v1", number: 1, events: [chord] })] });
+  const score = makeScore({ id: "tab-chord-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
+  const result = renderScore(score, { glyphs });
+  const sizes = [...result.svg.matchAll(/<text class="tab-fret"[^>]*font-size="([\d.]+)"/g)].map((match) => Number(match[1]));
+  assert.equal(sizes.length, 3);
+  assert.ok(sizes.every((size) => size <= 1.2), "stacked chord numbers shrink to the string gap");
+  const heights = [...result.svg.matchAll(/<rect class="tab-fret-bg"[^>]*height="([\d.]+)"/g)].map((match) => Number(match[1]));
+  assert.ok(heights.every((height) => height <= 1), "backings do not cover the next string");
+  const lastBacking = result.svg.lastIndexOf('<rect class="tab-fret-bg"');
+  const firstText = result.svg.indexOf('<text class="tab-fret"');
+  assert.ok(lastBacking < firstText, "all backings are drawn before any fret text");
+});
+
 test("a tied TAB fret is drawn in parentheses", () => {
   const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
   const measure = makeMeasure({ id: "m1", number: "1", attributes: tabAttributes, voices: [makeVoice({ id: "v1", number: 1, events: [

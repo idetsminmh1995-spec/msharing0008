@@ -307,14 +307,23 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
     }
     for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
-    for (const fret of event.fretTexts ?? []) {
-      const text = fret.tied === true ? `(${fret.text})` : fret.text;
-      const fontSize = 1.6;
-      const width = Math.max(1.2, text.length * fontSize * 0.62);
-      const height = fontSize * 1.25;
-      const baseline = fret.y + fontSize * 0.35;
-      body.push(`<rect class="tab-fret-bg" x="${number(fret.x - width / 2)}" y="${number(fret.y - height / 2)}" width="${number(width)}" height="${number(height)}" fill="#fff"/>`);
-      body.push(`<text class="tab-fret" data-fret-center="${number(fret.y)}" x="${number(fret.x)}" y="${number(baseline)}" font-size="${number(fontSize)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(text)}</text>`);
+    const fretTexts = event.fretTexts ?? [];
+    if (fretTexts.length > 0) {
+      const centers = [...new Set(fretTexts.map((fret) => fret.y))].sort((a, b) => a - b);
+      const gaps = centers.slice(1).map((center, index) => center - centers[index]!).filter((gap) => gap > 0.05);
+      const minGap = gaps.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...gaps);
+      const fontSize = Number.isFinite(minGap) ? Math.min(1.6, minGap * 1.2) : 1.6;
+      const height = Number.isFinite(minGap) ? Math.min(fontSize * 1.25, minGap) : fontSize * 1.25;
+      const baselineOffset = fontSize * 0.35;
+      const widthFor = (text: string): number => Math.max(1.2, text.length * fontSize * 0.62);
+      for (const fret of fretTexts) {
+        const text = fret.tied === true ? `(${fret.text})` : fret.text;
+        body.push(`<rect class="tab-fret-bg" x="${number(fret.x - widthFor(text) / 2)}" y="${number(fret.y - height / 2)}" width="${number(widthFor(text))}" height="${number(height)}" fill="#fff"/>`);
+      }
+      for (const fret of fretTexts) {
+        const text = fret.tied === true ? `(${fret.text})` : fret.text;
+        body.push(`<text class="tab-fret" data-fret-center="${number(fret.y)}" x="${number(fret.x)}" y="${number(fret.y + baselineOffset)}" font-size="${number(fontSize)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(text)}</text>`);
+      }
     }
     if (event.tablature !== true) {
       for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
