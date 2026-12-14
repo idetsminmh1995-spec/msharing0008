@@ -16259,7 +16259,6 @@ var MSharingNotationEngine = (() => {
     SCHEMA_VERSION: () => SCHEMA_VERSION,
     SCORE_SCHEMA_VERSION: () => SCORE_SCHEMA_VERSION,
     STAFF_DISPLAYS: () => STAFF_DISPLAYS,
-    ScoreHistory: () => ScoreHistory,
     ScoreSerializationError: () => ScoreSerializationError,
     TICKS_PER_QUARTER: () => TICKS_PER_QUARTER,
     ZERO: () => ZERO,
@@ -16303,6 +16302,7 @@ var MSharingNotationEngine = (() => {
     hasGlyph: () => hasGlyph,
     hasGlyphOutline: () => hasGlyphOutline,
     hitTest: () => hitTest,
+    hitTestChordSymbol: () => hitTestChordSymbol,
     hitTestEvent: () => hitTestEvent,
     hitTestMeasure: () => hitTestMeasure,
     isStaffDisplay: () => isStaffDisplay,
@@ -16376,7 +16376,6 @@ var MSharingNotationEngine = (() => {
     tickToSeconds: () => tickToSeconds,
     tickToTime: () => tickToTime,
     timeToTick: () => timeToTick,
-    transposeCommand: () => transposeCommand,
     transposePitch: () => transposePitch,
     transposeScore: () => transposeScore,
     validateScore: () => validateScore,
@@ -27251,6 +27250,34 @@ ${parts.join("\n")}
     const box = eventBox(event);
     return Math.hypot(point.x - (box.left + box.right) / 2, point.y - (box.top + box.bottom) / 2);
   }
+  function chordSymbolBox(chord) {
+    const textWidth = Math.max(2, chord.value.length * 0.82);
+    const text = { left: chord.x, right: chord.x + textWidth, top: chord.y - 1.4, bottom: chord.y + 0.35 };
+    if (chord.frame === void 0) return text;
+    const spacing = 0.9;
+    const width = Math.max(0, chord.frame.strings - 1) * spacing;
+    const height = chord.frame.frets * spacing;
+    const left = chord.frameX ?? chord.x + 4;
+    const top = chord.placement === "below" ? chord.y + 1.4 : chord.y - 1.4 - height;
+    return {
+      left: Math.min(text.left, left),
+      right: Math.max(text.right, left + width),
+      top: Math.min(text.top, top),
+      bottom: Math.max(text.bottom, top + height)
+    };
+  }
+  function chordSymbolAt(layout, point, tolerance) {
+    const pageIndex = point.pageIndex ?? 0;
+    let best;
+    for (const chord of layout.chordSymbols) {
+      if (chord.pageIndex !== pageIndex) continue;
+      const box = chordSymbolBox(chord);
+      if (!contains(box, point, tolerance)) continue;
+      const area = (box.right - box.left) * (box.bottom - box.top);
+      if (best === void 0 || area < best.area) best = { chord, area };
+    }
+    return best?.chord;
+  }
   function noteheadAt(event, point, tolerance) {
     let best;
     for (const [index, head] of event.noteheads.entries()) {
@@ -27305,6 +27332,26 @@ ${parts.join("\n")}
         };
       }
     }
+    const chord = chordSymbolAt(layout, point, tolerance);
+    if (chord !== void 0) {
+      const measure2 = layout.measures.find((candidate) => candidate.partId === chord.partId && candidate.staffNumber === chord.staffNumber && candidate.index === chord.measureIndex && candidate.systemIndex === chord.systemIndex && candidate.pageIndex === chord.pageIndex);
+      const staff = staffFor(chord, layout);
+      if (measure2 !== void 0 && staff !== void 0) {
+        return {
+          kind: "chord-symbol",
+          pageIndex: chord.pageIndex,
+          systemIndex: chord.systemIndex,
+          staffNumber: chord.staffNumber,
+          measureIndex: chord.measureIndex,
+          partId: chord.partId,
+          ...measure2.measureId === void 0 ? {} : { measureId: measure2.measureId },
+          sourceId: chord.sourceId,
+          chordSymbol: chord,
+          measure: measure2,
+          staff
+        };
+      }
+    }
     let measureBest;
     for (const measure2 of layout.measures) {
       if (measure2.pageIndex !== pageIndex) continue;
@@ -27331,7 +27378,11 @@ ${parts.join("\n")}
   }
   function hitTestEvent(layout, point, options = {}) {
     const result = hitTest(layout, point, options);
-    return result !== void 0 && result.kind !== "measure" ? result : void 0;
+    return result !== void 0 && result.kind !== "measure" && result.kind !== "chord-symbol" ? result : void 0;
+  }
+  function hitTestChordSymbol(layout, point, options = {}) {
+    const result = hitTest(layout, point, options);
+    return result !== void 0 && result.kind === "chord-symbol" ? result : void 0;
   }
   function hitTestMeasure(layout, point, options = {}) {
     const result = hitTest(layout, point, options);
@@ -27461,67 +27512,6 @@ ${parts.join("\n")}
       return transposePart(part, options, diagnostics);
     });
     return { score: { ...score, parts }, diagnostics };
-  }
-
-  // src/edit/history.ts
-  var ScoreHistory = class {
-    constructor(initial, options = {}) {
-      __publicField(this, "present");
-      __publicField(this, "past", []);
-      __publicField(this, "future", []);
-      __publicField(this, "limit");
-      this.present = initial;
-      this.limit = Math.max(1, Math.trunc(options.limit ?? 100));
-    }
-    get score() {
-      return this.present;
-    }
-    get canUndo() {
-      return this.past.length > 0;
-    }
-    get canRedo() {
-      return this.future.length > 0;
-    }
-    get undoLabel() {
-      return this.past.at(-1)?.label;
-    }
-    get redoLabel() {
-      return this.future.at(-1)?.label;
-    }
-    execute(command) {
-      const next = command.apply(this.present);
-      if (next === this.present) return this.present;
-      this.past.push({ score: this.present, ...command.label === void 0 ? {} : { label: command.label } });
-      if (this.past.length > this.limit) this.past.shift();
-      this.future = [];
-      this.present = next;
-      return this.present;
-    }
-    undo() {
-      const entry = this.past.pop();
-      if (entry === void 0) return void 0;
-      this.future.push({ score: this.present, ...entry.label === void 0 ? {} : { label: entry.label } });
-      this.present = entry.score;
-      return this.present;
-    }
-    redo() {
-      const entry = this.future.pop();
-      if (entry === void 0) return void 0;
-      this.past.push({ score: this.present, ...entry.label === void 0 ? {} : { label: entry.label } });
-      this.present = entry.score;
-      return this.present;
-    }
-    reset(score) {
-      this.present = score;
-      this.past = [];
-      this.future = [];
-    }
-  };
-  function transposeCommand(options, label = "Transpose") {
-    return {
-      label,
-      apply: (score) => transposeScore(score, options).score
-    };
   }
 
   // src/index.ts

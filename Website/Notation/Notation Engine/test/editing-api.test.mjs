@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import * as engineApi from "../dist/index.js";
 import {
-  ScoreHistory, chordFrameFromFrets, createGlyphLibrary, fraction, hitTest, hitTestEvent, hitTestMeasure, layoutScore,
+  chordFrameFromFrets, createGlyphLibrary, fraction, hitTest, hitTestChordSymbol, hitTestEvent, hitTestMeasure, layoutScore,
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart,
-  makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration, renderSvg, transposeCommand, transposeScore,
+  makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration, renderSvg, transposeScore,
 } from "../dist/index.js";
 
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
@@ -114,22 +115,37 @@ test("chordFrameFromFrets builds a diagram and handles muted/open strings", () =
   assert.equal(fingered?.notes[0].fingering, "1");
 });
 
-test("ScoreHistory executes, undoes and redoes a transpose command", () => {
-  const history = new ScoreHistory(oneNoteScore());
-  assert.equal(history.canUndo, false);
-  history.execute(transposeCommand({ semitones: 2 }));
-  assert.equal(history.canUndo, true);
-  assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "D");
-  history.undo();
-  assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
-  assert.equal(history.canRedo, true);
-  history.redo();
-  assert.equal(history.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "D");
-  history.reset(oneNoteScore());
-  assert.equal(history.canUndo, false);
-  assert.equal(history.canRedo, false);
+test("hitTest returns a chord symbol and its diagram with the measure", () => {
+  const score = oneNoteScore();
+  const measure = score.parts[0].staves[0].measures[0];
+  const frame = chordFrameFromFrets([null, 0, 2, 2, 1, 0]);
+  const withFrame = {
+    ...score,
+    parts: [{ ...score.parts[0], staves: [{ ...score.parts[0].staves[0], measures: [{
+      ...measure,
+      chordSymbols: [{ ...measure.chordSymbols[0], frame, placement: "above" }],
+    }] }] }],
+  };
+  const layout = layoutScore(withFrame, { pageWidth: 80, pageHeight: 110 });
+  const symbol = layout.chordSymbols[0];
+  assert.ok(symbol);
+  const atText = hitTestChordSymbol(layout, { x: symbol.x, y: symbol.y });
+  assert.equal(atText?.kind, "chord-symbol");
+  assert.equal(atText?.sourceId, "h1");
+  assert.equal(atText?.measureId, "m1");
+  assert.equal(atText?.chordSymbol?.frame?.strings, 6);
+  assert.equal(hitTestEvent(layout, { x: symbol.x, y: symbol.y }), undefined);
+  const atFrame = hitTest(layout, { x: (symbol.frameX ?? symbol.x + 4) + 1, y: symbol.y - 3 });
+  assert.equal(atFrame?.kind, "chord-symbol");
+  assert.equal(atFrame?.sourceId, "h1");
 });
 
+
+test("editor history and PDF/PNG writers are not Notation APIs", () => {
+  for (const name of ["ScoreHistory", "transposeCommand", "exportPdf", "exportPng", "writePdf", "writePng"]) {
+    assert.equal(name in engineApi, false, `${name} belongs to Writer/Web, not Notation`);
+  }
+});
 
 test("a chord frame built from frets reaches the SVG as a diagram", () => {
   const score = oneNoteScore();

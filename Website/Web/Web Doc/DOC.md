@@ -2432,6 +2432,8 @@ The Web pages were re-keyed to `notation-engine-public.js?v=327f0e13ed6a`.
 
 ## 2026-12-06 — Engine transpose, hit-testing, history and chord diagram API
 
+**Superseded by the ownership correction at the end of this file.**
+
 The Notation Engine now exports `transposeScore()` / `transposeCommand()`,
 `hitTest()` / `hitTestEvent()` / `hitTestMeasure()`, `ScoreHistory` and
 `chordFrameFromFrets()`. Transpose is a pure score transformation with key and
@@ -2442,3 +2444,14 @@ blocks remain an acknowledged reader omission.
 
 `npm run verify` passes **358/358** tests. The published bundle key is
 `notation-engine-public.js?v=327f0e13ed6a`.
+
+## 2026-12-06 — Ownership correction for output, chord diagrams and transpose
+
+The earlier engine-side note that claimed `transposeCommand()`/`ScoreHistory`
+were Notation APIs is superseded. Writer now owns command history and PDF/PNG
+output plans (`Website/Writer/Writer Engine/history.js` and `output.js`).
+Notation keeps only the pure `transposeScore()` transform, chord-diagram
+model/layout/SVG, and layout-space `hitTest()` including
+`hitTestChordSymbol()`. A Web host that adds the export button must call
+`renderPageSvg()` and the Writer output plan; it must not add PDF/PNG writing
+to Notation.

@@ -285,28 +285,18 @@ staff/voice to place the cursor on. A missing part, staff or layout produces
 `CURSOR_MEASURE_NOT_LAYOUT` or `CURSOR_STAFF_LAYOUT_MISSING` diagnostics and
 never throws.
 
-## Transpose, hit-testing and undo
+## Transpose, chord diagrams and hit-testing
 
 ```ts
 transposeScore(score, options): { score, diagnostics }
-transposeCommand(options, label?): ScoreEditCommand
 
 hitTest(layout, point, options?): HitTestResult | undefined
 hitTestEvent(layout, point, options?): HitTestResult | undefined
+hitTestChordSymbol(layout, point, options?): HitTestResult | undefined
 hitTestMeasure(layout, point, options?): HitTestResult | undefined
 
-class ScoreHistory {
-  constructor(initial, options?)
-  readonly score: ScoreDocument
-  readonly canUndo: boolean
-  readonly canRedo: boolean
-  readonly undoLabel?: string
-  readonly redoLabel?: string
-  execute(command): ScoreDocument
-  undo(): ScoreDocument | undefined
-  redo(): ScoreDocument | undefined
-  reset(score): void
-}
+chordFrameFromFrets(frets, options?): ChordFrame | undefined
+makeChordFrame(input): ChordFrame
 ```
 
 `transposeScore()` is a pure transformation: written pitch, sounding pitch,
@@ -317,21 +307,30 @@ string/fret positions. `TRANSPOSE_CHORD_SYMBOL_SKIPPED` is reported rather than
 guessing an unparseable chord symbol. The input score is never mutated.
 
 `hitTest()` uses layout geometry, not DOM attributes. It returns the note,
-chord or rest under a point with its stable `eventId`/`sourceId`, notehead
-index, measure and staff; a point outside every glyph falls back to the
-containing measure. `hitTestEvent()` and `hitTestMeasure()` are the two
-convenience filters.
-
-`ScoreHistory` is a UI-free past/future stack. It does not define notation
-editing semantics: a host passes a pure `ScoreEditCommand.apply(score)`.
-`transposeCommand()` is a ready-made command for the common transpose case.
-Writer still owns the toolbar, selection and command invocation.
+chord, rest or chord symbol under a point with its stable `eventId`/`sourceId`,
+notehead index, measure and staff; a point outside every glyph falls back to
+the containing measure. `hitTestEvent()` returns only a note/chord/rest,
+`hitTestChordSymbol()` returns only a chord symbol text or diagram, and
+`hitTestMeasure()` returns only the measure. `HitTestKind` includes
+`"chord-symbol"`, and the result carries `chordSymbol` with the rendered frame.
 
 `chordFrameFromFrets()` builds a `<harmony><frame>`-style diagram from fret
 positions (index 0 = string 1, `null` = muted, `0` = open). Chord diagrams
 already render through `renderSvg()` and read from MusicXML `<frame>`;
 Guitar Pro chord blocks remain reader omissions rather than a second diagram
 model.
+
+### Ownership
+
+The Notation Engine owns the score data transform (`transposeScore`), the chord
+diagram model/layout/SVG (`ChordFrame`, `chordFrameFromFrets`, `chordSymbols`)
+and layout-space hit-testing. Writer owns the editor toolbar, selection,
+transpose command invocation and undo/redo history; its `WriterHistory` and
+`Writer.history.transposeCommand(engine, options)` wrap these public data
+services. PDF/PNG output is a Writer/Web host workflow: it calls
+`renderPageSvg()` for each page, then prints the pages to PDF or rasterizes
+them to PNG. The Notation Engine exposes no PDF/PNG writer and no editor
+history.
 
 ## Readers
 

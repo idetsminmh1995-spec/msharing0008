@@ -14,9 +14,18 @@ the Notation Engine public API; it does not import internal modules.
   malformed file.
 - Writer renders with `renderScore(score, options)`.
 - Writer maps a selected SVG `data-source-id` through `RenderResult.sourceMap`.
+- Writer hit-tests with `hitTest(scoreLayout, point)`; chord symbols and their
+  diagrams come back as `kind: "chord-symbol"` through
+  `hitTestChordSymbol()`.
+- Writer transposes with `transposeScore(score, options)`. Its own
+  `WriterHistory` and `transposeCommand(engine, options)` own undo/redo and
+  command invocation; Notation has no editor history.
+- Writer/Web builds PDF/PNG output from `renderPageSvg()` pages with
+  `Writer.output.createExportPlan()`; the browser prints for PDF or rasterizes
+  for PNG. Notation has no PDF/PNG writer.
 - Writer toolbar icons use `createGlyphLibrary(bytes).glyphSvg(name, options)`.
-- Writer must not draw its own note, rest, clef, accidental, flag, or
-  articulation SVG.
+- Writer must not draw its own note, rest, clef, accidental, flag,
+  articulation or chord-diagram SVG.
 
 ## Sound Engine
 

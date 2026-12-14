@@ -516,3 +516,27 @@ Editor browser flow covers repeated Add bar and keyboard entry. Cache keys:
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
 `notation-editor.js?v=32ee7fff623f`,
 `notation-engine-public.js?v=7432eefb95c3`.
+
+## 2026-12-06 — Writer owns command history and output plans
+
+The Writer/Notation boundary was applied to the four output/editing items.
+
+- **History moved to Writer.** `history.js` now owns `WriterHistory` and
+  `transposeCommand(engine, options, label?)`. The Engine supplies only
+  `transposeScore()`; it no longer exports `ScoreHistory` or a transpose
+  command.
+- **Output plans moved to Writer.** `output.js` provides
+  `createExportPlan()`, `exportFileName()` and `buildPrintDocument()`. The Web
+  host supplies the rendered page SVG from `renderPageSvg()`, then prints the
+  plan for PDF or rasterizes the same pages for PNG. The Engine does not
+  contain a PDF/PNG writer.
+- **Chord diagrams stay Notation-owned.** `chordFrameFromFrets()` and the
+  chord-symbol layout/SVG remain in the Engine; Writer is responsible for the
+  chord-symbol entry surface.
+- **Hit-testing stays Notation-owned.** `hitTest()` now includes chord
+  symbols and their diagrams; Writer consumes the result for selection.
+
+Verification: Writer history/output tests **5/5**; Notation Engine
+**410/410**. No Web UI button was added in this pass: the ownership contract
+and host-ready plan are implemented, and the browser export button remains a
+separate Web workflow.

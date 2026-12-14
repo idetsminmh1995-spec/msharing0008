@@ -1,4 +1,4 @@
-import type { EventLayout, LayoutResult, MeasureLayout, StaffLayout } from "./layout/types.js";
+import type { ChordSymbolLayout, EventLayout, LayoutResult, MeasureLayout, StaffLayout } from "./layout/types.js";
 
 export interface HitTestPoint {
   readonly x: number;
@@ -12,7 +12,7 @@ export interface HitTestOptions {
   readonly tolerance?: number;
 }
 
-export type HitTestKind = "note" | "chord" | "rest" | "measure";
+export type HitTestKind = "note" | "chord" | "rest" | "chord-symbol" | "measure";
 
 export interface HitTestResult {
   readonly kind: HitTestKind;
@@ -27,6 +27,7 @@ export interface HitTestResult {
   readonly noteheadIndex?: number;
   readonly voiceNumber?: number;
   readonly event?: EventLayout;
+  readonly chordSymbol?: ChordSymbolLayout;
   readonly measure: MeasureLayout;
   readonly staff: StaffLayout;
 }
@@ -72,6 +73,34 @@ function eventBox(event: EventLayout): Box {
 function eventDistance(event: EventLayout, point: HitTestPoint): number {
   const box = eventBox(event);
   return Math.hypot(point.x - (box.left + box.right) / 2, point.y - (box.top + box.bottom) / 2);
+}
+
+function chordSymbolBox(chord: ChordSymbolLayout): Box {
+  const textWidth = Math.max(2, chord.value.length * 0.82);
+  const text = { left: chord.x, right: chord.x + textWidth, top: chord.y - 1.4, bottom: chord.y + 0.35 };
+  if (chord.frame === undefined) return text;
+  const spacing = 0.9;
+  const width = Math.max(0, chord.frame.strings - 1) * spacing;
+  const height = chord.frame.frets * spacing;
+  const left = chord.frameX ?? chord.x + 4;
+  const top = chord.placement === "below" ? chord.y + 1.4 : chord.y - 1.4 - height;
+  return {
+    left: Math.min(text.left, left), right: Math.max(text.right, left + width),
+    top: Math.min(text.top, top), bottom: Math.max(text.bottom, top + height),
+  };
+}
+
+function chordSymbolAt(layout: LayoutResult, point: HitTestPoint, tolerance: number): ChordSymbolLayout | undefined {
+  const pageIndex = point.pageIndex ?? 0;
+  let best: { chord: ChordSymbolLayout; area: number } | undefined;
+  for (const chord of layout.chordSymbols) {
+    if (chord.pageIndex !== pageIndex) continue;
+    const box = chordSymbolBox(chord);
+    if (!contains(box, point, tolerance)) continue;
+    const area = (box.right - box.left) * (box.bottom - box.top);
+    if (best === undefined || area < best.area) best = { chord, area };
+  }
+  return best?.chord;
 }
 
 function noteheadAt(event: EventLayout, point: HitTestPoint, tolerance: number): number | undefined {
@@ -129,6 +158,21 @@ export function hitTest(layout: LayoutResult, point: HitTestPoint, options: HitT
       };
     }
   }
+  const chord = chordSymbolAt(layout, point, tolerance);
+  if (chord !== undefined) {
+    const measure = layout.measures.find((candidate) => candidate.partId === chord.partId
+      && candidate.staffNumber === chord.staffNumber && candidate.index === chord.measureIndex
+      && candidate.systemIndex === chord.systemIndex && candidate.pageIndex === chord.pageIndex);
+    const staff = staffFor(chord, layout);
+    if (measure !== undefined && staff !== undefined) {
+      return {
+        kind: "chord-symbol", pageIndex: chord.pageIndex, systemIndex: chord.systemIndex,
+        staffNumber: chord.staffNumber, measureIndex: chord.measureIndex, partId: chord.partId,
+        ...(measure.measureId === undefined ? {} : { measureId: measure.measureId }),
+        sourceId: chord.sourceId, chordSymbol: chord, measure, staff,
+      };
+    }
+  }
   let measureBest: { measure: MeasureLayout; staff: StaffLayout; area: number } | undefined;
   for (const measure of layout.measures) {
     if (measure.pageIndex !== pageIndex) continue;
@@ -152,7 +196,13 @@ export function hitTest(layout: LayoutResult, point: HitTestPoint, options: HitT
 /** Convenience: return only a note/chord/rest hit, never a bare measure. */
 export function hitTestEvent(layout: LayoutResult, point: HitTestPoint, options: HitTestOptions = {}): HitTestResult | undefined {
   const result = hitTest(layout, point, options);
-  return result !== undefined && result.kind !== "measure" ? result : undefined;
+  return result !== undefined && result.kind !== "measure" && result.kind !== "chord-symbol" ? result : undefined;
+}
+
+/** Convenience: return only a chord-symbol text or diagram hit. */
+export function hitTestChordSymbol(layout: LayoutResult, point: HitTestPoint, options: HitTestOptions = {}): HitTestResult | undefined {
+  const result = hitTest(layout, point, options);
+  return result !== undefined && result.kind === "chord-symbol" ? result : undefined;
 }
 
 /** Convenience: return the measure under the point, including its staff. */

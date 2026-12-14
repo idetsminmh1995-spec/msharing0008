@@ -28,8 +28,8 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline,
 | `mapping` | General MIDI instrument profiles, default clefs, written/sounding transposition, and the GM drum table |
 | `read` | Format readers; `readScore()` text-or-bytes dispatch |
 | `write` | MusicXML, MIDI and JSON writers for a supplied score |
-| `edit` | Pure score transformations and the UI-free `ScoreHistory` primitive |
-| `hit-test` | Layout-space note/chord/rest/measure lookup with stable source IDs |
+| `edit` | Pure score transformations (`transposeScore`); Writer owns command history |
+| `hit-test` | Layout-space note/chord/rest/chord-symbol/measure lookup with stable source IDs |
 | `timeline` | Playback timeline |
 | `api` | Public entry points and version |
 
@@ -51,7 +51,8 @@ The Writer Editor imports the public reader (`readMusicFile`) and converts the
 canonical score to its editing document with `toWriterDocument()`. A host that
 needs an interchange file calls `exportMusicXml()`, `exportMidi()` or
 `exportScore()` with the canonical score; the engine validates before writing.
-The legacy Writer engine remains for edit commands and history; its renderer is
-not used for the score display. New hosts may use the Engine's pure
-`transposeScore()`/`ScoreHistory`/`hitTest()` APIs; Writer still owns the
-toolbar, selection and command invocation.
+Writer owns command history and the output workflow:
+`WriterHistory`/`transposeCommand` live in Writer Engine, and PDF/PNG export
+plans are built there from the Notation SVG. The Engine keeps only the pure
+`transposeScore()`, chord-diagram and `hitTest()` data services; it has no PDF
+or PNG writer and no editor undo stack.

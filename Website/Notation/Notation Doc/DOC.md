@@ -2524,6 +2524,8 @@ engraving fixtures included). Published browser bundle:
 
 ## 2026-12-06 — Engine-side transpose, hit-testing, history and chord diagrams
 
+**Superseded by “Output, chord diagram, hit-test and transpose ownership” below.**
+
 The feature audit checked the four open items against the Plan's ownership
 rules. Chords diagrams and Writer commands already existed in separate pieces;
 the missing engine-side contracts were added rather than duplicating UI work.
@@ -2550,15 +2552,14 @@ rect), returning stable `eventId`/`sourceId`, notehead index, measure and staff.
 This is the Engine API Writer needs instead of relying only on the DOM's
 `data-measure-hit` rectangles.
 
-**Commands / undo.** The Writer UI already has toolbar Undo/Redo; the Engine
-now provides the UI-free `ScoreHistory` primitive and `transposeCommand()`
-factory. `ScoreHistory` owns only past/future stacks; a host supplies a pure
-`ScoreEditCommand.apply(score)`. This lets Writer replace its legacy history
-adapter without moving toolbar or selection into the Engine.
+**Commands / undo.** This slice briefly added a `ScoreHistory` primitive and
+`transposeCommand()` to the Engine. The ownership correction below removes
+them: Writer owns command history, and the Engine keeps only the pure
+`transposeScore()`.
 
-**Decision.** Chord diagrams, transpose and hit-testing are Engine API.
-Undo history is Engine API too, but Writer remains the owner of editor UI,
-selection and command invocation. No parallel score model was introduced.
+**Decision.** Chord diagrams, the transpose data transform and hit-testing are
+Engine API. Undo history, transpose invocation and selection are Writer API.
+No parallel score model was introduced.
 
 Verification: `npm run verify` passes **358/358** Engine tests. New coverage is
 in `test/editing-api.test.mjs`: transpose pitch/key/chord-symbol/part/percussion
@@ -2711,6 +2712,39 @@ than only a one-measure backward repeat.
   anchors are still exposed; only lookup is normalised, so a host that
   inspects `CursorMap.anchors` or filters jump ticks keeps its data.
 
-Verification: `npm run verify` passes **409/409** Engine tests, including the
+Verification: `npm run verify` passes **409/409** Engine tests at that point, including the
 new repeat/volta and multi-voice cursor fixtures. Published browser bundle:
 `notation-engine-public.js?v=e9e1fefae0f7`.
+
+## 2026-12-06 — Output, chord diagram, hit-test and transpose ownership
+
+The four items were checked against the Plan's Writer/Notation boundary. The
+previous slice put a UI-free history primitive and a transpose command in the
+Engine; that contradicted the boundary and is corrected here.
+
+| Item | Owner | Contract |
+| --- | --- | --- |
+| PDF / PNG export | Writer/Web host | The host calls `renderPageSvg()` for each page, builds the Writer export plan, prints for PDF and rasterizes to PNG. Notation has no PDF/PNG writer. |
+| Chord diagram | Notation (model/layout/SVG/hit) + Writer (entry UI) | `ChordFrame`, `chordFrameFromFrets()`, `LayoutResult.chordSymbols` and the SVG frame; Writer owns the chord-symbol editor. |
+| Hit-testing | Notation (pure geometry) + Writer (selection) | `hitTest()`/`hitTestEvent()`/`hitTestChordSymbol()`/`hitTestMeasure()` return layout-space results; Writer decides what a click means. |
+| Transpose | Notation (pure transform) + Writer (command/history/UI) | `transposeScore()` moves written/sounding pitch, key and chord symbols; `WriterHistory` and Writer's `transposeCommand(engine, options)` own undo/redo and invocation. |
+
+What changed:
+
+- `hitTest()` now tests chord symbols and their guitar frames. It returns
+  `kind: "chord-symbol"`, the stable `sourceId`, `chordSymbol` and the owning
+  measure/staff. `hitTestChordSymbol()` is the filter; `hitTestEvent()`
+  deliberately excludes chord symbols so a note-selection caller does not
+  receive one.
+- `ScoreHistory` and `transposeCommand` were removed from Notation Engine and
+  moved to `Website/Writer/Writer Engine/history.js` as `WriterHistory` and
+  `transposeCommand(engine, options, label?)`.
+- Writer Engine also gained `output.js`: `createExportPlan()` names PDF/PNG
+  pages without touching the SVG, and `buildPrintDocument()` builds the
+  printable document used for PDF. PNG rasterization stays in the browser
+  host, because canvas is not an Engine dependency.
+- Transpose remains the Engine's pure data transform and never mutates the
+  source score; Writer supplies history and the toolbar.
+
+Verification: Notation Engine **410/410** tests (chord-symbol hit included),
+Writer history/output **5/5**. Published bundle key is updated with this pass.
