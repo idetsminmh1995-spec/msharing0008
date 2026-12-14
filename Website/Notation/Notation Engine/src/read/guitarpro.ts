@@ -6,8 +6,8 @@ import {
   makePitch, makeRest, makeScore, makeStaff, makeStringSetup, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
 import { validateScore } from "../validate.js";
-import { unzipBounded } from "./zip.js";
-import { child, descendants, parseXml, textOf, attribute, localName, type XmlElement } from "./xml.js";
+import { DEFAULT_ZIP_LIMITS, unzipBounded } from "./zip.js";
+import { child, children, descendants, parseXml, textOf, attribute, localName, type XmlElement } from "./xml.js";
 import type { ReadOptions, ReadResult } from "./types.js";
 
 type GpFormat = "gp3" | "gp4" | "gp5";
@@ -668,7 +668,9 @@ function parseGpifMasterBars(score: XmlElement): GpMasterBar[] {
     const numerator = numberFromText(textAtAny(bar, ["Numerator"]));
     const denominator = numberFromText(textAtAny(bar, ["Denominator"]));
     if (time === undefined && numerator !== undefined && denominator !== undefined) time = makeTime(numerator, denominator);
-    const key = numberFromText(textAtAny(bar, ["KeySignature", "Key"]));
+    const accidentalCount = numberFromText(textAtAny(bar, ["AccidentalCount"]));
+    const key = accidentalCount ?? numberFromText(textAtAny(bar, ["KeySignature", "Key"]));
+    const mode = (textAtAny(bar, ["Mode"]) ?? "Major").toLowerCase() === "minor" ? "minor" : "major";
     const repeatStart = child(bar, "RepeatStart") !== undefined || textAtAny(bar, ["RepeatStart"]) === "true";
     const repeatCount = numberFromText(textAtAny(bar, ["RepeatCount"]));
     const alternateEndings = numberFromText(textAtAny(bar, ["AlternateEndings"]));
@@ -676,7 +678,7 @@ function parseGpifMasterBars(score: XmlElement): GpMasterBar[] {
     const tempo = numberFromText(textAtAny(bar, ["Tempo"]));
     return {
       ...(time === undefined ? {} : { time }),
-      ...(key === undefined ? {} : { key: makeKey(key, "major") }),
+      ...(key === undefined ? {} : { key: makeKey(key, mode) }),
       ...(repeatStart ? { repeatStart: true } : {}),
       ...(repeatCount === undefined ? {} : { repeatCount }),
       ...(alternateEndings === undefined ? {} : { alternateEndings }),
@@ -686,71 +688,160 @@ function parseGpifMasterBars(score: XmlElement): GpMasterBar[] {
   });
 }
 
-function parseGpifBeat(beat: XmlElement): GpBeat {
-  const duration = numberFromText(textAtAny(beat, ["Duration"])) ?? 4;
-  const dots = numberFromText(textAtAny(beat, ["Dots"])) ?? 0;
-  const tupletEl = descendants(beat, "Tuplet")[0];
-  let tuplet: { actual: number; normal: number } | undefined;
-  if (tupletEl !== undefined) {
-    const actual = numberFromText(textAtAny(tupletEl, ["Num", "Actual", "Number"]));
-    const normal = numberFromText(textAtAny(tupletEl, ["Den", "Normal"]));
-    if (actual !== undefined && normal !== undefined) tuplet = { actual, normal };
-    else {
-      const [a, n] = textOf(tupletEl).split(":").map((part) => Number(part.trim()));
-      if (Number.isFinite(a) && Number.isFinite(n)) tuplet = { actual: a!, normal: n! };
-    }
+interface GpifLookup {
+  readonly beats: ReadonlyMap<string, XmlElement>;
+  readonly voices: ReadonlyMap<string, XmlElement>;
+  readonly notes: ReadonlyMap<string, XmlElement>;
+  readonly rhythms: ReadonlyMap<string, XmlElement>;
+  readonly bars: ReadonlyMap<string, XmlElement>;
+}
+
+function idMap(container: XmlElement | undefined, name: string): Map<string, XmlElement> {
+  const map = new Map<string, XmlElement>();
+  for (const element of children(container, name)) {
+    const id = attribute(element, "id");
+    if (id !== undefined) map.set(id, element);
   }
-  const notes: GpNote[] = descendants(beat, "Note").map((note) => {
-    const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
-    const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
-    const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
-    const properties = descendants(note, "Property");
-    const property = (name: string): string | undefined => {
-      const found = properties.find((candidate) => (attribute(candidate, "name") ?? "").toLowerCase() === name.toLowerCase());
-      return found === undefined ? undefined : textOf(found);
-    };
-    const has = (name: string): boolean => {
-      const value = property(name);
-      return value !== undefined && value !== "" && value !== "0" && value.toLowerCase() !== "false";
-    };
-    const techniques: GuitarTechnique[] = [];
-    if (has("Bend")) {
-      const alter = numberFromText(property("Bend"));
-      addTechnique(techniques, { kind: "bend", ...(alter === undefined ? {} : { alter }) });
-    }
-    if (has("HammerOn") || has("Hammer")) addTechnique(techniques, { kind: "hammer-on" });
-    if (has("PullOff") || has("Pull")) addTechnique(techniques, { kind: "pull-off" });
-    if (has("Vibrato")) addTechnique(techniques, { kind: "vibrato" });
-    if (has("Slide")) addTechnique(techniques, { kind: "slide" });
-    if (has("PalmMute")) addTechnique(techniques, { kind: "palm-mute" });
-    if (has("LetRing")) addTechnique(techniques, { kind: "let-ring" });
-    if (has("Harmonic")) addTechnique(techniques, { kind: "harmonic" });
-    if (has("Tap")) addTechnique(techniques, { kind: "tap" });
-    if (has("Whammy") || has("WhammyBar")) addTechnique(techniques, { kind: "whammy-bar" });
-    const element = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
-    const dead = has("Dead") || element === "x";
-    const ghost = has("Ghost");
-    if (dead) addTechnique(techniques, { kind: "dead-note" });
-    if (ghost) addTechnique(techniques, { kind: "ghost-note" });
-    return {
-      stringIndex: Math.max(0, Math.min(6, stringValue)), fret, velocity: Math.max(1, Math.min(127, velocity)),
-      tieStop: has("TieDestination") || has("TieStop"), dead, ghost,
-      ...(dead ? { notehead: "x" } : {}), ...(ghost ? { noteheadParentheses: true } : {}),
-      articulations: has("Staccato") ? ["staccato"] : [],
-      ornaments: has("Trill") ? ["trill"] : [],
-      guitarTechniques: techniques,
-    };
-  });
+  return map;
+}
+
+function gpifLookup(score: XmlElement): GpifLookup {
+  return {
+    beats: idMap(child(score, "Beats"), "Beat"),
+    voices: idMap(child(score, "Voices"), "Voice"),
+    notes: idMap(child(score, "Notes"), "Note"),
+    rhythms: idMap(child(score, "Rhythms"), "Rhythm"),
+    bars: idMap(child(score, "Bars"), "Bar"),
+  };
+}
+
+function referenceIds(element: XmlElement | undefined, name: string): number[] {
+  const node = child(element, name);
+  if (node === undefined) return [];
+  return textOf(node).split(/\s+/).map((value) => Number(value.trim())).filter((value) => Number.isInteger(value) && value >= 0);
+}
+
+function noteValueBase(value: string): 1 | 2 | 4 | 8 | 16 | 32 | 64 | undefined {
+  const text = value.trim().toLowerCase();
+  const bases: Record<string, 1 | 2 | 4 | 8 | 16 | 32 | 64> = { breve: 1, whole: 1, half: 2, quarter: 4, eighth: 8, "16th": 16, "32nd": 32, "64th": 64 };
+  return bases[text];
+}
+
+function gpifTuplet(element: XmlElement | undefined): { actual: number; normal: number } | undefined {
+  if (element === undefined) return undefined;
+  const actual = numberFromText(attribute(element, "num")) ?? numberFromText(attribute(element, "actual")) ?? numberFromText(textAtAny(element, ["Num", "Actual", "Number"]));
+  const normal = numberFromText(attribute(element, "den")) ?? numberFromText(attribute(element, "normal")) ?? numberFromText(textAtAny(element, ["Den", "Normal"]));
+  if (actual !== undefined && normal !== undefined) return { actual, normal };
+  const [a, n] = textOf(element).split(":").map((part) => Number(part.trim()));
+  return Number.isFinite(a) && Number.isFinite(n) ? { actual: a!, normal: n! } : undefined;
+}
+
+function gpifNote(note: XmlElement): GpNote {
+  const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
+  const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
+  const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
+  const properties = descendants(note, "Property");
+  const property = (name: string): string | undefined => {
+    const found = properties.find((candidate) => (attribute(candidate, "name") ?? "").toLowerCase() === name.toLowerCase());
+    return found === undefined ? undefined : textOf(found);
+  };
+  const has = (name: string): boolean => {
+    const value = property(name);
+    return value !== undefined && value !== "" && value !== "0" && value.toLowerCase() !== "false";
+  };
+  const techniques: GuitarTechnique[] = [];
+  if (has("Bend")) {
+    const alter = numberFromText(property("Bend"));
+    addTechnique(techniques, { kind: "bend", ...(alter === undefined ? {} : { alter }) });
+  }
+  if (has("HammerOn") || has("Hammer")) addTechnique(techniques, { kind: "hammer-on" });
+  if (has("PullOff") || has("Pull")) addTechnique(techniques, { kind: "pull-off" });
+  if (has("Vibrato")) addTechnique(techniques, { kind: "vibrato" });
+  if (has("Slide")) addTechnique(techniques, { kind: "slide" });
+  if (has("PalmMute")) addTechnique(techniques, { kind: "palm-mute" });
+  if (has("LetRing")) addTechnique(techniques, { kind: "let-ring" });
+  if (has("Harmonic")) addTechnique(techniques, { kind: "harmonic" });
+  if (has("Tap")) addTechnique(techniques, { kind: "tap" });
+  if (has("Whammy") || has("WhammyBar")) addTechnique(techniques, { kind: "whammy-bar" });
+  const element = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
+  const dead = has("Dead") || element === "x";
+  const ghost = has("Ghost");
+  if (dead) addTechnique(techniques, { kind: "dead-note" });
+  if (ghost) addTechnique(techniques, { kind: "ghost-note" });
+  const tie = child(note, "Tie");
+  return {
+    stringIndex: Math.max(0, Math.min(6, stringValue)), fret, velocity: Math.max(1, Math.min(127, velocity)),
+    tieStop: attribute(tie, "destination") === "true" || has("TieDestination") || has("TieStop"), dead, ghost,
+    ...(dead ? { notehead: "x" } : {}), ...(ghost ? { noteheadParentheses: true } : {}),
+    articulations: has("Staccato") ? ["staccato"] : [],
+    ornaments: has("Trill") ? ["trill"] : [],
+    guitarTechniques: techniques,
+  };
+}
+
+function parseGpifBeat(beat: XmlElement, lookup: GpifLookup): GpBeat {
+  const rhythmRef = attribute(child(beat, "Rhythm"), "ref");
+  const rhythm = rhythmRef === undefined ? undefined : lookup.rhythms.get(rhythmRef);
+  const noteValue = rhythm === undefined ? undefined : textAtAny(rhythm, ["NoteValue", "Value"]);
+  const parsedBase = noteValue === undefined ? undefined : noteValueBase(noteValue);
+  const duration = numberFromText(textAtAny(beat, ["Duration"])) ?? 4;
+  const dotElement = child(rhythm ?? beat, "AugmentationDot") ?? child(rhythm ?? beat, "Dots");
+  const dots = numberFromText(attribute(dotElement, "count")) ?? numberFromText(textAtAny(rhythm ?? beat, ["Dots"])) ?? 0;
+  const tuplet = gpifTuplet(child(rhythm ?? beat, "PrimaryTuplet") ?? child(rhythm ?? beat, "SecondaryTuplet") ?? descendants(rhythm ?? beat, "Tuplet")[0]);
+  const noteRefs = referenceIds(beat, "Notes");
+  const noteElements = noteRefs.length > 0
+    ? noteRefs.flatMap((id) => { const note = lookup.notes.get(String(id)); return note === undefined ? [] : [note]; })
+    : descendants(beat, "Note");
+  const notes = noteElements.map(gpifNote);
   const text = textAtAny(beat, ["Text", "Lyrics"]);
+  const writtenDuration = parsedBase === undefined
+    ? durationFromGp(duration, dots, tuplet)
+    : makeWrittenDuration(parsedBase, { ...(dots > 0 ? { dots } : {}), ...(tuplet === undefined ? {} : { tuplet }) });
   return {
     position: fraction(0, 1),
-    writtenDuration: durationFromGp(Math.round(Math.log2(Math.max(1, duration))) - 2, dots, tuplet),
+    writtenDuration,
     notes,
     ...(text === undefined || text.length === 0 ? {} : { text }),
   };
 }
 
-function parseGpifTrack(track: XmlElement): { track: GpTrack; bars: GpBar[] } {
+function positionBeats(beats: readonly GpBeat[]): GpBeat[] {
+  let position: Fraction = fraction(0, 1);
+  return beats.map((beat) => {
+    const positioned = { ...beat, position };
+    position = addFractions(position, writtenDurationToFraction(positioned.writtenDuration));
+    return positioned;
+  });
+}
+
+function parseGpifBar(bar: XmlElement, lookup: GpifLookup): GpBar {
+  const voiceRefs = referenceIds(bar, "Voices");
+  if (voiceRefs.length > 0) {
+    const voices = voiceRefs.flatMap((id) => {
+      const voice = lookup.voices.get(String(id));
+      if (voice === undefined) return [];
+      const beatRefs = referenceIds(voice, "Beats");
+      const beats = beatRefs.flatMap((beatId) => {
+        const beat = lookup.beats.get(String(beatId));
+        return beat === undefined ? [] : [parseGpifBeat(beat, lookup)];
+      });
+      return [positionBeats(beats)];
+    });
+    if (voices.length > 0) return { voices };
+  }
+  const voiceEls = descendants(bar, "Voice");
+  const voices = voiceEls.length === 0
+    ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup)))]
+    : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup))));
+  return { voices };
+}
+
+interface GpifTrackResult {
+  readonly track: GpTrack;
+  readonly bars: GpBar[];
+}
+
+function parseGpifTrack(track: XmlElement): GpifTrackResult {
   const name = textAtAny(track, ["Name", "Title"]) ?? "Guitar";
   const tuning = parseTuning(descendants(track, "Tuning")[0]);
   const stringCount = Math.max(0, Math.min(7, tuning.length > 0 ? tuning.length : (numberFromText(textAtAny(track, ["StringCount"])) ?? 6)));
@@ -759,22 +850,8 @@ function parseGpifTrack(track: XmlElement): { track: GpTrack; bars: GpBar[] } {
   const channel = numberFromText(textAtAny(track, ["Channel", "MidiChannel"]));
   const tab = (textAtAny(track, ["DisplayTablature", "Tablature"]) ?? "true").toLowerCase() !== "false";
   const standard = (textAtAny(track, ["DisplayStandard", "StandardNotation"]) ?? "false").toLowerCase() === "true";
-  const bars = descendants(track, "Bar").map((bar) => {
-    const voiceEls = descendants(bar, "Voice");
-    const voices = voiceEls.length === 0
-      ? [descendants(bar, "Beat").map(parseGpifBeat)]
-      : voiceEls.map((voice) => descendants(voice, "Beat").map(parseGpifBeat));
-    return {
-      voices: voices.map((beats) => {
-        let position: Fraction = fraction(0, 1);
-        return beats.map((beat) => {
-          const positioned = { ...beat, position };
-          position = addFractions(position, writtenDurationToFraction(positioned.writtenDuration));
-          return positioned;
-        });
-      }),
-    };
-  });
+  const localLookup = gpifLookup(track);
+  const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup));
   return {
     track: {
       name, stringCount, tunings: tuning.length > 0 ? tuning : DEFAULT_TUNING,
@@ -797,8 +874,11 @@ function parseGpif(source: string, options: ReadOptions): ReadResult {
     return { format: "gpx", diagnostics };
   }
   const score = child(parsed.root, "Score") ?? parsed.root;
-  const parsedTracks = descendants(score, "Track").map(parseGpifTrack);
-  const masterBars = parseGpifMasterBars(score);
+  const lookup = gpifLookup(parsed.root);
+  const trackElements = descendants(parsed.root, "Track");
+  const parsedTracks = trackElements.map(parseGpifTrack);
+  const masterBarElements = descendants(parsed.root, "MasterBar");
+  const masterBars = parseGpifMasterBars(parsed.root);
   const title = textAtAny(score, ["Title", "WorkTitle"]);
   const subtitle = textAtAny(score, ["Subtitle"]);
   const artist = textAtAny(score, ["Artist", "Composer"]);
@@ -814,7 +894,15 @@ function parseGpif(source: string, options: ReadOptions): ReadResult {
     ...(copyright === undefined || copyright.length === 0 ? {} : { copyright }),
     tracks: parsedTracks.map((entry) => entry.track),
     masterBars: masterBars.length === 0 ? [{ time: makeTime(4, 4), key: makeKey(0, "major") }] : masterBars,
-    bars: masterBars.map((_, barIndex) => parsedTracks.map((entry) => entry.bars[barIndex] ?? { voices: [[]] })),
+    bars: masterBars.map((_, barIndex) => parsedTracks.map((entry, trackIndex) => {
+      const barIds = referenceIds(masterBarElements[barIndex], "Bars");
+      const barId = barIds[trackIndex];
+      if (barId !== undefined) {
+        const globalBar = lookup.bars.get(String(barId));
+        if (globalBar !== undefined) return parseGpifBar(globalBar, lookup);
+      }
+      return entry.bars[barIndex] ?? { voices: [[]] };
+    })),
   };
   if (file.tracks.length === 0) diagnostics.push({ code: "GPIF_NO_TRACKS", severity: "warning", message: "Guitar Pro package has no Track element; an empty guitar part was generated" });
   return gpFileToResult(file, "gpx", diagnostics, options);
@@ -824,17 +912,131 @@ export function readGuitarPro(bytes: Uint8Array, options: ReadOptions = {}): Rea
   return parseGpBinary(bytes, options);
 }
 
-export function readGuitarProPackage(bytes: Uint8Array, options: ReadOptions = {}, format: "gpx" | "gp" = "gpx"): ReadResult {
+interface GpifContainer {
+  readonly files: Readonly<Record<string, Uint8Array>>;
+}
+
+function readLe32(data: Uint8Array, offset: number): number {
+  return (data[offset]! | (data[offset + 1]! << 8) | (data[offset + 2]! << 16) | (data[offset + 3]! << 24)) >>> 0;
+}
+
+function readBcfz(bytes: Uint8Array, maxExpandedBytes: number): GpifContainer | undefined {
+  const expectedLength = readLe32(bytes, 4);
+  if (expectedLength > maxExpandedBytes) return undefined;
+  const output = new Uint8Array(expectedLength);
+  let source = 8;
+  let bit = 0;
+  let length = 0;
+  const readBit = (): number | undefined => {
+    if (source >= bytes.length) return undefined;
+    const value = (bytes[source]! >> (7 - bit)) & 1;
+    bit += 1;
+    if (bit === 8) { bit = 0; source += 1; }
+    return value;
+  };
+  const readBits = (count: number): number | undefined => {
+    let value = 0;
+    for (let index = count - 1; index >= 0; index -= 1) {
+      const next = readBit();
+      if (next === undefined) return undefined;
+      value |= next << index;
+    }
+    return value;
+  };
+  const readBitsReversed = (count: number): number | undefined => {
+    let value = 0;
+    for (let index = 0; index < count; index += 1) {
+      const next = readBit();
+      if (next === undefined) return undefined;
+      value |= next << index;
+    }
+    return value;
+  };
+  while (length < expectedLength) {
+    const flag = readBit();
+    if (flag === undefined) break;
+    if (flag === 1) {
+      const wordSize = readBits(4);
+      if (wordSize === undefined) break;
+      const offset = readBitsReversed(wordSize);
+      const size = readBitsReversed(wordSize);
+      if (offset === undefined || size === undefined) break;
+      const from = length - offset;
+      if (from < 0) break;
+      output.copyWithin(length, from, from + Math.min(offset, size, expectedLength - length));
+      length += Math.min(offset, size, expectedLength - length);
+    } else {
+      const size = readBitsReversed(2);
+      if (size === undefined) break;
+      for (let index = 0; index < size && length < expectedLength; index += 1) {
+        const value = readBits(8);
+        if (value === undefined) break;
+        output[length++] = value;
+      }
+    }
+  }
+  if (length < 4) return undefined;
+  return { files: readGpxFilesystem(output.subarray(4)) };
+}
+
+function readGpxFilesystem(data: Uint8Array): Record<string, Uint8Array> {
+  const files: Record<string, Uint8Array> = {};
+  const sectorSize = 0x1000;
+  let offset = sectorSize;
+  while (offset + 3 < data.length) {
+    if (readLe32(data, offset) === 2) {
+      let name = "";
+      for (let index = 0; index < 127; index += 1) {
+        const code = data[offset + 4 + index] ?? 0;
+        if (code === 0) break;
+        name += String.fromCharCode(code);
+      }
+      const size = readLe32(data, offset + 0x8c);
+      if (size <= data.length && name.length > 0) {
+        const file = new Uint8Array(size);
+        let written = 0;
+        for (let pointer = offset + 0x94; pointer + 3 < data.length; pointer += 4) {
+          const sector = readLe32(data, pointer);
+          if (sector === 0) break;
+          const sectorOffset = sector * sectorSize;
+          if (sectorOffset >= data.length) break;
+          const count = Math.min(sectorSize, size - written);
+          file.set(data.subarray(sectorOffset, sectorOffset + count), written);
+          written += count;
+          offset = Math.max(offset, sectorOffset);
+          if (written >= size) break;
+        }
+        if (written >= size) files[name] = file;
+      }
+    }
+    offset += sectorSize;
+  }
+  return files;
+}
+
+function readGpifContainer(bytes: Uint8Array, options: ReadOptions): GpifContainer | { readonly error: string } {
+  const magic = new TextDecoder("ascii").decode(bytes.subarray(0, 4));
+  if (magic === "BCFZ") {
+    const files = readBcfz(bytes, options.maxExpandedBytes ?? DEFAULT_ZIP_LIMITS.maxExpandedBytes);
+    return files === undefined ? { error: "Guitar Pro package expands beyond the supported limit" } : files;
+  }
+  if (magic === "BCFS") return { files: readGpxFilesystem(bytes.subarray(4)) };
   const archive = unzipBounded(bytes, {
     ...(options.maxArchiveEntries === undefined ? {} : { maxEntries: options.maxArchiveEntries }),
     ...(options.maxExpandedBytes === undefined ? {} : { maxExpandedBytes: options.maxExpandedBytes }),
   });
-  if ("error" in archive) return { format, diagnostics: [{ code: archive.error === "ZIP_TOO_LARGE" ? "GPX_TOO_LARGE" : "INVALID_GPX_ZIP", severity: "error", message: archive.message }] };
-  const entry = Object.keys(archive.files).find((name) => name.toLowerCase().endsWith("score.gpif") || name.toLowerCase().endsWith(".gpif"));
+  if ("error" in archive) return { error: archive.message };
+  return { files: archive.files };
+}
+
+export function readGuitarProPackage(bytes: Uint8Array, options: ReadOptions = {}, format: "gpx" | "gp" = "gpx"): ReadResult {
+  const container = readGpifContainer(bytes, options);
+  if ("error" in container) return { format, diagnostics: [{ code: "INVALID_GPX_ZIP", severity: "error", message: container.error }] };
+  const entry = Object.keys(container.files).find((name) => name.toLowerCase().endsWith("score.gpif") || name.toLowerCase().endsWith(".gpif"));
   if (entry === undefined) return { format, diagnostics: [{ code: "GPIF_MISSING", severity: "error", message: "Guitar Pro package has no score.gpif member" }] };
   let source: string;
   try {
-    source = new TextDecoder("utf-8", { fatal: true }).decode(archive.files[entry]!);
+    source = new TextDecoder("utf-8", { fatal: true }).decode(container.files[entry]!);
   } catch {
     return { format, diagnostics: [{ code: "GPIF_ENCODING_INVALID", severity: "error", message: "score.gpif is not valid UTF-8" }] };
   }

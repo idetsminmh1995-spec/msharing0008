@@ -2565,3 +2565,41 @@ in `test/editing-api.test.mjs`: transpose pitch/key/chord-symbol/part/percussion
 cases, hit-test note/stem/measure/tolerance/page cases, chord frame creation and
 SVG output, and ScoreHistory undo/redo. Published browser bundle:
 `notation-engine-public.js?v=327f0e13ed6a`.
+
+## 2026-12-06 — real-score corpus: 26 files, read → layout → render → timeline
+
+The corpus moved from an external, uncommitted set to
+`Website/Notation/Notation Engine/test/corpus/`: **8 MuseScore `.mscx`**,
+**8 MusicXML** (4 plain `.musicxml` plus 4 compressed `.mxl`) and **10 Guitar
+Pro** files (GP3, GP4, GP5, GP6 BCFZ `.gpx`, GP7 and GP8 ZIP `.gp`). The sources
+and licences are recorded in `test/corpus/README.md`; the MuseScore and
+MusicXML files are OpenScore Lieder (CC0 1.0) and the Guitar Pro files are
+alphaTab test data (MPL-2.0, fixture use only). `test/real-score-corpus.test.mjs`
+runs every file through `readMusicFile → layoutScore → renderSvg →
+buildPlaybackTimeline` and asserts no reader or layout error diagnostics, at
+least one laid-out event, real SVG ink and a non-empty, finite playback
+timeline.
+
+What the corpus exposed and what was fixed:
+
+- **GPIF is a reference document, not a track-local tree.** GP7/8 put
+  `<Bars>`, `<Voices>`, `<Beats>`, `<Notes>` and `<Rhythms>` beside `<Score>`,
+  and `<MasterBar><Bars>…</Bars>` maps each master bar to one bar id per track.
+  The reader now resolves that graph and keeps the old track-local `<Bar>`
+  fallback. Before this, a real GP7/8 package read as one empty measure.
+- **Real GP6 `.gpx` is a BCFZ/BCFS container, not a ZIP.** Added bounded BCFZ
+  decompression and the sector filesystem reader; `score.gpif` is extracted
+  from the virtual filesystem. The expanded-byte cap is the same
+  `maxExpandedBytes` limit used by ZIP containers.
+- **Rhythm is `NoteValue` plus `AugmentationDot count` plus
+  `PrimaryTuplet num/den`.** Reading only `<Duration>`/`<Dots>` lost dots and
+  tuplets, which produced `MEASURE_OVERFLOW` on a real GP7 score (12 errors).
+- **GPIF ties are `<Tie origin destination>` attributes**, not
+  `<TieDestination>` properties; the destination flag now starts the tie.
+- **GP4 files were being probed as one voice.** The voice-count probe is kept
+  at the GP5 two-voice layout after the corpus showed GP4 is one voice; the
+  earlier two-voice attempt truncated real GP4 files.
+
+Verification: `npm run verify` passes **385/385** Engine tests, including
+26/26 corpus files. Published browser bundle:
+`notation-engine-public.js?v=9f0245e5d2c9`.
