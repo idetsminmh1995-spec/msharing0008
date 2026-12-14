@@ -95,6 +95,20 @@ test("readMusicFile dispatches ABC, MEI, MSCX, MSCZ, and MIDI", () => {
   assert.equal(readMusicFile(midiBytes(), { filename: "tune.mid" }).format, "midi");
 });
 
+test("MusicXML honors tuplet bracket=\"no\"", () => {
+  const source = `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>12</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="start" bracket="no"/></notations></note>
+    <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification></note>
+    <note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="stop"/></notations></note>
+  </measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].writtenDuration.tuplet, { actual: 3, normal: 2, bracket: false });
+  const layout = layoutScore(result.score);
+  assert.equal(layout.tuplets.length, 1);
+  assert.equal(layout.tuplets[0].bracket, false);
+});
+
 test("MEI reads beams, tuplets, lyrics and slur ends", () => {
   const source = `<?xml version="1.0"?><mei><meiHead><titleStmt><title>MEI Tune</title></titleStmt></meiHead><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"/><section><measure n="1"><staff n="1"><layer><tuplet num="3" numbase="2"><beam><note pname="C" oct="5" dur="8" slur="i"><verse n="1"><syl>la</syl></verse></note><note pname="D" oct="5" dur="8"/><note pname="E" oct="5" dur="8" slur="t"/></beam></tuplet></layer></staff></measure></section></score></mdiv></body></music></mei>`;
   const result = readMei(source);

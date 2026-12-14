@@ -139,6 +139,22 @@ test("a tuplet bracket and its number reach the SVG", () => {
   assert.match(result.svg, /stroke-width="0.08"/);
 });
 
+test("a bracket=no tuplet draws its number without bracket lines", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2, bracket: false } });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [0, 1, 2].map((index) => makeNote({
+      id: `t${index + 1}`, position: fraction(index, 12), writtenDuration: triplet, pitch: makePitch("C", 0, 5),
+    })) })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs });
+  const tuplet = result.layout.tuplets[0];
+  assert.ok(tuplet !== undefined);
+  assert.equal(tuplet.bracket, false);
+  assert.match(result.svg, /<g data-tuplet="3">/);
+  assert.ok(!result.svg.includes(`<line x1="${tuplet.x1}" y1="${tuplet.y}" x2="${tuplet.x2}" y2="${tuplet.y}"`), "no bracket line is drawn");
+});
+
 test("renderPageSvg renders one page with its own viewBox", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const layout = layoutScore(makeScoreWith([measure]));

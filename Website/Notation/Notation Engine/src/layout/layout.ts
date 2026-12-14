@@ -1939,7 +1939,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
           const digitNames = String(ratio.actual).split("").map((digit) => `tuplet${digit}`);
           const glyphNames = digitNames.every((name) => glyphSource(name) !== undefined) ? digitNames : undefined;
-          tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...(glyphNames === undefined ? {} : { glyphNames }) });
+          tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...(ratio.bracket === false ? { bracket: false } : {}), ...(glyphNames === undefined ? {} : { glyphNames }) });
         }
       }
       run = [];
@@ -1951,7 +1951,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       if (previous !== undefined) {
         const previousRatio = previous.event.writtenDuration.tuplet;
         const contiguous = compareFractions(addFractions(previous.event.position, previous.event.duration), record.event.position) === 0;
-        if (previousRatio?.actual !== ratio.actual || previousRatio.normal !== ratio.normal || !contiguous) flush();
+        const full = run.length >= ratio.actual;
+        if (full || previousRatio?.actual !== ratio.actual || previousRatio.normal !== ratio.normal || !contiguous) flush();
       }
       run.push(record);
     }

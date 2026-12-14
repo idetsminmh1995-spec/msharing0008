@@ -466,10 +466,12 @@ function tupletSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   for (const tuplet of layout.tuplets) {
     if (tuplet.pageIndex !== undefined && tuplet.pageIndex !== pageIndex) continue;
     const hook = 0.7;
-    const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
-    parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-    parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-    parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    if (tuplet.bracket !== false) {
+      const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    }
     const glyphNames = tuplet.glyphNames ?? [];
     const glyphY = tuplet.direction === "up" ? tuplet.y - 0.2 : tuplet.y + 1.3;
     const widths = glyphNames.map((name) => {

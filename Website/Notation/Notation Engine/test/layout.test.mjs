@@ -779,6 +779,38 @@ test("a tuplet run gets one bracket and its actual number", () => {
   assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
 });
 
+test("two adjacent triplets are drawn as two brackets", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
+  const notes = Array.from({ length: 6 }, (_, index) => makeNote({
+    id: `t${index + 1}`, position: fraction(index, 12), writtenDuration: triplet,
+    pitch: makePitch("C", 0, 5),
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.tuplets.length, 2);
+  assert.deepEqual(result.tuplets.map((tuplet) => tuplet.eventIds), [["t1", "t2", "t3"], ["t4", "t5", "t6"]]);
+  assert.ok(result.tuplets[0].x2 < result.tuplets[1].x1, "each triplet bracket covers only its own three notes");
+});
+
+test("a bracket=no tuplet keeps its number without drawing a bracket", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2, bracket: false } });
+  const notes = [0, 1, 2].map((index) => makeNote({
+    id: `n${index + 1}`, position: fraction(index, 12), writtenDuration: triplet,
+    pitch: makePitch("C", 0, 5),
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.tuplets.length, 1);
+  assert.equal(result.tuplets[0].bracket, false);
+  assert.deepEqual(result.tuplets[0].glyphNames, ["tuplet3"]);
+});
+
 test("a long 4/4 eighth run beams in groups of four", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

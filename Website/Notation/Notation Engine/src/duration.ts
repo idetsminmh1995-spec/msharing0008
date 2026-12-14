@@ -5,6 +5,7 @@ export type DurationBase = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128;
 export interface TupletRatio {
   readonly actual: number;
   readonly normal: number;
+  readonly bracket?: boolean;
 }
 
 export interface WrittenDuration {
@@ -34,6 +35,7 @@ export function isValidWrittenDuration(value: unknown): value is WrittenDuration
     const tuplet = candidate.tuplet;
     if (typeof tuplet !== "object" || tuplet === null) return false;
     if (!Number.isInteger(tuplet.actual) || !Number.isInteger(tuplet.normal) || tuplet.actual <= 0 || tuplet.normal <= 0) return false;
+    if (tuplet.bracket !== undefined && typeof tuplet.bracket !== "boolean") return false;
   }
   return true;
 }

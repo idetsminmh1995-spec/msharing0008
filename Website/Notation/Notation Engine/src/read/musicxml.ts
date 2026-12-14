@@ -237,8 +237,11 @@ function parseWrittenDuration(note: XmlElement, divisions: number, durationText:
   const modification = child(note, "time-modification");
   const actual = modification === undefined ? undefined : textAt(modification, "actual-notes");
   const normal = modification === undefined ? undefined : textAt(modification, "normal-notes");
+  const tupletNotation = children(child(note, "notations"), "tuplet")[0];
+  const bracketText = attribute(tupletNotation, "bracket");
+  const bracket = bracketText === "yes" ? true : bracketText === "no" ? false : undefined;
   const tuplet: TupletRatio | undefined = actual !== undefined && normal !== undefined
-    ? { actual: positive(actual, 1), normal: positive(normal, 1) }
+    ? { actual: positive(actual, 1), normal: positive(normal, 1), ...(bracket === undefined ? {} : { bracket }) }
     : undefined;
   const mapped = type === undefined ? undefined : TYPE_BASE[type];
   if (mapped !== undefined) return makeWrittenDuration(mapped, { ...(dots === 0 ? {} : { dots }), ...(tuplet === undefined ? {} : { tuplet }) });

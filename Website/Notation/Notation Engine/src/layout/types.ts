@@ -278,6 +278,7 @@ export interface TupletLayout {
   readonly direction: "up" | "down";
   readonly actual: number;
   readonly normal: number;
+  readonly bracket?: boolean;
   readonly glyphNames?: readonly string[];
 }
 

@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **417/417** Engine
-tests; published browser bundle `notation-engine-public.js?v=ba215062adf6`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **421/421** Engine
+tests; published browser bundle `notation-engine-public.js?v=07f5c5e74b3b`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,13 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Tuplets split per triplet and honor `bracket="no"` (2026-12-06).**
+  Adjacent tuplets with the same ratio used to merge into one long bracket;
+  each group is now cut after its own `actual` note count. MusicXML
+  `<tuplet bracket="no">` is read into `writtenDuration.tuplet.bracket` and
+  the renderer draws only the number, without bracket lines. `layout.test.mjs`,
+  `render.test.mjs` and `read-formats.test.mjs` cover the split and no-bracket
+  cases.
 - **Multiple parts reserve a left gutter for their names (2026-12-06).**
   When a score has more than one part, the longest part name sets a left
   gutter; systems and measures start after it and the part label sits in the

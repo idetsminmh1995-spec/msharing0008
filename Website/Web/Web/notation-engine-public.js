@@ -16543,6 +16543,7 @@ var MSharingNotationEngine = (() => {
       const tuplet = candidate.tuplet;
       if (typeof tuplet !== "object" || tuplet === null) return false;
       if (!Number.isInteger(tuplet.actual) || !Number.isInteger(tuplet.normal) || tuplet.actual <= 0 || tuplet.normal <= 0) return false;
+      if (tuplet.bracket !== void 0 && typeof tuplet.bracket !== "boolean") return false;
     }
     return true;
   }
@@ -19325,7 +19326,7 @@ var MSharingNotationEngine = (() => {
             const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
             const digitNames = String(ratio.actual).split("").map((digit) => `tuplet${digit}`);
             const glyphNames2 = digitNames.every((name) => glyphSource(name) !== void 0) ? digitNames : void 0;
-            tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...glyphNames2 === void 0 ? {} : { glyphNames: glyphNames2 } });
+            tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...ratio.bracket === false ? { bracket: false } : {}, ...glyphNames2 === void 0 ? {} : { glyphNames: glyphNames2 } });
           }
         }
         run = [];
@@ -19340,7 +19341,8 @@ var MSharingNotationEngine = (() => {
         if (previous !== void 0) {
           const previousRatio = previous.event.writtenDuration.tuplet;
           const contiguous = compareFractions(addFractions(previous.event.position, previous.event.duration), record.event.position) === 0;
-          if (previousRatio?.actual !== ratio.actual || previousRatio.normal !== ratio.normal || !contiguous) flush();
+          const full = run.length >= ratio.actual;
+          if (full || previousRatio?.actual !== ratio.actual || previousRatio.normal !== ratio.normal || !contiguous) flush();
         }
         run.push(record);
       }
@@ -19878,10 +19880,12 @@ var MSharingNotationEngine = (() => {
     for (const tuplet of layout.tuplets) {
       if (tuplet.pageIndex !== void 0 && tuplet.pageIndex !== pageIndex) continue;
       const hook = 0.7;
-      const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
-      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      if (tuplet.bracket !== false) {
+        const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
+        parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      }
       const glyphNames2 = tuplet.glyphNames ?? [];
       const glyphY = tuplet.direction === "up" ? tuplet.y - 0.2 : tuplet.y + 1.3;
       const widths = glyphNames2.map((name) => {
@@ -24465,7 +24469,10 @@ var MSharingNotationEngine = (() => {
     const modification = child(note, "time-modification");
     const actual = modification === void 0 ? void 0 : textAt(modification, "actual-notes");
     const normal = modification === void 0 ? void 0 : textAt(modification, "normal-notes");
-    const tuplet = actual !== void 0 && normal !== void 0 ? { actual: positive(actual, 1), normal: positive(normal, 1) } : void 0;
+    const tupletNotation = children(child(note, "notations"), "tuplet")[0];
+    const bracketText = attribute(tupletNotation, "bracket");
+    const bracket = bracketText === "yes" ? true : bracketText === "no" ? false : void 0;
+    const tuplet = actual !== void 0 && normal !== void 0 ? { actual: positive(actual, 1), normal: positive(normal, 1), ...bracket === void 0 ? {} : { bracket } } : void 0;
     const mapped = type === void 0 ? void 0 : TYPE_BASE[type];
     if (mapped !== void 0) return makeWrittenDuration(mapped, { ...dots === 0 ? {} : { dots }, ...tuplet === void 0 ? {} : { tuplet } });
     if (type !== void 0) diagnostics.push({ code: "UNSUPPORTED_DURATION_TYPE", severity: "warning", message: `MusicXML duration type ${type} is outside the bounded set` });
