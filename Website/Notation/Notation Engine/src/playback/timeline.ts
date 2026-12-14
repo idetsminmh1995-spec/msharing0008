@@ -4,7 +4,7 @@ import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
 import { dynamicVelocity } from "./dynamics.js";
 import type {
-  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
+  KeySignatureEvent, PlaybackJump, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
   TempoEvent, TimeSignatureEvent,
 } from "./types.js";
 
@@ -22,6 +22,7 @@ interface Occurrence {
   readonly occurrence: number;
   readonly startTick: number;
   readonly durationTicks: number;
+  readonly jump?: PlaybackJump;
 }
 
 function ticks(value: Fraction, tpq: number, diagnostics: Diagnostic[], path: string): number {
@@ -88,6 +89,7 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
   const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
   const takenNavigation = new Set<string>();
   let navigationJumped = false;
+  let pendingJump: Omit<PlaybackJump, "tick"> | undefined;
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index]!;
     const durationTicks = measureTicks[index] ?? 0;
@@ -104,7 +106,12 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
     const passes = ending.get(index);
     const skip = passes !== undefined && !passes.includes(currentPass);
     if (!skip) {
-      result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+      const jump = pendingJump;
+      pendingJump = undefined;
+      result.push({
+        measureIndex: index, occurrence: steps, startTick: cursor, durationTicks,
+        ...(jump === undefined ? {} : { jump: { ...jump, tick: cursor } }),
+      });
       cursor += durationTicks;
     }
     let next = index + 1;
@@ -123,6 +130,7 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
         frame.pass += 1;
         skipForwardAt = frame.start;
         next = frame.start;
+        pendingJump = { kind: "repeat", fromMeasureIndex: index, toMeasureIndex: frame.start, fromOccurrence: steps };
         repeatJump = true;
       } else {
         retiredPass = frame.pass;
@@ -146,6 +154,7 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
           if (target >= 0) {
             takenNavigation.add(key);
             next = target;
+            pendingJump = { kind: navigation.kind, fromMeasureIndex: index, toMeasureIndex: target, fromOccurrence: steps };
             navigationJumped = true;
           }
         }
@@ -159,6 +168,7 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
             else {
               takenNavigation.add(key);
               next = target;
+              pendingJump = { kind: "to-coda", fromMeasureIndex: index, toMeasureIndex: target, fromOccurrence: steps };
             }
           } else {
             diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
@@ -409,13 +419,18 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   }
   const playbackMeasures: PlaybackMeasure[] = occurrences.map((occurrence) => {
     const measure = measures[occurrence.measureIndex];
-    return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
+    return {
+      index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1),
+      occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks,
+      ...(occurrence.jump === undefined ? {} : { jump: occurrence.jump }),
+    };
   });
+  const jumps = occurrences.flatMap((occurrence) => occurrence.jump === undefined ? [] : [occurrence.jump]);
   const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
   const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
   const performanceEvents: PlaybackPerformanceEvent[] = (score.performance ?? [])
     .map((event) => ({ ...event, tick: Math.round((event.tick * tpq) / performanceTicksPerQuarter) }))
     .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
   techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, ...(techniqueEvents.length === 0 ? {} : { techniqueEvents }), tracks, notes, diagnostics };
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, ...(jumps.length === 0 ? {} : { jumps }), performanceEvents, ...(techniqueEvents.length === 0 ? {} : { techniqueEvents }), tracks, notes, diagnostics };
 }

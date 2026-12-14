@@ -16264,6 +16264,7 @@ var MSharingNotationEngine = (() => {
     accidentalGlyph: () => accidentalGlyph,
     addFractions: () => addFractions,
     attribute: () => attribute,
+    buildCursorMap: () => buildCursorMap,
     buildPlaybackTimeline: () => buildPlaybackTimeline,
     child: () => child,
     children: () => children,
@@ -16272,6 +16273,8 @@ var MSharingNotationEngine = (() => {
     computeCursorShape: () => computeCursorShape,
     createBravuraFont: () => createBravuraFont,
     createGlyphLibrary: () => createGlyphLibrary,
+    cursorAtTick: () => cursorAtTick,
+    cursorAtTime: () => cursorAtTime,
     cursorSvg: () => cursorSvg,
     descendants: () => descendants,
     deserializeScore: () => deserializeScore,
@@ -16352,12 +16355,16 @@ var MSharingNotationEngine = (() => {
     renderSvg: () => renderSvg,
     resolveStringSetup: () => resolveStringSetup,
     restGlyph: () => restGlyph,
+    secondsToTick: () => secondsToTick,
     serializeScore: () => serializeScore,
     staffStep: () => staffStep,
     staffY: () => staffY,
     stringSetupForPart: () => stringSetupForPart,
     subtractFractions: () => subtractFractions,
     textOf: () => textOf,
+    tickToSeconds: () => tickToSeconds,
+    tickToTime: () => tickToTime,
+    timeToTick: () => timeToTick,
     transposePitch: () => transposePitch,
     validateScore: () => validateScore,
     writtenDurationToFraction: () => writtenDurationToFraction,
@@ -19891,6 +19898,186 @@ var MSharingNotationEngine = (() => {
     const stroke = options.strokeWidth ?? 0.22;
     const label = options.label === void 0 || options.label.length === 0 ? "" : `<text x="${number2(shape.labelX)}" y="${number2(shape.labelY)}" font-size="${number2(shape.labelFontSize)}" text-anchor="middle" fill="${options.labelColor ?? options.color}" fill-opacity="${number2(options.labelOpacity ?? 0.7)}">${options.label.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</text>`;
     return `<g data-cursor="playhead"><path d="${shape.path}" fill="none" stroke="${options.color}" stroke-width="${number2(stroke)}" stroke-linecap="round" stroke-linejoin="round"/>${label}</g>`;
+  }
+
+  // src/render/cursor-map.ts
+  var DEFAULT_MICROSECONDS_PER_QUARTER = 5e5;
+  function clamp(value, minimum, maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+  function measureEventPositions(measure) {
+    const positions = /* @__PURE__ */ new Map();
+    for (const voice of measure?.voices ?? []) {
+      for (const event of voice.events) positions.set(event.id, event.position);
+    }
+    return positions;
+  }
+  function measureLayoutFor(layout, partId, staffNumber, measureIndex) {
+    return layout.measures.find((measure) => measure.partId === partId && measure.staffNumber === staffNumber && measure.index === measureIndex);
+  }
+  function staffLayoutFor(layout, partId, staffNumber, systemIndex) {
+    return layout.staves.find((staff) => staff.partId === partId && staff.staffNumber === staffNumber && staff.systemIndex === systemIndex);
+  }
+  function anchorBase(playback, layoutMeasure, staffTop, staffBottom, jump) {
+    return {
+      pageIndex: layoutMeasure.pageIndex,
+      systemIndex: layoutMeasure.systemIndex,
+      measureIndex: playback.index,
+      measureNumber: playback.number,
+      occurrence: playback.occurrence,
+      measureStartTick: playback.startTick,
+      measureEndTick: playback.startTick + playback.durationTicks,
+      partId: layoutMeasure.partId,
+      staffNumber: layoutMeasure.staffNumber,
+      staffTop,
+      staffBottom,
+      ...jump === void 0 ? {} : { jump }
+    };
+  }
+  function eventAnchors(layout, playback, layoutMeasure, staffTop, staffBottom, jump, positions, options) {
+    const events = layout.events.filter((event) => event.measureIndex === playback.index && event.partId === layoutMeasure.partId && event.staffNumber === layoutMeasure.staffNumber && (options.voiceNumber === void 0 || event.voiceNumber === options.voiceNumber)).sort((left, right) => left.x - right.x || left.voiceNumber - right.voiceNumber);
+    const base = anchorBase(playback, layoutMeasure, staffTop, staffBottom, jump);
+    return events.map((event) => {
+      const position = positions.get(event.sourceId) ?? ZERO;
+      const tick = playback.startTick + clamp(Math.round(fractionToNumber(position) * playback.durationTicks), 0, playback.durationTicks);
+      return {
+        ...base,
+        kind: "event",
+        tick,
+        x: event.x,
+        y: event.y,
+        measureProgress: playback.durationTicks > 0 ? (tick - playback.startTick) / playback.durationTicks : 0,
+        voiceNumber: event.voiceNumber,
+        sourceId: event.sourceId,
+        eventId: event.eventId
+      };
+    });
+  }
+  function buildCursorMap(score, layout, timeline, options = {}) {
+    const diagnostics = [];
+    const part = options.partId === void 0 ? score.parts[0] : score.parts.find((candidate) => candidate.id === options.partId);
+    const partId = part?.id;
+    const staffNumber = options.staffNumber ?? part?.staves[0]?.number;
+    const staff = part?.staves.find((candidate) => candidate.number === staffNumber);
+    if (part === void 0) {
+      diagnostics.push({ code: "CURSOR_PART_NOT_FOUND", severity: "warning", message: options.partId === void 0 ? "The score has no part to place a cursor on" : `Part ${options.partId} does not exist` });
+    } else if (staff === void 0) {
+      diagnostics.push({ code: "CURSOR_STAFF_NOT_FOUND", severity: "warning", message: `Part ${part.id} has no staff ${staffNumber ?? "1"}` });
+    }
+    const anchors = [];
+    const missingMeasures = /* @__PURE__ */ new Set();
+    const missingStaff = /* @__PURE__ */ new Set();
+    if (part !== void 0 && staff !== void 0) {
+      for (const playback of timeline.measures) {
+        const layoutMeasure = measureLayoutFor(layout, part.id, staff.number, playback.index);
+        if (layoutMeasure === void 0) {
+          if (!missingMeasures.has(playback.index)) diagnostics.push({ code: "CURSOR_MEASURE_NOT_LAYOUT", severity: "warning", message: `Measure ${playback.index + 1} has no layout for part ${part.id}, staff ${staff.number}` });
+          missingMeasures.add(playback.index);
+          continue;
+        }
+        const staffLayout = staffLayoutFor(layout, part.id, staff.number, layoutMeasure.systemIndex);
+        if (staffLayout === void 0 && !missingStaff.has(playback.index)) {
+          diagnostics.push({ code: "CURSOR_STAFF_LAYOUT_MISSING", severity: "warning", message: `Measure ${playback.index + 1} has no staff layout for part ${part.id}, staff ${staff.number}` });
+          missingStaff.add(playback.index);
+        }
+        const staffTop = staffLayout?.y ?? layoutMeasure.y;
+        const staffBottom = staffLayout === void 0 ? layoutMeasure.y + layoutMeasure.height : staffLayout.y + Math.max(0, staffLayout.lines - 1) * staffLayout.lineSpacing;
+        const centerY = (staffTop + staffBottom) / 2;
+        const jump = playback.jump;
+        const base = anchorBase(playback, layoutMeasure, staffTop, staffBottom, jump);
+        anchors.push({ ...base, kind: "measure-start", tick: playback.startTick, x: layoutMeasure.x, y: centerY, measureProgress: 0 });
+        anchors.push(...eventAnchors(layout, playback, layoutMeasure, staffTop, staffBottom, jump, measureEventPositions(staff.measures[playback.index]), options));
+        anchors.push({ ...base, kind: "measure-end", tick: playback.startTick + playback.durationTicks, x: layoutMeasure.x + layoutMeasure.width, y: centerY, measureProgress: 1 });
+      }
+    }
+    anchors.sort((left, right) => left.tick - right.tick);
+    const jumps = timeline.jumps ?? timeline.measures.flatMap((measure) => measure.jump === void 0 ? [] : [measure.jump]);
+    return {
+      version: "0.1.0",
+      ticksPerQuarter: timeline.ticksPerQuarter,
+      durationTicks: timeline.durationTicks,
+      ...partId === void 0 ? {} : { partId },
+      ...staffNumber === void 0 ? {} : { staffNumber },
+      ...options.voiceNumber === void 0 ? {} : { voiceNumber: options.voiceNumber },
+      anchors,
+      jumps,
+      tempoEvents: timeline.tempoEvents,
+      diagnostics
+    };
+  }
+  function locationAtTick(map, tick) {
+    const first = map.anchors[0];
+    const last = map.anchors[map.anchors.length - 1];
+    if (first === void 0 || last === void 0) return void 0;
+    const target = clamp(tick, first.tick, last.tick);
+    let low = 0;
+    let high = map.anchors.length - 1;
+    let index = 0;
+    while (low <= high) {
+      const middle = low + high >> 1;
+      if (map.anchors[middle].tick <= target) {
+        index = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    const current = map.anchors[index];
+    const next = map.anchors[index + 1];
+    if (next === void 0 || next.tick === current.tick || target === current.tick) {
+      return { ...current, tick: target };
+    }
+    const span = next.tick - current.tick;
+    const progress = span > 0 ? (target - current.tick) / span : 0;
+    const measureSpan = current.measureEndTick - current.measureStartTick;
+    return {
+      ...current,
+      kind: "interpolated",
+      tick: target,
+      x: current.x + (next.x - current.x) * progress,
+      y: current.y + (next.y - current.y) * progress,
+      measureProgress: measureSpan > 0 ? clamp((target - current.measureStartTick) / measureSpan, 0, 1) : 0
+    };
+  }
+  function cursorAtTick(map, tick) {
+    return locationAtTick(map, tick);
+  }
+  function tickToSeconds(map, tick) {
+    const events = [...map.tempoEvents].sort((left, right) => left.tick - right.tick);
+    let seconds = 0;
+    let lastTick = 0;
+    let microseconds = events[0]?.microsecondsPerQuarter ?? DEFAULT_MICROSECONDS_PER_QUARTER;
+    for (const event of events) {
+      if (event.tick > tick) break;
+      if (event.tick > lastTick) {
+        seconds += (event.tick - lastTick) * microseconds / (map.ticksPerQuarter * 1e6);
+        lastTick = event.tick;
+      }
+      microseconds = event.microsecondsPerQuarter;
+    }
+    if (tick > lastTick) seconds += (tick - lastTick) * microseconds / (map.ticksPerQuarter * 1e6);
+    return seconds;
+  }
+  function secondsToTick(map, seconds) {
+    const events = [...map.tempoEvents].sort((left, right) => left.tick - right.tick);
+    let remaining = Math.max(0, seconds);
+    let lastTick = 0;
+    let microseconds = events[0]?.microsecondsPerQuarter ?? DEFAULT_MICROSECONDS_PER_QUARTER;
+    for (const event of events) {
+      if (event.tick > lastTick) {
+        const spanSeconds = (event.tick - lastTick) * microseconds / (map.ticksPerQuarter * 1e6);
+        if (remaining <= spanSeconds) return lastTick + remaining * map.ticksPerQuarter * 1e6 / microseconds;
+        remaining -= spanSeconds;
+        lastTick = event.tick;
+      }
+      microseconds = event.microsecondsPerQuarter;
+    }
+    return lastTick + remaining * map.ticksPerQuarter * 1e6 / microseconds;
+  }
+  var timeToTick = secondsToTick;
+  var tickToTime = tickToSeconds;
+  function cursorAtTime(map, seconds) {
+    return locationAtTick(map, secondsToTick(map, seconds));
   }
 
   // src/mapping/instruments.ts
@@ -25206,6 +25393,7 @@ var MSharingNotationEngine = (() => {
     const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
     const takenNavigation = /* @__PURE__ */ new Set();
     let navigationJumped = false;
+    let pendingJump;
     while (index >= 0 && index < measures.length && steps < maxMeasures) {
       const measure = measures[index];
       const durationTicks = measureTicks[index] ?? 0;
@@ -25222,7 +25410,15 @@ var MSharingNotationEngine = (() => {
       const passes = ending.get(index);
       const skip = passes !== void 0 && !passes.includes(currentPass);
       if (!skip) {
-        result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+        const jump = pendingJump;
+        pendingJump = void 0;
+        result.push({
+          measureIndex: index,
+          occurrence: steps,
+          startTick: cursor,
+          durationTicks,
+          ...jump === void 0 ? {} : { jump: { ...jump, tick: cursor } }
+        });
         cursor += durationTicks;
       }
       let next = index + 1;
@@ -25241,6 +25437,7 @@ var MSharingNotationEngine = (() => {
           frame.pass += 1;
           skipForwardAt = frame.start;
           next = frame.start;
+          pendingJump = { kind: "repeat", fromMeasureIndex: index, toMeasureIndex: frame.start, fromOccurrence: steps };
           repeatJump = true;
         } else {
           retiredPass = frame.pass;
@@ -25264,6 +25461,7 @@ var MSharingNotationEngine = (() => {
             if (target >= 0) {
               takenNavigation.add(key);
               next = target;
+              pendingJump = { kind: navigation.kind, fromMeasureIndex: index, toMeasureIndex: target, fromOccurrence: steps };
               navigationJumped = true;
             }
           }
@@ -25277,6 +25475,7 @@ var MSharingNotationEngine = (() => {
               else {
                 takenNavigation.add(key);
                 next = target;
+                pendingJump = { kind: "to-coda", fromMeasureIndex: index, toMeasureIndex: target, fromOccurrence: steps };
               }
             } else {
               diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
@@ -25542,13 +25741,21 @@ var MSharingNotationEngine = (() => {
     }
     const playbackMeasures = occurrences.map((occurrence) => {
       const measure = measures[occurrence.measureIndex];
-      return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
+      return {
+        index: occurrence.measureIndex,
+        number: measure?.number ?? String(occurrence.measureIndex + 1),
+        occurrence: occurrence.occurrence,
+        startTick: occurrence.startTick,
+        durationTicks: occurrence.durationTicks,
+        ...occurrence.jump === void 0 ? {} : { jump: occurrence.jump }
+      };
     });
+    const jumps = occurrences.flatMap((occurrence) => occurrence.jump === void 0 ? [] : [occurrence.jump]);
     const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
     const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
     const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
     techniqueEvents.sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.sourceId.localeCompare(right.sourceId) || left.kind.localeCompare(right.kind));
-    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, ...techniqueEvents.length === 0 ? {} : { techniqueEvents }, tracks, notes, diagnostics };
+    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, ...jumps.length === 0 ? {} : { jumps }, performanceEvents, ...techniqueEvents.length === 0 ? {} : { techniqueEvents }, tracks, notes, diagnostics };
   }
 
   // src/index.ts

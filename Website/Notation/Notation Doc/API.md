@@ -204,6 +204,39 @@ returns one SVG containing every page stacked vertically; `renderPageSvg`
 returns one page with its own viewBox. The output is deterministic for the
 same layout and options.
 
+## Cursor time mapping
+
+```ts
+buildCursorMap(score, layout, timeline, options?): CursorMap
+cursorAtTick(map, tick): CursorLocation | undefined
+cursorAtTime(map, seconds): CursorLocation | undefined
+secondsToTick(map, seconds): number
+tickToSeconds(map, tick): number
+timeToTick // alias of secondsToTick
+tickToTime // alias of tickToSeconds
+```
+
+`buildCursorMap()` precomputes one anchor per measure start, laid-out event
+and measure end for a chosen part/staff (default: the first part's first
+staff). Each `CursorLocation` carries the absolute page `x`/`y`, `pageIndex`,
+`systemIndex`, `staffTop`, `staffBottom`, measure number, occurrence, tick
+range, measure progress, and the score event that owns the anchor.
+`cursorAtTick()` interpolates between adjacent anchors, so a host can ask
+"where is the playhead at this tick?" without walking the score.
+`cursorAtTime()` converts seconds through the timeline's tempo events first.
+
+`CursorMap.jumps` lists every repeat, D.C., D.S. and To Coda transition with
+`{ kind, fromMeasureIndex, toMeasureIndex, fromOccurrence, tick }`; the
+measure a jump enters also carries that jump on its start/event anchors. A
+repeat or navigation jump does not add time, so the tick before and after the
+jump is the same.
+
+`options.partId`, `options.staffNumber` and `options.voiceNumber` select the
+staff/voice to place the cursor on. A missing part, staff or layout produces
+`CURSOR_PART_NOT_FOUND`, `CURSOR_STAFF_NOT_FOUND`,
+`CURSOR_MEASURE_NOT_LAYOUT` or `CURSOR_STAFF_LAYOUT_MISSING` diagnostics and
+never throws.
+
 ## Readers
 
 ```ts
@@ -302,7 +335,9 @@ skipped by pass number, so the first ending is skipped on the final pass and
 the second ending plays after it. Navigation controls (`da-capo`,
 `dal-segno`, `to-coda`, `fine`, `segno`, `coda`) carry a position and, where
 needed, a resolved `targetId`; sound-only `<sound>` navigation feeds the same
-controls. See
+controls. `PlaybackTimeline.jumps` names every repeat/D.C./D.S./To Coda
+transition as `{ kind, fromMeasureIndex, toMeasureIndex, fromOccurrence,
+tick }`, and the entered `PlaybackMeasure.jump` carries the same record. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
 Articulations are part of playback. `staccato` releases after half the

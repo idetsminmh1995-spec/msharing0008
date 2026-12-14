@@ -2348,7 +2348,7 @@ The Notation Engine now publishes guitar-technique model fields, SVG marks and
 `PlaybackTimeline.techniqueEvents`; the Sound Engine consumes the marks. The
 Web pages load the rebuilt assets with these cache keys:
 
-- `notation-engine-public.js?v=fde0deb152c1`
+- `notation-engine-public.js?v=cc117cf86dae`
 - `sound-engine.js?v=8eb004f34951`
 - `notation-editor.js?v=c4f2a5df8d65`
 - `drum-studio.js?v=268ad817cb25`
@@ -2366,4 +2366,16 @@ so the browser path needs no separate adapter. The GP readers are independent
 implementations from public format descriptions; AlphaTab is MPL-2.0 and its
 source was not copied.
 
-The published engine key is `notation-engine-public.js?v=fde0deb152c1`.
+The published engine key is `notation-engine-public.js?v=cc117cf86dae`.
+
+## 2026-12-06 — Time → cursor position API for the Web hosts
+
+The Notation Engine now publishes `buildCursorMap(score, layout, timeline)`,
+`cursorAtTick(map, tick)` and `cursorAtTime(map, seconds)` alongside the
+existing cursor shape. A host can precompute the map once, then ask for the
+playhead's page `x`/`y`, page/system, staff top/bottom and measure occurrence
+on every animation frame. Repeat, D.C., D.S. and To Coda transitions are
+exposed as `CursorMap.jumps` and on the entered measure's anchors, so a
+cursor never interpolates backwards through a jump.
+
+The published engine key is `notation-engine-public.js?v=cc117cf86dae`.

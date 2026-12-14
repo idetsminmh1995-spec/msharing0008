@@ -2266,7 +2266,7 @@ and `whammy-bar`.
 Verification: `npm run verify` passes **287/287** Engine tests, including
 `test/guitar-techniques.test.mjs`; Sound Engine passes **71/71**, including
 `test/guitar-techniques.test.mjs`. The published browser bundle is
-`notation-engine-public.js?v=fde0deb152c1` in `notation-editor.html` and
+`notation-engine-public.js?v=cc117cf86dae` in `notation-editor.html` and
 `create-video.html`.
 
 ## 2026-12-06 — Guitar Pro readers: GP3/GP4/GP5 and GPX/GP
@@ -2309,5 +2309,42 @@ returned `format` is `gp3`, `gp4`, `gp5`, `gpx` or `gp`.
 Verification: `npm run verify` passes **293/293** Engine tests, including
 `test/guitar-pro-reader.test.mjs` (GP5, GP4, GP3, GPX/GP, dispatch and
 truncation). The published browser bundle is
-`notation-engine-public.js?v=fde0deb152c1` in `notation-editor.html` and
+`notation-engine-public.js?v=cc117cf86dae` in `notation-editor.html` and
 `create-video.html`.
+
+## 2026-12-06 — Time → cursor position mapping and repeat/D.S. jumps
+
+`cursor.ts` now has a companion, `cursor-map.ts`. The shape stays a pure
+drawing function; the new layer answers the host's real question: at this
+tick or at this second, where is the playhead, on which page/system/staff,
+and which measure occurrence is sounding?
+
+- **Precomputed anchors.** `buildCursorMap(score, layout, timeline, options?)`
+  emits one `CursorLocation` per measure start, laid-out event and measure
+  end for the selected part/staff (default: first part, first staff). An
+  anchor carries absolute `x`/`y`, `pageIndex`, `systemIndex`, `staffTop`,
+  `staffBottom`, measure index/number, occurrence, tick range and measure
+  progress. `options.voiceNumber` narrows the event anchors to one voice.
+- **Lookup.** `cursorAtTick(map, tick)` binary-searches the anchors and
+  interpolates `x`/`y` between neighbours; an exact anchor wins. A measure
+  boundary resolves to the next measure's start, so a cursor never sticks on
+  the previous barline. `cursorAtTime(map, seconds)` converts seconds to
+  ticks through the timeline's tempo events first. `secondsToTick` and
+  `tickToSeconds` are exported directly, with `timeToTick`/`tickToTime`
+  aliases.
+- **Jumps.** `PlaybackTimeline.jumps` and each entered
+  `PlaybackMeasure.jump` name a repeat, D.C., D.S. or To Coda transition as
+  `{ kind, fromMeasureIndex, toMeasureIndex, fromOccurrence, tick }`. The
+  jump does not add time: the tick before and after is the same. The target
+  measure's anchors carry the jump, so a cursor at the boundary reports
+  `jump.kind` and the new occurrence instead of interpolating backwards.
+- **Recovery.** A missing part, staff or layout returns
+  `CURSOR_PART_NOT_FOUND`, `CURSOR_STAFF_NOT_FOUND`,
+  `CURSOR_MEASURE_NOT_LAYOUT` or `CURSOR_STAFF_LAYOUT_MISSING` and an empty
+  anchor list; it never throws.
+
+Verification: `npm run verify` passes **299/299** Engine tests, including
+`test/cursor-map.test.mjs` (event x/y, interpolation, tempo changes, later
+systems, staff selection, repeat jump, D.S./To Coda jump and missing-part
+recovery). The
+published browser bundle is `notation-engine-public.js?v=cc117cf86dae`.

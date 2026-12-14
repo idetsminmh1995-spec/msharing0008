@@ -95,12 +95,23 @@ export interface PlaybackTechniqueEvent {
   readonly text?: string;
 }
 
+export type PlaybackJumpKind = "repeat" | "da-capo" | "dal-segno" | "to-coda";
+
+export interface PlaybackJump {
+  readonly kind: PlaybackJumpKind;
+  readonly fromMeasureIndex: number;
+  readonly toMeasureIndex: number;
+  readonly fromOccurrence: number;
+  readonly tick: number;
+}
+
 export interface PlaybackMeasure {
   readonly index: number;
   readonly number: string;
   readonly occurrence: number;
   readonly startTick: number;
   readonly durationTicks: number;
+  readonly jump?: PlaybackJump;
 }
 
 export interface PlaybackTimeline {
@@ -111,6 +122,7 @@ export interface PlaybackTimeline {
   readonly timeSignatureEvents: readonly TimeSignatureEvent[];
   readonly keySignatureEvents: readonly KeySignatureEvent[];
   readonly measures: readonly PlaybackMeasure[];
+  readonly jumps?: readonly PlaybackJump[];
   readonly performanceEvents: readonly PlaybackPerformanceEvent[];
   readonly techniqueEvents?: readonly PlaybackTechniqueEvent[];
   readonly tracks: readonly PlaybackTrack[];
