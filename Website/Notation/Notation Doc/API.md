@@ -377,7 +377,9 @@ changes), and `midiToScore(midi)` turns that timeline into a generated
 `ScoreDocument` preview. `readMuseScore` groups staves by the file's `<Part>`
 elements and returns each Part separately; a file without `<Part>` metadata
 keeps all staves in one part. `readAbc` combines `V:` sections as voices of one
-staff and reads repeat barlines, alternate endings and quoted chord symbols.
+staff when their clef, key and meter agree, and gives differing voices their
+own staves; it reads `(p:q:r` tuplets, repeat barlines, alternate endings and
+quoted chord symbols.
 See `FORMAT_SUPPORT.md` for each format's declared subset and losses.
 
 ## Instrument and percussion mapping

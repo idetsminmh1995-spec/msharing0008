@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **425/425** Engine
-tests; published browser bundle `notation-engine-public.js?v=25c1810be8ae`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **427/427** Engine
+tests; published browser bundle `notation-engine-public.js?v=72852e6cf647`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,14 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **ABC tuplets and per-voice clef/key (2026-12-06).** `(p:q:r` tuplets now
+  carry their ratio into `writtenDuration.tuplet`, scale the onset advance and
+  draw the engine's normal bracket/number; `p` alone uses the ABC default `q`.
+  `V:` fields (`clef=treble|bass|alto|tenor|...`) and each voice's `K:` are
+  read. Voices that keep the same clef, key and meter still share one staff;
+  differing voices become separate staves of the part so each keeps its own
+  clef and key. `read-formats.test.mjs` covers a triplet across a changing
+  voice clef/key.
 - **A floating-point tempo is rounded for display (2026-12-06).** A MuseScore
   tempo of `1.3333299999999999` becomes 79.9998 on the way to BPM, which used
   to print in full. The metronome mark now shows the rounded integer (`= 80`);

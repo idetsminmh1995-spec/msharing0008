@@ -1,7 +1,7 @@
 import { addFractions, fraction, multiplyFractions, type Fraction } from "../fraction.js";
 import type { Barline, ChordSymbol, Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, StringSetup, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeBarline, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
-import type { DurationBase, WrittenDuration } from "../duration.js";
+import type { DurationBase, TupletRatio, WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
 import { validateScore } from "../validate.js";
 import { finalizeStringFrets, resolveStringSetup } from "../mapping/string-setup.js";
@@ -42,8 +42,33 @@ function abcStringSetup(source: string): StringSetup | undefined {
 interface AbcVoiceSection {
   readonly id: string;
   readonly name?: string;
+  readonly clef?: Clef;
   readonly headers: Map<string, string>;
   readonly body: string;
+}
+
+function parseAbcClef(value: string | undefined, diagnostics: Diagnostic[]): Clef {
+  if (value === undefined) return makeClef("G", 2);
+  const normalized = value.trim().toLowerCase();
+  const match = /^(treble|bass|alto|tenor|soprano|mezzosoprano|mezzo-soprano|baritone|perc|percussion|none)(?:([+-^_])(8))?(\d)?$/.exec(normalized);
+  if (match === null) {
+    diagnostics.push({ code: "ABC_UNSUPPORTED_CLEF", severity: "warning", message: `ABC clef ${value} is not supported; treble is used` });
+    return makeClef("G", 2);
+  }
+  const base = match[1]!;
+  const octaveChange = match[2] === undefined ? undefined : match[2] === "+" || match[2] === "^" ? 1 : -1;
+  if (base === "perc" || base === "percussion") return makeClef("percussion", undefined, octaveChange);
+  if (base === "none") return makeClef("none", undefined, octaveChange);
+  if (base === "treble") return makeClef("G", match[4] === undefined ? 2 : Number(match[4]), octaveChange);
+  if (base === "bass") return makeClef("F", match[4] === undefined ? 4 : Number(match[4]), octaveChange);
+  const namedLine: Readonly<Record<string, number>> = { soprano: 1, "mezzo-soprano": 2, mezzosoprano: 2, alto: 3, tenor: 4, baritone: 5 };
+  return makeClef("C", match[4] === undefined ? namedLine[base]! : Number(match[4]), octaveChange);
+}
+
+function defaultTupletNormal(actual: number): number {
+  if (actual === 2 || actual === 4 || actual === 8) return 3;
+  if (actual === 3 || actual === 5 || actual === 6 || actual === 7) return 2;
+  return actual;
 }
 
 interface AbcDocument {
@@ -56,8 +81,8 @@ function parseHeader(source: string): AbcDocument {
   const headers = new Map<string, string>();
   const diagnostics: Diagnostic[] = [];
   let inBody = false;
-  let currentVoice: { id: string; name?: string; headers: Map<string, string>; lines: string[] } | undefined;
-  const voices: { id: string; name?: string; headers: Map<string, string>; lines: string[] }[] = [];
+  let currentVoice: { id: string; name?: string; clef?: Clef; headers: Map<string, string>; lines: string[] } | undefined;
+  const voices: { id: string; name?: string; clef?: Clef; headers: Map<string, string>; lines: string[] }[] = [];
   const defaultBody: string[] = [];
   const flushVoice = (): void => {
     if (currentVoice !== undefined) voices.push(currentVoice);
@@ -67,7 +92,9 @@ function parseHeader(source: string): AbcDocument {
     flushVoice();
     const nameMatch = /(?:^|\s)name=("([^"]*)"|([^\s]+))/.exec(fields);
     const name = nameMatch === null ? undefined : nameMatch[2] ?? nameMatch[3];
-    currentVoice = { id, ...(name === undefined ? {} : { name }), headers: new Map(), lines: [] };
+    const clefMatch = /(?:^|\s)clef=([^\s]+)/.exec(fields);
+    const clef = clefMatch === null ? undefined : parseAbcClef(clefMatch[1], diagnostics);
+    currentVoice = { id, ...(name === undefined ? {} : { name }), ...(clef === undefined ? {} : { clef }), headers: new Map(), lines: [] };
   };
   for (const line of source.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -81,13 +108,21 @@ function parseHeader(source: string): AbcDocument {
       const match = /^([A-Za-z]):\s*(.*)$/.exec(line);
       if (match !== null) {
         headers.set(match[1]!.toUpperCase(), match[2]!.trim());
-        if (match[1]!.toUpperCase() === "K") inBody = true;
+        if (match[1]!.toUpperCase() === "K") {
+          const clefMatch = /(?:^|\s)clef=([^\s]+)/.exec(match[2]!);
+          if (clefMatch !== null) headers.set("CLEF", clefMatch[1]!);
+          inBody = true;
+        }
         continue;
       }
     } else {
       const field = /^([MLKQ]):\s*(.*)$/.exec(trimmed);
       if (field !== null && currentVoice !== undefined) {
         currentVoice.headers.set(field[1]!.toUpperCase(), field[2]!.trim());
+        if (field[1]!.toUpperCase() === "K") {
+          const clefMatch = /(?:^|\s)clef=([^\s]+)/.exec(field[2]!);
+          if (clefMatch !== null) currentVoice.clef = parseAbcClef(clefMatch[1], diagnostics);
+        }
         continue;
       }
     }
@@ -103,6 +138,7 @@ function parseHeader(source: string): AbcDocument {
     voices: voices.map((voice) => ({
       id: voice.id,
       ...(voice.name === undefined ? {} : { name: voice.name }),
+      ...(voice.clef === undefined ? {} : { clef: voice.clef }),
       headers: voice.headers,
       body: voice.lines.join("\n"),
     })),
@@ -128,7 +164,7 @@ function parseMeter(value: string | undefined, diagnostics: Diagnostic[]): TimeS
 
 function parseKey(value: string | undefined, diagnostics: Diagnostic[]): KeySignature {
   if (value === undefined) return makeKey(0);
-  const cleaned = value.replace(/\s+/g, "");
+  const cleaned = (value.trim().split(/\s+/)[0] ?? "").replace(/\s+/g, "");
   const minor = /m(inor)?$/.test(cleaned);
   const root = cleaned.replace(/m(inor)?$/, "");
   const majorFifths = KEY_FIFTHS[root];
@@ -151,12 +187,13 @@ function parseTempo(value: string | undefined): { beatsPerMinute: number; beatUn
   return simple === null ? undefined : { beatUnit: 4, beatsPerMinute: Number(simple[1]) };
 }
 
-function writtenDurationFromLength(length: Fraction): WrittenDuration {
+function writtenDurationFromLength(length: Fraction, tuplet?: TupletRatio): WrittenDuration {
+  const plain = tuplet === undefined ? length : multiplyFractions(length, fraction(tuplet.actual, tuplet.normal));
   for (const base of [1, 2, 4, 8, 16, 32, 64, 128] as const) {
-    if (Math.abs(length.numerator * base - length.denominator) < 1e-9) return makeWrittenDuration(base);
-    if (Math.abs(length.numerator * 2 * base - 3 * length.denominator) < 1e-9) return makeWrittenDuration(base, { dots: 1 });
+    if (Math.abs(plain.numerator * base - plain.denominator) < 1e-9) return makeWrittenDuration(base, tuplet === undefined ? {} : { tuplet });
+    if (Math.abs(plain.numerator * 2 * base - 3 * plain.denominator) < 1e-9) return makeWrittenDuration(base, { dots: 1, ...(tuplet === undefined ? {} : { tuplet }) });
   }
-  return makeWrittenDuration(4);
+  return makeWrittenDuration(4, tuplet === undefined ? {} : { tuplet });
 }
 
 function notePitch(letter: string, accidental: string, octaveMarks: number, state: Map<PitchStep, number>): Pitch | undefined {
@@ -179,6 +216,7 @@ interface ParsedNote {
   readonly length: Fraction;
   readonly tie: boolean;
   readonly tieStop: boolean;
+  readonly tuplet?: TupletRatio;
 }
 
 interface ParsedChordSymbol {
@@ -226,6 +264,14 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
   const chordSymbols: ParsedChordSymbol[] = [];
   const accidentals = new Map<PitchStep, number>();
   const pending = { factor: fraction(1, 1) };
+  let activeTuplet: { actual: number; normal: number; remaining: number } | undefined;
+  const applyTuplet = (length: Fraction): { length: Fraction; tuplet?: TupletRatio } => {
+    if (activeTuplet === undefined) return { length };
+    const { actual, normal } = activeTuplet;
+    activeTuplet.remaining -= 1;
+    if (activeTuplet.remaining <= 0) activeTuplet = undefined;
+    return { length: multiplyFractions(length, fraction(normal, actual)), tuplet: { actual, normal } };
+  };
   let index = 0;
   while (index < segment.length) {
     const char = segment[index]!;
@@ -239,11 +285,25 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
       continue;
     }
     if (char === "(" || char === ")") {
-      if (char === "(") {
-        const tuplet = /^\((\d+)/.exec(segment.slice(index));
-        if (tuplet !== null) diagnostics.push({ code: "UNSUPPORTED_ABC_TUPLET", severity: "info", message: "ABC tuplets are read as ordinary notes" });
+      if (char === ")") {
+        activeTuplet = undefined;
+        index += 1;
+        continue;
       }
-      index += 1;
+      const tuplet = /^\((\d+)(?::(\d*))?(?::(\d*))?/.exec(segment.slice(index));
+      if (tuplet === null) {
+        index += 1;
+        continue;
+      }
+      const actual = Number(tuplet[1]);
+      const normal = tuplet[2] === undefined || tuplet[2] === "" ? defaultTupletNormal(actual) : Number(tuplet[2]);
+      const remaining = tuplet[3] === undefined || tuplet[3] === "" ? actual : Number(tuplet[3]);
+      if (!Number.isSafeInteger(actual) || actual <= 0 || !Number.isSafeInteger(normal) || normal <= 0 || !Number.isSafeInteger(remaining) || remaining <= 0) {
+        diagnostics.push({ code: "ABC_INVALID_TUPLET", severity: "warning", message: "ABC tuplet count is invalid; the bracket is skipped" });
+      } else {
+        activeTuplet = { actual, normal, remaining };
+      }
+      index += tuplet[0].length;
       continue;
     }
     if (char === "[" && segment[index + 1] !== "|") {
@@ -257,8 +317,9 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
       }
       const lengthToken = readLengthToken(segment, end + 1);
       const base = lengthToken.token.length ?? fraction(1, 1);
-      const length = applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
-      if (pitches.length > 0) notes.push({ pitches, rest: false, length, tie: false, tieStop: false });
+      const rawLength = applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
+      const tuplet = applyTuplet(rawLength);
+      if (pitches.length > 0) notes.push({ pitches, rest: false, length: tuplet.length, tie: false, tieStop: false, ...(tuplet.tuplet === undefined ? {} : { tuplet: tuplet.tuplet }) });
       index = lengthToken.next;
       continue;
     }
@@ -266,11 +327,12 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
       index += 1;
       const lengthToken = readLengthToken(segment, index);
       const base = lengthToken.token.length ?? fraction(1, 1);
-      const length = char === "Z" || char === "X"
+      const rawLength = char === "Z" || char === "X"
         ? multiplyFractions(defaultLength, fraction(8, 1))
         : applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
       if (lengthToken.token.broken === undefined && char !== "Z" && char !== "X") pending.factor = fraction(1, 1);
-      notes.push({ pitches: [], rest: true, length, tie: false, tieStop: false });
+      const tuplet = char === "Z" || char === "X" ? { length: rawLength } : applyTuplet(rawLength);
+      notes.push({ pitches: [], rest: true, length: tuplet.length, tie: false, tieStop: false, ...(tuplet.tuplet === undefined ? {} : { tuplet: tuplet.tuplet }) });
       index = lengthToken.next;
       continue;
     }
@@ -280,11 +342,12 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
     const parsedPitch = notePitch(match[2]!, match[1] ?? "", (match[3]!.match(/'/g) ?? []).length - (match[3]!.match(/,/g) ?? []).length, accidentals);
     const lengthToken = readLengthToken(segment, index);
     const base = lengthToken.token.length ?? fraction(1, 1);
-    const length = applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
+    const rawLength = applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
+    const tuplet = applyTuplet(rawLength);
     const tie = /^-/.test(segment.slice(lengthToken.next));
     if (tie) index = lengthToken.next + 1;
     else index = lengthToken.next;
-    notes.push({ pitches: parsedPitch === undefined ? [] : [parsedPitch], rest: parsedPitch === undefined, length, tie, tieStop: false });
+    notes.push({ pitches: parsedPitch === undefined ? [] : [parsedPitch], rest: parsedPitch === undefined, length: tuplet.length, tie, tieStop: false, ...(tuplet.tuplet === undefined ? {} : { tuplet: tuplet.tuplet }) });
   }
   for (let noteIndex = 1; noteIndex < notes.length; noteIndex += 1) {
     if (notes[noteIndex - 1]!.tie && !notes[noteIndex]!.rest) notes[noteIndex] = { ...notes[noteIndex]!, tieStop: true };
@@ -349,6 +412,7 @@ function splitAbcMeasures(body: string): AbcMeasureChunk[] {
 interface AbcVoiceData {
   readonly number: number;
   readonly name?: string;
+  readonly clef: Clef;
   readonly meter: TimeSignature;
   readonly key: KeySignature;
   readonly tempo?: { readonly beatsPerMinute: number; readonly beatUnit: number };
@@ -366,6 +430,7 @@ export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
     const defaultLengthText = voice.headers.get("L") ?? document.headers.get("L") ?? (meter.beatUnit >= 8 ? "1/8" : "1/8");
     const defaultLength = parseLength(defaultLengthText) ?? fraction(1, 8);
     const key = parseKey(voice.headers.get("K") ?? document.headers.get("K"), diagnostics);
+    const clef = voice.clef ?? parseAbcClef(document.headers.get("CLEF"), diagnostics);
     const tempo = parseTempo(voice.headers.get("Q") ?? document.headers.get("Q"));
     const chunks = splitAbcMeasures(voice.body);
     const measures = chunks.map((chunk, measureIndex) => {
@@ -381,7 +446,7 @@ export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
           symbolIndex += 1;
         }
         const id = `abc-v${voiceIndex + 1}-m${measureIndex + 1}-e${eventIndex + 1}`;
-        const writtenDuration = writtenDurationFromLength(note.length);
+        const writtenDuration = writtenDurationFromLength(note.length, note.tuplet);
         const tie = note.tie || note.tieStop
           ? { ...(note.tie ? { start: true } : {}), ...(note.tieStop ? { stop: true } : {}) }
           : undefined;
@@ -401,30 +466,61 @@ export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
       if (events.length === 0) events.push(makeRest({ id: `abc-v${voiceIndex + 1}-m${measureIndex + 1}-e1`, position: fraction(0, 1), writtenDuration: makeWrittenDuration(1) }));
       return { events, chordSymbols: symbols, barlines: chunk.barlines };
     });
-    return { number: voiceIndex + 1, ...(voice.name === undefined ? {} : { name: voice.name }), meter, key, ...(tempo === undefined ? {} : { tempo }), measures };
+    return { number: voiceIndex + 1, ...(voice.name === undefined ? {} : { name: voice.name }), clef, meter, key, ...(tempo === undefined ? {} : { tempo }), measures };
   });
   const first = voiceData[0]!;
-  const measures: Measure[] = [];
   const measureCount = Math.max(0, ...voiceData.map((voice) => voice.measures.length));
-  for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
-    const measureVoices = voiceData.map((voice, voiceIndex) => {
-      const data = voice.measures[measureIndex];
-      return makeVoice({ id: `abc-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voice.number, events: data?.events ?? [] });
+  const sameClef = (left: Clef, right: Clef): boolean => left.sign === right.sign && left.line === right.line && left.octaveChange === right.octaveChange;
+  const sameKeySignature = (left: KeySignature, right: KeySignature): boolean => left.fifths === right.fifths && (left.mode ?? "major") === (right.mode ?? "major");
+  const distinctStaves = voiceData.some((voice, voiceIndex) => voiceIndex > 0
+    && (!sameClef(voice.clef, first.clef)
+      || !sameKeySignature(voice.key, first.key)
+      || voice.meter.beats !== first.meter.beats
+      || voice.meter.beatUnit !== first.meter.beatUnit));
+  let staves: ReturnType<typeof makeStaff>[];
+  if (distinctStaves) {
+    staves = voiceData.map((voice, voiceIndex) => {
+      const staffMeasures: Measure[] = [];
+      for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+        const data = voice.measures[measureIndex];
+        staffMeasures.push(makeMeasure({
+          id: `abc-v${voiceIndex + 1}-m${measureIndex + 1}`, number: String(measureIndex + 1),
+          length: fraction(voice.meter.beats, voice.meter.beatUnit),
+          attributes: makeAttributes({
+            clef: voice.clef, key: voice.key, time: voice.meter,
+            ...(voiceIndex === 0 && measureIndex === 0 && voice.tempo !== undefined ? { tempo: makeTempo(voice.tempo.beatsPerMinute, voice.tempo.beatUnit) } : {}),
+          }),
+          voices: [makeVoice({ id: `abc-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voice.number, events: data?.events ?? [] })],
+          ...(data?.barlines.length === 0 || data?.barlines === undefined ? {} : { barlines: data.barlines }),
+          ...(data?.chordSymbols.length === 0 || data?.chordSymbols === undefined ? {} : { chordSymbols: data.chordSymbols }),
+        }));
+      }
+      if (staffMeasures.length === 0) staffMeasures.push(makeMeasure({ id: `abc-v${voiceIndex + 1}-m1`, number: "1", length: fraction(voice.meter.beats, voice.meter.beatUnit), attributes: makeAttributes({ clef: voice.clef, key: voice.key, time: voice.meter }), voices: [makeVoice({ id: `abc-m1-v${voiceIndex + 1}`, number: voice.number, events: [] })] }));
+      return makeStaff({ id: `abc-staff-${voiceIndex + 1}`, number: voiceIndex + 1, measures: staffMeasures });
     });
-    const primary = voiceData[0]!.measures[measureIndex];
-    const barlines = [...(primary?.barlines ?? [])];
-    const chordSymbols = voiceData.flatMap((voice) => voice.measures[measureIndex]?.chordSymbols ?? []);
-    measures.push(makeMeasure({
-      id: `abc-m${measureIndex + 1}`, number: String(measureIndex + 1),
-      length: fraction(first.meter.beats, first.meter.beatUnit),
-      attributes: makeAttributes({ clef: makeClef("G", 2), key: first.key, time: first.meter, ...(first.tempo === undefined ? {} : { tempo: makeTempo(first.tempo.beatsPerMinute, first.tempo.beatUnit) }) }),
-      voices: measureVoices,
-      ...(barlines.length === 0 ? {} : { barlines }),
-      ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
-    }));
+  } else {
+    const measures: Measure[] = [];
+    for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+      const measureVoices = voiceData.map((voice, voiceIndex) => {
+        const data = voice.measures[measureIndex];
+        return makeVoice({ id: `abc-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voice.number, events: data?.events ?? [] });
+      });
+      const primary = voiceData[0]!.measures[measureIndex];
+      const barlines = [...(primary?.barlines ?? [])];
+      const chordSymbols = voiceData.flatMap((voice) => voice.measures[measureIndex]?.chordSymbols ?? []);
+      measures.push(makeMeasure({
+        id: `abc-m${measureIndex + 1}`, number: String(measureIndex + 1),
+        length: fraction(first.meter.beats, first.meter.beatUnit),
+        attributes: makeAttributes({ clef: first.clef, key: first.key, time: first.meter, ...(first.tempo === undefined ? {} : { tempo: makeTempo(first.tempo.beatsPerMinute, first.tempo.beatUnit) }) }),
+        voices: measureVoices,
+        ...(barlines.length === 0 ? {} : { barlines }),
+        ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
+      }));
+    }
+    if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(first.meter.beats, first.meter.beatUnit), attributes: makeAttributes({ clef: first.clef, key: first.key, time: first.meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
+    staves = [makeStaff({ id: "abc-staff", number: 1, measures })];
   }
-  if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(first.meter.beats, first.meter.beatUnit), attributes: makeAttributes({ clef: makeClef("G", 2), key: first.key, time: first.meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
-  const part = makePart({ id: "abc-part", name: first.name ?? "Melody", instrumentId: "instrument-abc", ...(stringSetup === undefined ? {} : { stringSetup }), staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
+  const part = makePart({ id: "abc-part", name: first.name ?? "Melody", instrumentId: "instrument-abc", ...(stringSetup === undefined ? {} : { stringSetup }), staves });
   const score: ScoreDocument = makeScore({
     id: "abc-score", title, ...(composer === undefined ? {} : { composer }),
     instruments: [makeInstrument({ id: "instrument-abc", name: first.name ?? "Melody" })], parts: [part],

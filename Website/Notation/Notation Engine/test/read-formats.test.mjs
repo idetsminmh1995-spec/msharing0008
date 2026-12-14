@@ -614,6 +614,38 @@ test("ABC reads voices, alternate endings, repeats, chord symbols and broken rhy
   assert.equal(measures[2].voices[0].events[0].kind, "chord");
 });
 
+test("ABC tuplets carry their ratio and each voice keeps its own clef and key", () => {
+  const source = `X:1\nM:4/4\nL:1/8\nK:G\nV:1 clef=treble name=Flute\n(3DEF G2 z2 |\nV:2 clef=bass name=Bass\nK:D\nD, E, F, G, |\n`;
+  const result = readAbc(source);
+  const staves = result.score.parts[0].staves;
+  assert.equal(staves.length, 2);
+  assert.deepEqual(staves[0].measures[0].attributes.clef, { sign: "G", line: 2 });
+  assert.deepEqual(staves[1].measures[0].attributes.clef, { sign: "F", line: 4 });
+  assert.deepEqual([staves[0].measures[0].attributes.key.fifths, staves[1].measures[0].attributes.key.fifths], [1, 2]);
+  const triplet = staves[0].measures[0].voices[0].events.slice(0, 3);
+  for (const event of triplet) {
+    assert.equal(event.writtenDuration.base, 8);
+    assert.deepEqual(event.writtenDuration.tuplet, { actual: 3, normal: 2 });
+  }
+  assert.deepEqual(triplet.map((event) => event.position), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 12 },
+    { numerator: 1, denominator: 6 },
+  ]);
+  assert.equal(staves[0].measures[0].voices[0].events[3].writtenDuration.tuplet, undefined);
+  const tuples = layoutScore(result.score).tuplets;
+  assert.equal(tuples.length, 1);
+  assert.equal(tuples[0].actual, 3);
+  assert.equal(tuples[0].normal, 2);
+});
+
+test("ABC reports an unsupported clef and an invalid tuplet", () => {
+  const unsupported = readAbc("X:1\nM:4/4\nL:1/4\nK:C\nV:1 clef=weird\nC D E F|\n");
+  assert.ok(unsupported.diagnostics.some((diagnostic) => diagnostic.code === "ABC_UNSUPPORTED_CLEF"));
+  const invalid = readAbc("X:1\nM:4/4\nL:1/4\nK:C\n(0C D E F|\n");
+  assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === "ABC_INVALID_TUPLET"));
+});
+
 test("MIDI reports its generated preview and keeps mixer volume and pan", () => {
   const midi = {
     format: 0, ticksPerQuarter: 96, tracks: [{ index: 0, eventCount: 1 }],
