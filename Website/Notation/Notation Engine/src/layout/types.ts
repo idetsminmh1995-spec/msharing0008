@@ -295,6 +295,7 @@ export interface SpanLayout {
   readonly x2: number;
   readonly y2: number;
   readonly height: number;
+  readonly placement?: "above" | "below";
   readonly fromSystemIndex?: number;
   readonly toSystemIndex?: number;
 }
@@ -309,6 +310,7 @@ export interface MarkLayout {
   readonly y2?: number;
   readonly shape?: "bend" | "whammy";
   readonly glyphName?: string;
+  readonly glyphScale?: number;
   readonly placement?: "above" | "below";
 }
 

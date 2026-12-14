@@ -506,10 +506,17 @@ tone.
 Drawing: a bend and a whammy bar draw a curved arrow with the interval, a
 slide draws a straight line, hammer-on/pull-off/tap draw an arc labelled
 `H`/`P`/`T`, palm mute and let ring draw a dashed span, and vibrato draws a
-wave. `harmonic` turns a normal notehead into the diamond harmonic head and
-keeps the `harm.` label. `<notehead parentheses="yes">` is a ghost note: the
-notehead is drawn in parentheses, or the TAB fret becomes `(5)`. A notehead
-`x` is a dead note: the notation staff draws the X head and TAB draws `x`.
+wave. A technique with `placement: "below"` is mirrored below the staff for
+both `MarkLayout` and `SpanLayout`; the default remains above. A single
+vibrato or tap mark uses its SMuFL glyph at a readable scale
+(`MarkLayout.glyphScale`; 2.4 for the vibrato segment, 1.6 for a hand-tapping
+glyph). `harmonic` turns a normal notehead into the diamond harmonic head and
+keeps the `harm.` label. A `dead-note`/`ghost-note` technique also shapes a
+normal notehead when the note does not state its own notehead: dead becomes
+the X head, ghost gains parentheses. `<notehead parentheses="yes">` and a
+notehead `x` remain the file-stated equivalent. TAB shows a ghost fret as
+`(5)`, a dead fret as `x`, and offsets a slide line above the string instead
+of drawing it inside the staff line.
 
 `PlaybackTimeline.techniqueEvents` carries the same marks for the Sound
 Engine: `{ id, sourceId, partId, staffNumber, voiceNumber, measureIndex,

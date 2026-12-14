@@ -1101,11 +1101,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
             const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
+            const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
+            const ghostTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "ghost-note");
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
               const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
-              const toneNotehead = harmonic && (statedNotehead === undefined || statedNotehead === "normal") ? "harmonic" : statedNotehead;
-              const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
+              const toneNotehead = harmonic && (statedNotehead === undefined || statedNotehead === "normal")
+                ? "harmonic"
+                : deadTechnique && (statedNotehead === undefined || statedNotehead === "normal") ? "x" : statedNotehead;
+              const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
               const toneGlyph = display === "slash"
                 ? noteheadGlyphFor(base, "slash")
                 : noteheadGlyphFor(base, display === "numbered" ? undefined : toneNotehead);
@@ -1254,28 +1258,34 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               if (technique.type === "start" || technique.type === "stop") {
                 if (GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
               }
-              const label = `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+              const placement = technique.placement ?? "above";
+              const label = `${technique.text ?? GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+              const markY = placement === "below"
+                ? bottomY + (3.6 + techniqueIndex * 1.1) * lineSpacing
+                : topY - (3.6 + techniqueIndex * 1.1) * lineSpacing;
               if (technique.kind === "bend" || technique.kind === "whammy-bar") {
                 const magnitude = Math.max(0.8, Math.min(3, Math.abs(technique.alter ?? 1)));
                 const down = technique.direction === "down" || (technique.alter ?? 0) < 0;
-                const startY = topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
+                const startY = placement === "below"
+                  ? bottomY + (3.4 + techniqueIndex * 1.1) * lineSpacing
+                  : topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
                 marks.push({
                   kind: "technique", pageIndex, value: label, shape: technique.kind === "bend" ? "bend" : "whammy",
-                  x: x + 0.5, y: startY, x2: x + 1.7, y2: startY - (down ? -1 : 1) * magnitude * lineSpacing, placement: "above",
+                  x: x + 0.5, y: startY, x2: x + 2.5, y2: startY - (down ? -1 : 1) * magnitude * lineSpacing, placement,
                 });
                 continue;
               }
               if (technique.kind === "vibrato") {
-                marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", glyphScale: 2.4, x: x + techniqueIndex * 0.9, y: markY, placement });
                 continue;
               }
               if (technique.kind === "tap") {
-                marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", glyphScale: 1.6, x: x + techniqueIndex * 0.9, y: markY, placement });
                 continue;
               }
               marks.push({
                 kind: "technique", pageIndex, value: label,
-                x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above",
+                x: x + techniqueIndex * 0.9, y: markY, placement,
               });
             }
             for (const [fingerIndex, finger] of (event.fingering ?? []).entries()) {
@@ -1536,9 +1546,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         diagnostics.push({ code: "UNMATCHED_GUITAR_TECHNIQUE_START", severity: "warning", message: `${technique.kind} starting at ${model.id} has no matching stop` });
       }
       const x2 = target === undefined ? layout.x + 2 : target.x - 0.4;
-      const y1 = technique.kind === "slide" ? layout.noteheads[0]!.y : Math.min(...layout.noteheads.map((head) => head.y)) - (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
-      const y2 = technique.kind === "slide" ? targetHead?.y ?? y1 : y1;
-      const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : undefined);
+      const placement = technique.placement ?? "above";
+      const slideOffset = technique.kind === "slide" && layout.tablature === true ? 0.55 * lineSpacing : 0;
+      const spanPad = (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
+      const y1 = technique.kind === "slide"
+        ? layout.noteheads[0]!.y - slideOffset
+        : placement === "below"
+          ? Math.max(...layout.noteheads.map((head) => head.y)) + spanPad
+          : Math.min(...layout.noteheads.map((head) => head.y)) - spanPad;
+      const y2 = technique.kind === "slide" ? (targetHead?.y ?? y1) - slideOffset : y1;
+      const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : technique.kind === "palm-mute" ? "P.M." : technique.kind === "let-ring" ? "let ring" : undefined);
       spans.push({
         kind: technique.kind as SpanLayout["kind"],
         ...(spanText === undefined ? {} : { text: spanText }),
@@ -1550,6 +1567,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         x2,
         y2,
         height: technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "tap" ? 1.2 : 0,
+        placement,
         fromSystemIndex: layout.systemIndex,
         toSystemIndex: target?.systemIndex ?? layout.systemIndex,
       });

@@ -18527,11 +18527,13 @@ var MSharingNotationEngine = (() => {
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
               const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
               const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
+              const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
+              const ghostTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "ghost-note");
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
                 const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
-                const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : statedNotehead;
-                const toneParentheses = event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses;
+                const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : deadTechnique && (statedNotehead === void 0 || statedNotehead === "normal") ? "x" : statedNotehead;
+                const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
                 const toneGlyph = display2 === "slash" ? noteheadGlyphFor(base, "slash") : noteheadGlyphFor(base, display2 === "numbered" ? void 0 : toneNotehead);
                 const toneClef = event.kind === "note" ? clefForPitchBasis(clef, event.pitch, event.soundingPitch) : clefForPitchBasis(clef, event.tones[index].pitch, event.tones[index].soundingPitch);
                 const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : display2 === "slash" ? staffTop + 2 * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
@@ -18685,11 +18687,13 @@ var MSharingNotationEngine = (() => {
                 if (technique.type === "start" || technique.type === "stop") {
                   if (GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
                 }
-                const label = `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === void 0 ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+                const placement = technique.placement ?? "above";
+                const label = `${technique.text ?? GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === void 0 ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+                const markY = placement === "below" ? bottomY + (3.6 + techniqueIndex * 1.1) * lineSpacing : topY - (3.6 + techniqueIndex * 1.1) * lineSpacing;
                 if (technique.kind === "bend" || technique.kind === "whammy-bar") {
                   const magnitude = Math.max(0.8, Math.min(3, Math.abs(technique.alter ?? 1)));
                   const down = technique.direction === "down" || (technique.alter ?? 0) < 0;
-                  const startY = topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
+                  const startY = placement === "below" ? bottomY + (3.4 + techniqueIndex * 1.1) * lineSpacing : topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
                   marks.push({
                     kind: "technique",
                     pageIndex,
@@ -18697,18 +18701,18 @@ var MSharingNotationEngine = (() => {
                     shape: technique.kind === "bend" ? "bend" : "whammy",
                     x: x2 + 0.5,
                     y: startY,
-                    x2: x2 + 1.7,
+                    x2: x2 + 2.5,
                     y2: startY - (down ? -1 : 1) * magnitude * lineSpacing,
-                    placement: "above"
+                    placement
                   });
                   continue;
                 }
                 if (technique.kind === "vibrato") {
-                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", x: x2 + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", glyphScale: 2.4, x: x2 + techniqueIndex * 0.9, y: markY, placement });
                   continue;
                 }
                 if (technique.kind === "tap") {
-                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", x: x2 + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above" });
+                  marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", glyphScale: 1.6, x: x2 + techniqueIndex * 0.9, y: markY, placement });
                   continue;
                 }
                 marks.push({
@@ -18716,8 +18720,8 @@ var MSharingNotationEngine = (() => {
                   pageIndex,
                   value: label,
                   x: x2 + techniqueIndex * 0.9,
-                  y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing,
-                  placement: "above"
+                  y: markY,
+                  placement
                 });
               }
               for (const [fingerIndex, finger] of (event.fingering ?? []).entries()) {
@@ -18963,9 +18967,12 @@ var MSharingNotationEngine = (() => {
           diagnostics.push({ code: "UNMATCHED_GUITAR_TECHNIQUE_START", severity: "warning", message: `${technique.kind} starting at ${model.id} has no matching stop` });
         }
         const x2 = target === void 0 ? layout.x + 2 : target.x - 0.4;
-        const y1 = technique.kind === "slide" ? layout.noteheads[0].y : Math.min(...layout.noteheads.map((head) => head.y)) - (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
-        const y2 = technique.kind === "slide" ? targetHead?.y ?? y1 : y1;
-        const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : void 0);
+        const placement = technique.placement ?? "above";
+        const slideOffset = technique.kind === "slide" && layout.tablature === true ? 0.55 * lineSpacing : 0;
+        const spanPad = (technique.kind === "palm-mute" || technique.kind === "let-ring" ? 2.4 : 1.5) * lineSpacing;
+        const y1 = technique.kind === "slide" ? layout.noteheads[0].y - slideOffset : placement === "below" ? Math.max(...layout.noteheads.map((head) => head.y)) + spanPad : Math.min(...layout.noteheads.map((head) => head.y)) - spanPad;
+        const y2 = technique.kind === "slide" ? (targetHead?.y ?? y1) - slideOffset : y1;
+        const spanText = technique.text ?? (technique.kind === "hammer-on" ? "H" : technique.kind === "pull-off" ? "P" : technique.kind === "tap" ? "T" : technique.kind === "slide" ? "sl." : technique.kind === "palm-mute" ? "P.M." : technique.kind === "let-ring" ? "let ring" : void 0);
         spans.push({
           kind: technique.kind,
           ...spanText === void 0 ? {} : { text: spanText },
@@ -18977,6 +18984,7 @@ var MSharingNotationEngine = (() => {
           x2,
           y2,
           height: technique.kind === "hammer-on" || technique.kind === "pull-off" || technique.kind === "tap" ? 1.2 : 0,
+          placement,
           fromSystemIndex: layout.systemIndex,
           toSystemIndex: target?.systemIndex ?? layout.systemIndex
         });
@@ -19885,15 +19893,17 @@ var MSharingNotationEngine = (() => {
         if (span.x2 <= span.x1) continue;
         const label = span.text ?? (span.kind === "hammer-on" ? "H" : span.kind === "pull-off" ? "P" : "T");
         const mid2 = (span.x1 + span.x2) / 2;
-        parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid2)} ${number(Math.min(span.y1, span.y2) - span.height)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-        parts.push(`<text x="${number(mid2)}" y="${number(Math.min(span.y1, span.y2) - span.height - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+        const below = span.placement === "below";
+        const edgeY = below ? Math.max(span.y1, span.y2) + span.height : Math.min(span.y1, span.y2) - span.height;
+        parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid2)} ${number(edgeY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        parts.push(`<text x="${number(mid2)}" y="${number(below ? edgeY + 1 : edgeY - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
         continue;
       }
       if (span.kind === "palm-mute" || span.kind === "let-ring") {
         if (span.x2 <= span.x1) continue;
         parts.push(`<line data-span="${span.kind}" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08" stroke-dasharray="0.35 0.25"/>`);
         const label = span.text ?? (span.kind === "palm-mute" ? "P.M." : "let ring");
-        parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+        parts.push(`<text x="${number(span.x1)}" y="${number(span.placement === "below" ? span.y1 + 1 : span.y1 - 0.3)}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
         continue;
       }
       if (span.kind === "vibrato") {
@@ -19921,12 +19931,13 @@ var MSharingNotationEngine = (() => {
       if (mark.pageIndex !== void 0 && mark.pageIndex !== pageIndex) continue;
       if (mark.shape !== void 0 && mark.x2 !== void 0 && mark.y2 !== void 0) {
         const mid = (mark.x + mark.x2) / 2;
-        const controlY = Math.min(mark.y, mark.y2) - 0.45;
+        const below = mark.placement === "below";
+        const controlY = below ? Math.max(mark.y, mark.y2) + 0.45 : Math.min(mark.y, mark.y2) - 0.45;
         parts.push(`<path data-technique="${mark.shape}" d="M ${number(mark.x)} ${number(mark.y)} Q ${number(mid)} ${number(controlY)} ${number(mark.x2)} ${number(mark.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
         const arrow = mark.y2 <= mark.y ? -1 : 1;
         parts.push(`<path d="M ${number(mark.x2)} ${number(mark.y2)} L ${number(mark.x2 - 0.28)} ${number(mark.y2 + arrow * 0.45)} L ${number(mark.x2 + 0.28)} ${number(mark.y2 + arrow * 0.45)} Z" fill="${escapeXml(ink)}"/>`);
-        if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
-      } else if (mark.glyphName !== void 0) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
+        if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(below ? mark.y2 + 1 : mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+      } else if (mark.glyphName !== void 0) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink, mark.glyphScale ?? 1));
       else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
     }
     for (const lyric of layout.lyrics) {

@@ -2603,3 +2603,49 @@ What the corpus exposed and what was fixed:
 Verification: `npm run verify` passes **385/385** Engine tests, including
 26/26 corpus files. Published browser bundle:
 `notation-engine-public.js?v=9f0245e5d2c9`.
+
+## 2026-12-06 — Guitar technique gallery: all 12 checked one by one
+
+Every `GuitarTechniqueKind` was rendered as its own card in standard notation
+and TAB, then inspected as an image contact sheet rather than only through
+model assertions. The pass covered `bend`, `hammer-on`, `pull-off`, `vibrato`,
+`slide`, `harmonic`, `palm-mute`, `let-ring`, `dead-note`, `ghost-note`, `tap`
+and `whammy-bar`, including above/below placement and bend/whammy direction.
+
+Defects found in the pictures and fixed:
+
+- **Dead and ghost techniques did not shape a normal notehead.** A score that
+  carried only `guitarTechniques: [{ kind: "dead-note" }]` still drew a black
+  head; the X head appeared only when the file separately set
+  `notehead: "x"`. The same was true for ghost parentheses. The layout now
+  derives the X head and the parentheses from the technique when the note
+  states no contradictory notehead. File-stated `notehead` values still win.
+- **A single vibrato or tap mark was almost invisible.** The SMuFL vibrato
+  segment is 0.476 staff spaces tall and the tapping glyph is 1.0; both were
+  drawn at scale 1. They now use `MarkLayout.glyphScale` (2.4 for vibrato,
+  1.6 for tapping), so a mark without a span is readable.
+- **A TAB slide line was drawn inside the string line.** On a same-string
+  slide, `y1` was the notehead's string line, so the line disappeared into the
+  staff. TAB slides now sit 0.55 staff spaces above that string; standard
+  notation still joins the two noteheads.
+- **`GuitarTechnique.placement` was ignored.** Every mark and span was drawn
+  above. `placement: "below"` now mirrors bend/whammy arrows, text marks,
+  vibrato/tap glyphs, palm-mute/let-ring spans, hammer/pull/tap arcs and
+  vibrato waves below the staff; the default stays byte-identical to before.
+  `SpanLayout` carries the placement so the renderer can bend the arc the
+  right way.
+- **Span labels for palm mute and let ring were renderer-only defaults.**
+  `SpanLayout.text` now carries `P.M.` and `let ring`, so host inspection and
+  the SVG agree. A file's own `technique.text` still wins.
+- **Bend and whammy arrows were short.** The arrow is now 2 staff spaces long
+  instead of 1.2, which keeps the interval label clear of the notehead at score
+  size.
+
+Coverage added: `test/guitar-techniques-gallery.test.mjs` has one isolated
+case per span kind, per single mark, dead/ghost in standard and TAB, above and
+below placement, and full MusicXML/MuseScore name maps (all 12 names in each
+reader). Visual checks used a 12-card standard/TAB contact sheet rendered with
+headless Chromium.
+
+Verification: `npm run verify` passes **402/402** Engine tests. Published
+browser bundle: `notation-engine-public.js?v=77048e925397`.
