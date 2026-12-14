@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **427/427** Engine
-tests; published browser bundle `notation-engine-public.js?v=72852e6cf647`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **430/430** Engine
+tests; published browser bundle `notation-engine-public.js?v=9ec2a949097a`.
 
 ## Responsibilities and boundary
 
@@ -76,9 +76,9 @@ round-trip adapter checks.
 - MIDI has no written notation. `midiToScore()` generates a bounded preview;
   original spelling, voices, beaming and full score structure are not
   recovered. This is documented behavior, not an implementation gap.
-- Guitar Pro chord diagrams, alternate endings and some spanner types are not
-  decoded. They are diagnosed or omitted according to
-  [`FORMAT_SUPPORT.md`](FORMAT_SUPPORT.md).
+- Guitar Pro RSE/effects data and some spanner types are not decoded. Chord
+  diagrams, alternate endings and drum notation are read; the remaining losses
+  are listed in [`FORMAT_SUPPORT.md`](FORMAT_SUPPORT.md).
 - PDF/PNG export is a Writer/Web host workflow. Notation supplies page SVG
   only. Writer owns the export plan, print step and PNG rasterization.
 - Editor history and transpose invocation are Writer-owned. Notation has no
@@ -88,6 +88,17 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Guitar Pro drum notation, alternate endings and chord diagrams
+  (2026-12-06).** A percussion track's note value is now read as a General
+  MIDI kit key: `drumDisplayFor()` supplies the written pitch, notehead and
+  stem, the sounding pitch stays the kit key, and the track gets no string
+  setup. Master-bar alternate-ending bitmasks become start/stop repeat-ending
+  barlines. GP3/4/5 chord blocks and GPIF `DiagramCollection` items become
+  chord symbols with the same `ChordFrame` model MusicXML uses, so their
+  diagrams draw through the existing chord-frame renderer. GPIF drum tracks
+  are detected from the instrument reference, name or primary channel.
+  `guitar-pro-reader.test.mjs` covers all three against the corpus files and a
+  GPIF ending fixture.
 - **ABC tuplets and per-voice clef/key (2026-12-06).** `(p:q:r` tuplets now
   carry their ratio into `writtenDuration.tuplet`, scale the onset advance and
   draw the engine's normal bracket/number; `p` alone uses the ABC default `q`.

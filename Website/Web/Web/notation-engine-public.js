@@ -23563,41 +23563,55 @@ var MSharingNotationEngine = (() => {
       r.stringIntByte();
     }
   }
+  function chordFromPositions(name, firstFret, positions, stringCount) {
+    if (name.length === 0) return void 0;
+    const strings = Math.max(1, Math.min(7, stringCount > 0 ? stringCount : positions.length));
+    const frets = positions.slice(0, strings);
+    const frame = chordFrameFromFrets(frets, { strings, ...firstFret > 0 ? { firstFret } : {} });
+    return { name, ...frame === void 0 ? {} : { frame } };
+  }
   function readChord(r, version, stringCount) {
     if (version >= 500) {
       r.skip(17);
-      r.stringByteLength(21);
+      const name2 = r.stringByteLength(21);
       r.skip(4);
-      r.s32();
-      for (let index = 0; index < 7; index += 1) r.s32();
+      const firstFret2 = r.s32();
+      const positions2 = [];
+      for (let index = 0; index < 7; index += 1) positions2.push(r.s32());
       const barres = r.u8();
       for (let index = 0; index < 5; index += 1) r.u8();
       r.skip(26);
       if (barres > 5) r.fail("GP_CHORD_BARRE_INVALID", "Guitar Pro chord declares too many barres");
-      return;
+      return chordFromPositions(name2, firstFret2, positions2, stringCount);
     }
     const format = r.u8();
     if (format !== 0 && version >= 400) {
       r.skip(16);
-      r.stringByteLength(21);
+      const name2 = r.stringByteLength(21);
       r.skip(4);
-      r.s32();
-      for (let index = 0; index < 7; index += 1) r.s32();
+      const firstFret2 = r.s32();
+      const positions2 = [];
+      for (let index = 0; index < 7; index += 1) positions2.push(r.s32());
       r.u8();
       for (let index = 0; index < 5; index += 1) r.u8();
       r.skip(26);
-    } else if (format !== 0) {
-      r.skip(25);
-      r.stringByteLength(34);
-      r.s32();
-      for (let index = 0; index < 6; index += 1) r.s32();
-      r.skip(36);
-    } else {
-      r.stringIntByte();
-      const firstFret = r.s32();
-      const frets = version >= 406 ? 7 : 6;
-      if (firstFret > 0) for (let index = 0; index < Math.min(frets, Math.max(0, stringCount)); index += 1) r.s32();
+      return chordFromPositions(name2, firstFret2, positions2, stringCount);
     }
+    if (format !== 0) {
+      r.skip(25);
+      const name2 = r.stringByteLength(34);
+      const firstFret2 = r.s32();
+      const positions2 = [];
+      for (let index = 0; index < 6; index += 1) positions2.push(r.s32());
+      r.skip(36);
+      return chordFromPositions(name2, firstFret2, positions2, stringCount);
+    }
+    const name = r.stringIntByte();
+    const firstFret = r.s32();
+    const frets = version >= 406 ? 7 : 6;
+    const positions = [];
+    if (firstFret > 0) for (let index = 0; index < Math.min(frets, Math.max(0, stringCount)); index += 1) positions.push(r.s32());
+    return chordFromPositions(name, firstFret, positions, stringCount);
   }
   function readNote(r, version, stringIndex) {
     const flags = r.u8();
@@ -23643,7 +23657,7 @@ var MSharingNotationEngine = (() => {
     if ((flags & 64) !== 0) r.u8();
     const duration = r.s8();
     const tuplet = (flags & 32) !== 0 ? r.u32() : 0;
-    if ((flags & 2) !== 0) readChord(r, version, track.stringCount);
+    const chord = (flags & 2) !== 0 ? readChord(r, version, track.stringCount) : void 0;
     const text = (flags & 4) !== 0 ? r.stringIntUnused() : void 0;
     const whammy = (flags & 8) !== 0 ? readBeatEffects(r, version) : void 0;
     if ((flags & 16) !== 0) readMixTable(r, version);
@@ -23661,7 +23675,8 @@ var MSharingNotationEngine = (() => {
       position: fraction(0, 1),
       writtenDuration: durationFromGp(duration, (flags & 1) !== 0 ? 1 : 0, gpTuplet(tuplet)),
       notes,
-      ...text === void 0 || text.length === 0 ? {} : { text }
+      ...text === void 0 || text.length === 0 ? {} : { text },
+      ...chord === void 0 ? {} : { chord }
     };
   }
   function writtenDurationToFraction2(value) {
@@ -23854,6 +23869,12 @@ var MSharingNotationEngine = (() => {
     };
     return gpFileToResult(file, format, diagnostics, options);
   }
+  function endingNumbers(mask) {
+    if (mask === void 0 || !Number.isInteger(mask) || mask <= 0) return [];
+    const numbers = [];
+    for (let bit = 0; bit < 8; bit += 1) if ((mask & 1 << bit) !== 0) numbers.push(bit + 1);
+    return numbers;
+  }
   function gpFileToResult(file, format, diagnostics, _options) {
     const tracks = file.tracks.length === 0 ? [{ name: "Guitar", stringCount: 6, tunings: DEFAULT_TUNING, capo: 0, fretCount: 24, percussion: false, showTab: true, showStandard: false }] : file.tracks;
     const masterBars = file.masterBars.length === 0 ? [{ time: makeTime(4, 4), key: makeKey(0, "major") }] : file.masterBars;
@@ -23865,14 +23886,13 @@ var MSharingNotationEngine = (() => {
       ...track.channel === void 0 ? {} : { midiChannel: Math.max(1, Math.min(16, track.channel)) }
     }));
     const parts = tracks.map((track, trackIndex) => {
-      if (track.percussion) diagnostics.push({ code: "GP_PERCUSSION_APPROXIMATED", severity: "warning", message: `Track ${trackIndex + 1} is percussion; the bounded reader keeps its written staff instead of a drum kit map` });
       const clef = track.percussion ? makeClef("percussion", 3) : track.showTab && !track.showStandard ? makeClef("TAB", 5) : track.name.toLowerCase().includes("bass") ? makeClef("F", 4) : makeClef("G", 2);
       const tuning = track.tunings.slice(0, Math.max(0, Math.min(track.stringCount, 7))).reverse();
       const tuningPitches = tuning.flatMap((midi) => {
         const pitch2 = midiToPitch3(midi);
         return pitch2 === void 0 ? [] : [pitch2];
       });
-      const stringSetup = tuningPitches.length > 0 ? makeStringSetup({ count: tuningPitches.length, tuning: tuningPitches, ...track.capo > 0 ? { capo: track.capo } : {} }) : void 0;
+      const stringSetup = track.percussion || tuningPitches.length === 0 ? void 0 : makeStringSetup({ count: tuningPitches.length, tuning: tuningPitches, ...track.capo > 0 ? { capo: track.capo } : {} });
       const measures = masterBars.map((masterBar, barIndex) => {
         const gpBar = file.bars[barIndex]?.[trackIndex];
         const voices = (gpBar?.voices ?? [[]]).map((beats, voiceIndex) => {
@@ -23894,7 +23914,19 @@ var MSharingNotationEngine = (() => {
         if (masterBar.repeatStart === true) barlines.push(makeBarline({ location: "left", repeat: { direction: "forward" } }));
         if (masterBar.repeatCount !== void 0) barlines.push(makeBarline({ location: "right", repeat: { direction: "backward", ...masterBar.repeatCount > 0 ? { times: masterBar.repeatCount } : {} } }));
         if (masterBar.doubleBar === true) barlines.push(makeBarline({ location: "right", style: "double" }));
-        if (masterBar.alternateEndings !== void 0 && masterBar.alternateEndings > 0) diagnostics.push({ code: "GP_ALTERNATE_ENDINGS_APPROXIMATED", severity: "warning", message: `Bar ${barIndex + 1} has alternate-ending data that the bounded reader does not map` });
+        const currentEndings = endingNumbers(masterBar.alternateEndings);
+        const previousEndings = endingNumbers(masterBars[barIndex - 1]?.alternateEndings);
+        const nextEndings = endingNumbers(masterBars[barIndex + 1]?.alternateEndings);
+        const starts = currentEndings.filter((number3) => !previousEndings.includes(number3));
+        const stops = currentEndings.filter((number3) => !nextEndings.includes(number3));
+        if (starts.length > 0) barlines.push(makeBarline({ location: "left", endings: starts.map((number3) => ({ number: String(number3), type: "start" })) }));
+        if (stops.length > 0) barlines.push(makeBarline({ location: "right", endings: stops.map((number3) => ({ number: String(number3), type: "stop" })) }));
+        const chordSymbols = (gpBar?.voices ?? []).flatMap((beats, voiceIndex) => beats.flatMap((beat, beatIndex) => beat.chord === void 0 ? [] : [{
+          id: `gp-chord-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}-${beatIndex + 1}`,
+          position: beat.position,
+          value: beat.chord.name,
+          ...beat.chord.frame === void 0 ? {} : { frame: beat.chord.frame }
+        }]));
         return makeMeasure({
           id: `gp-measure-${trackIndex + 1}-${barIndex + 1}`,
           number: String(barIndex + 1),
@@ -23905,7 +23937,8 @@ var MSharingNotationEngine = (() => {
             ...masterBar.tempo === void 0 ? {} : { tempo: makeTempo(masterBar.tempo, 4) }
           }),
           voices,
-          ...barlines.length === 0 ? {} : { barlines }
+          ...barlines.length === 0 ? {} : { barlines },
+          ...chordSymbols.length === 0 ? {} : { chordSymbols }
         });
       });
       return makePart({
@@ -23913,7 +23946,7 @@ var MSharingNotationEngine = (() => {
         name: track.name,
         instrumentId: `gp-instrument-${trackIndex + 1}`,
         ...stringSetup === void 0 ? {} : { stringSetup },
-        staves: [makeStaff({ id: `gp-staff-${trackIndex + 1}`, number: 1, ...track.showTab && !track.showStandard && track.stringCount > 0 ? { lines: track.stringCount } : {}, measures })]
+        staves: [makeStaff({ id: `gp-staff-${trackIndex + 1}`, number: 1, ...!track.percussion && track.showTab && !track.showStandard && track.stringCount > 0 ? { lines: track.stringCount } : {}, measures })]
       });
     });
     const score = makeScore({
@@ -23940,15 +23973,17 @@ var MSharingNotationEngine = (() => {
     const articulations = /* @__PURE__ */ new Set();
     const ornaments = /* @__PURE__ */ new Set();
     for (const note of beat.notes) {
-      const tuning = track.tunings[note.stringIndex] ?? 0;
-      const pitch2 = midiToPitch3(tuning + note.fret + track.capo);
-      if (pitch2 === void 0) continue;
+      const midi = track.percussion ? note.fret : (track.tunings[note.stringIndex] ?? 0) + note.fret + track.capo;
+      const display2 = track.percussion ? drumDisplayFor(midi) : void 0;
+      const pitch2 = display2 === void 0 ? midiToPitch3(midi) : makePitch(display2.step, 0, display2.octave);
+      const soundingPitch = midiToPitch3(midi);
+      if (pitch2 === void 0 || soundingPitch === void 0) continue;
       pitches.push(pitch2);
-      soundingPitches.push(pitch2);
-      toneStrings.push(note.stringIndex + 1);
-      toneFrets.push(note.fret);
-      if (note.notehead !== void 0) toneNoteheads.push(note.notehead);
-      if (note.noteheadParentheses === true) toneNoteheadParentheses.push(true);
+      soundingPitches.push(soundingPitch);
+      toneStrings.push(track.percussion ? void 0 : note.stringIndex + 1);
+      toneFrets.push(track.percussion ? void 0 : note.fret);
+      toneNoteheads.push(display2?.notehead ?? note.notehead);
+      toneNoteheadParentheses.push(note.noteheadParentheses === true ? true : void 0);
       for (const technique of note.guitarTechniques) addTechnique(techniques, technique);
       for (const articulation of note.articulations) articulations.add(articulation);
       for (const ornament of note.ornaments) ornaments.add(ornament);
@@ -23964,6 +23999,7 @@ var MSharingNotationEngine = (() => {
       ...techniques.length === 0 ? {} : { guitarTechniques: techniques }
     };
     if (pitches.length === 1) {
+      const display2 = track.percussion && beat.notes[0] !== void 0 ? drumDisplayFor(beat.notes[0].fret) : void 0;
       return makeNote({
         ...shared,
         pitch: pitches[0],
@@ -23972,7 +24008,8 @@ var MSharingNotationEngine = (() => {
         ...toneStrings[0] === void 0 ? {} : { string: toneStrings[0] },
         ...toneFrets[0] === void 0 ? {} : { fret: toneFrets[0] },
         ...toneNoteheads[0] === void 0 ? {} : { notehead: toneNoteheads[0] },
-        ...toneNoteheadParentheses[0] === true ? { noteheadParentheses: true } : {}
+        ...toneNoteheadParentheses[0] === true ? { noteheadParentheses: true } : {},
+        ...display2?.stem === void 0 ? {} : { stem: display2.stem }
       });
     }
     return makeChord({
@@ -24061,13 +24098,43 @@ var MSharingNotationEngine = (() => {
     }
     return map;
   }
+  function gpifChordMap(container) {
+    const chords = /* @__PURE__ */ new Map();
+    for (const collection of descendants(container, "Property").filter((property) => attribute(property, "name") === "DiagramCollection")) {
+      for (const item of descendants(collection, "Item")) {
+        const id = attribute(item, "id");
+        if (id === void 0) continue;
+        const name = attribute(item, "name") ?? textAtAny(item, ["Name"]) ?? "";
+        if (name.length === 0) continue;
+        const diagram = descendants(item, "Diagram")[0];
+        let frame;
+        if (diagram !== void 0) {
+          const strings = Math.max(1, Math.min(12, numberFromText(attribute(diagram, "stringCount")) ?? 6));
+          const frets = Math.max(1, Math.min(12, numberFromText(attribute(diagram, "fretCount")) ?? 5));
+          const baseFret = numberFromText(attribute(diagram, "baseFret")) ?? 0;
+          const positions = Array.from({ length: strings }, () => null);
+          for (const fretNode of descendants(diagram, "Fret")) {
+            const stringNumber = numberFromText(attribute(fretNode, "string"));
+            const fretNumber = numberFromText(attribute(fretNode, "fret"));
+            if (stringNumber === void 0 || fretNumber === void 0) continue;
+            const index = Math.trunc(stringNumber);
+            if (index >= 0 && index < strings && fretNumber >= 0) positions[index] = Math.trunc(fretNumber);
+          }
+          frame = chordFrameFromFrets(positions.reverse(), { strings, frets, ...baseFret > 0 ? { firstFret: Math.trunc(baseFret) } : {} });
+        }
+        chords.set(id, { name, ...frame === void 0 ? {} : { frame } });
+      }
+    }
+    return chords;
+  }
   function gpifLookup(score) {
     return {
       beats: idMap(child(score, "Beats"), "Beat"),
       voices: idMap(child(score, "Voices"), "Voice"),
       notes: idMap(child(score, "Notes"), "Note"),
       rhythms: idMap(child(score, "Rhythms"), "Rhythm"),
-      bars: idMap(child(score, "Bars"), "Bar")
+      bars: idMap(child(score, "Bars"), "Bar"),
+      chords: gpifChordMap(score)
     };
   }
   function referenceIds(element2, name) {
@@ -24151,12 +24218,15 @@ var MSharingNotationEngine = (() => {
     }) : descendants(beat, "Note");
     const notes = noteElements.map(gpifNote);
     const text = textAtAny(beat, ["Text", "Lyrics"]);
+    const chordRef = textAtAny(beat, ["Chord"]);
+    const chord = chordRef === void 0 ? void 0 : lookup.chords.get(chordRef.trim());
     const writtenDuration = parsedBase === void 0 ? durationFromGp(duration, dots, tuplet) : makeWrittenDuration(parsedBase, { ...dots > 0 ? { dots } : {}, ...tuplet === void 0 ? {} : { tuplet } });
     return {
       position: fraction(0, 1),
       writtenDuration,
       notes,
-      ...text === void 0 || text.length === 0 ? {} : { text }
+      ...text === void 0 || text.length === 0 ? {} : { text },
+      ...chord === void 0 ? {} : { chord }
     };
   }
   function positionBeats(beats) {
@@ -24195,6 +24265,9 @@ var MSharingNotationEngine = (() => {
     const channel = numberFromText(textAtAny(track, ["Channel", "MidiChannel"]));
     const tab = (textAtAny(track, ["DisplayTablature", "Tablature"]) ?? "true").toLowerCase() !== "false";
     const standard = (textAtAny(track, ["DisplayStandard", "StandardNotation"]) ?? "false").toLowerCase() === "true";
+    const instrumentRef = attribute(descendants(track, "Instrument")[0], "ref") ?? "";
+    const primaryChannel = numberFromText(textAtAny(track, ["PrimaryChannel", "MidiChannel", "Channel"]));
+    const percussion = /perc|drum/i.test(instrumentRef) || /perc|drum/i.test(name) || /^(true|yes|1)$/i.test(textAtAny(track, ["Percussion", "IsPercussion"]) ?? "") || primaryChannel === 9;
     const localLookup = gpifLookup(track);
     const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup));
     return {
@@ -24206,9 +24279,9 @@ var MSharingNotationEngine = (() => {
         fretCount: 24,
         ...program === void 0 ? {} : { program },
         ...channel === void 0 ? {} : { channel },
-        percussion: false,
-        showTab: tab,
-        showStandard: standard
+        percussion,
+        showTab: percussion ? false : tab,
+        showStandard: percussion ? true : standard
       },
       bars
     };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { zipSync, strToU8 } from "fflate";
 import { readGuitarPro, readGuitarProPackage, readMusicFile } from "../dist/index.js";
@@ -149,6 +150,52 @@ test("GPX and GP packages read score.gpif", () => {
   assert.ok(event.guitarTechniques.some((entry) => entry.kind === "bend" && entry.alter === 1));
   const asGp = readMusicFile(gpx(), { filename: "song.gp" });
   assert.equal(asGp.format, "gp");
+});
+
+test("GP5 percussion tracks read as drum notation", () => {
+  const result = readGuitarPro(new Uint8Array(readFileSync(new URL("./corpus/guitarpro/percussion-all.gp5", import.meta.url))));
+  assert.equal(result.diagnostics.some((entry) => entry.code === "GP_PERCUSSION_APPROXIMATED"), false);
+  const part = result.score.parts[0];
+  assert.equal(result.score.instruments[0].percussion, true);
+  assert.equal(part.stringSetup, undefined);
+  assert.deepEqual(part.staves[0].measures[0].attributes.clef, { sign: "percussion", line: 3 });
+  const event = part.staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.kind, "note");
+  assert.deepEqual(event.pitch, { step: "C", alter: 0, octave: 6 });
+  assert.equal(event.notehead, "x");
+  assert.equal(event.stem, "up");
+  assert.equal(event.string, undefined);
+  assert.equal(event.fret, undefined);
+  assert.deepEqual(event.soundingPitch, { step: "D", alter: 1, octave: 1 });
+});
+
+test("GP5 and GPX chord diagrams become chord symbols with a frame", () => {
+  const gp5Result = readGuitarPro(new Uint8Array(readFileSync(new URL("./corpus/guitarpro/chords.gp5", import.meta.url))));
+  const gpxResult = readGuitarProPackage(new Uint8Array(readFileSync(new URL("./corpus/guitarpro/chords.gpx", import.meta.url))));
+  for (const [label, result] of [["gp5", gp5Result], ["gpx", gpxResult]]) {
+    const chord = result.score.parts[0].staves[0].measures[0].chordSymbols?.[0];
+    assert.equal(chord?.value, "C", `${label} chord name`);
+    assert.deepEqual(chord?.frame?.notes, [
+      { string: 1, fret: 0 }, { string: 2, fret: 1 }, { string: 3, fret: 0 }, { string: 4, fret: 2 }, { string: 5, fret: 3 },
+    ], `${label} chord frame`);
+  }
+});
+
+test("Guitar Pro alternate endings become repeat ending barlines", () => {
+  const xml = `<?xml version="1.0"?><GPIF><Score><Title>Endings</Title><MasterBars>
+<MasterBar><Time>4/4</Time><Bars>0</Bars><AlternateEndings>1</AlternateEndings></MasterBar>
+<MasterBar><Time>4/4</Time><Bars>0</Bars><AlternateEndings>1</AlternateEndings></MasterBar>
+<MasterBar><Time>4/4</Time><Bars>0</Bars><AlternateEndings>2</AlternateEndings></MasterBar>
+<MasterBar><Time>4/4</Time><Bars>0</Bars><AlternateEndings>2</AlternateEndings></MasterBar>
+</MasterBars><Tracks><Track><Name>Guitar</Name><Staves><Staff><Bars><Bar id="0"><Voices><Voice><Beats>
+<Beat><Duration>4</Duration><Notes><Note><String>0</String><Fret>3</Fret></Note></Notes></Beat>
+</Beats></Voice></Voices></Bar></Bars></Staff></Staves></Track></Tracks></Score></GPIF>`;
+  const result = readGuitarProPackage(zipSync({ "Content/score.gpif": strToU8(xml) }));
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].barlines?.[0].endings, [{ number: "1", type: "start" }]);
+  assert.deepEqual(measures[1].barlines?.[0].endings, [{ number: "1", type: "stop" }]);
+  assert.deepEqual(measures[2].barlines?.[0].endings, [{ number: "2", type: "start" }]);
+  assert.deepEqual(measures[3].barlines?.[0].endings, [{ number: "2", type: "stop" }]);
 });
 
 test("readMusicFile dispatches binary and package Guitar Pro by content", () => {

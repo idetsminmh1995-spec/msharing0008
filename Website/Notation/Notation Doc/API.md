@@ -316,9 +316,8 @@ the containing measure. `hitTestEvent()` returns only a note/chord/rest,
 
 `chordFrameFromFrets()` builds a `<harmony><frame>`-style diagram from fret
 positions (index 0 = string 1, `null` = muted, `0` = open). Chord diagrams
-already render through `renderSvg()` and read from MusicXML `<frame>`;
-Guitar Pro chord blocks remain reader omissions rather than a second diagram
-model.
+already render through `renderSvg()`; MusicXML `<frame>`, Guitar Pro binary
+chord blocks and GPIF `DiagramCollection` all feed this one frame model.
 
 ### Ownership
 
