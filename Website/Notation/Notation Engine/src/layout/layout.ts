@@ -620,8 +620,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0)
     : settings.pageWidth;
   const showPartNames = score.parts.length > 1 || score.parts.some((part) => part.staves.length > 1);
-  const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => singleLineText(part.name ?? "").length * 0.62)) : 0;
-  const partNameGutter = partNameWidth > 0 ? partNameWidth + 1.2 : 0;
+  const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => singleLineText(part.name ?? "").length * 0.8)) : 0;
+  const partNameGutter = partNameWidth > 0 ? partNameWidth + 2 : 0;
   const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
   let group: number[] = [];
   let groupWidth = 0;
@@ -1575,21 +1575,21 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                   ? bottomY + (3.4 + techniqueIndex * 1.1) * lineSpacing
                   : topY - (3.4 + techniqueIndex * 1.1) * lineSpacing;
                 marks.push({
-                  kind: "technique", pageIndex, value: label, shape: technique.kind === "bend" ? "bend" : "whammy",
+                  kind: "technique", pageIndex, sourceId: event.id, value: label, shape: technique.kind === "bend" ? "bend" : "whammy",
                   x: x + 0.5, y: startY, x2: x + 2.5, y2: startY - (down ? -1 : 1) * magnitude * lineSpacing, placement,
                 });
                 continue;
               }
               if (technique.kind === "vibrato") {
-                marks.push({ kind: "technique", pageIndex, value: "", glyphName: "guitarVibratoStroke", glyphScale: 2.4, x: x + techniqueIndex * 0.9, y: markY, placement });
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "", glyphName: "guitarVibratoStroke", glyphScale: 2.4, x: x + techniqueIndex * 0.9, y: markY, placement });
                 continue;
               }
               if (technique.kind === "tap") {
-                marks.push({ kind: "technique", pageIndex, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", glyphScale: 1.6, x: x + techniqueIndex * 0.9, y: markY, placement });
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "", glyphName: technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping", glyphScale: 1.6, x: x + techniqueIndex * 0.9, y: markY, placement });
                 continue;
               }
               marks.push({
-                kind: "technique", pageIndex, value: label,
+                kind: "technique", pageIndex, sourceId: event.id, value: label,
                 x: x + techniqueIndex * 0.9, y: markY, placement,
               });
             }

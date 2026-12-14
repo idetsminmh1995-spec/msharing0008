@@ -22,7 +22,7 @@
     "verify": "npm run typecheck && npm run build && npm run build:browser && npm run test",
     "bravura:metadata": "node scripts/generate-bravura-metadata.mjs",
     "build:browser": "node scripts/build-browser.mjs",
-    "corpus:update": "node test/update-real-score-corpus.mjs",
+    "corpus:update": "node --test test/corpus-semantics.test.mjs && node test/update-real-score-corpus.mjs",
     "release:check": "node scripts/release-check.mjs"
   },
   "devDependencies": {

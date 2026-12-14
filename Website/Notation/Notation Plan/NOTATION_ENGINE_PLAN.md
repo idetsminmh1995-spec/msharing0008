@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 462/462 tests at this update.
+passed 465/465 tests at this update.
 
 ## 1. Decisions
 
@@ -943,6 +943,39 @@ with the full Engine verification.
   move only with those removed symbols.
 - Full Engine verification passes **462/462** tests.
 
+## 5bm. 2026-12-14 Corpus semantics before hashes
+
+- **Root cause:** `test/corpus/expected.json` pinned only counts and SVG/page
+  hashes. A wrong clef, a tie displaced from its noteheads, or a bend value
+  scaled incorrectly could be written back by `npm run corpus:update` and then
+  read as "expected" by the next run, so the hash alone could not prove the
+  picture was right.
+- **Fix:** `test/corpus-semantics.test.mjs` asserts the musical facts directly,
+  and `npm run corpus:update` runs that file before it writes any hash. Every
+  clef symbol must match the
+  staff's effective clef at that measure and sit on the declared line; every
+  system must draw its opening clef and every mid-measure change. Every tie
+  span must join noteheads of the same pitch, start and end on those
+  noteheads' edges when the segment is on their system, keep their heights,
+  and choose the stem-opposite side; every non-TAB tie start must have a
+  span. `guitarpro/bends.gp4` must read `[2, 2, 6]` semitones, and its bend
+  marks must carry those values, their source event IDs and a rising arrow.
+  The hash regression test in `test/real-score-corpus.test.mjs` runs only
+  after those facts hold.
+- **Traceability:** `MarkLayout.sourceId` now names the event that owns a
+  technique mark, so a bend mark can be checked against its parsed technique
+  instead of being matched by x position.
+- **Part-name clearance found by the visual review:** after the line-break fix
+  the page still drew `Singstimme Voice` through the opening clef. The gutter
+  used 0.62 staff spaces per character plus a 1.2-space gap; the measured
+  width of that name at the part-name font size is 13.55 spaces. The estimate
+  is now 0.8 per character plus a 2-space gap. The rendered pages for the
+  Beethoven, Beach and Bantock corpus files were inspected before the corpus
+  hashes were regenerated; 17 entries moved, some page counts grew because the
+  systems are narrower.
+- Regression: the corpus semantic tests and the full Engine verification pass
+  **465/465** tests.
+
 ## 6. Declared-scope coverage and open gaps
 
 The declared Notation-only scope is implemented and has regression coverage,
@@ -994,7 +1027,10 @@ is represented exactly.
   meters use their beat or compound-beat group.
 - The 26-file real-score corpus (8 MuseScore, 8 MusicXML, 10 Guitar Pro) is
   rendered page by page and pinned to expected counts, diagnostics and page
-  SVG hashes by `test/real-score-corpus.test.mjs`.
+  SVG hashes by `test/real-score-corpus.test.mjs`. `test/corpus-semantics.test.mjs`
+  asserts the clef, tie-endpoint and Guitar Pro bend values directly, and the
+  corpus updater runs it first, so a changed hash is not the only evidence that
+  the render is correct.
 
 ### 6.2 Open implementation gaps
 

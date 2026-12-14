@@ -2,4 +2,5 @@
 
 | Record | Scope |
 | --- | --- |
+| [`Notation-Corpus-Semantics-2026-12-14.md`](Notation-Corpus-Semantics-2026-12-14.md) | Corpus clef/tie/bend semantic checks, part-name gutter review and the regenerated expected hashes. |
 | [`Archive/Notation-Engine-Worklog-archive.md`](Archive/Notation-Engine-Worklog-archive.md) | Chronological Notation Engine work log retained for provenance. Current behavior is summarized in [`Website/Notation/Notation Doc/DOC.md`](../Notation/Notation%20Doc/DOC.md). |

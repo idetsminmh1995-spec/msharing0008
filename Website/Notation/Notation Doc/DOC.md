@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **462/462** Engine
-tests; published browser bundle `notation-engine-public.js?v=91005faca25c`.
+**Last verified:** 2026-12-14 — `npm run verify` passes **465/465** Engine
+tests; published browser bundle `notation-engine-public.js?v=0ce4001dd923`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 437 tests
+npm run verify       # typecheck + build + browser bundle + 465 tests
 npm run release:check
 ```
 
@@ -211,8 +211,10 @@ at least one system, a `data-page` root, real path/text ink, and no `NaN`,
 real page. The corpus currently splits into 8 MuseScore, 8 MusicXML and 10
 Guitar Pro files, 26 in total, and every file has one expected entry.
 
-Regenerate intentional changes with `npm run corpus:update`, then review the
-new page hashes before committing. The corpus test is **27/27** green.
+`test/corpus-semantics.test.mjs` also checks the clefs, tie endpoints and
+Guitar Pro bend values directly. Regenerate intentional changes with
+`npm run corpus:update`; it runs that semantic gate before writing any hash,
+then the rendered pages must still be reviewed before committing.
 
 ## 2026-12-06 — Part-group braces and an honest gap list
 
@@ -397,3 +399,28 @@ after the score's first measure. A grand staff's lower staff and every later
 part no longer repeat it. A two-part, two-system test asserts exactly one
 measure-number symbol above the top staff. Corpus symbol counts drop by the
 repeated numbers. Engine verification passes 462/462 tests.
+
+## 2026-12-14 — Corpus semantics checked before hashes
+
+`test/corpus/expected.json` only stored counts and SVG/page hashes, so a wrong
+clef, a tie away from its noteheads, or a mis-scaled bend could be blessed as
+"expected" by the updater. `test/corpus-semantics.test.mjs` now checks the
+musical facts directly, and `npm run corpus:update` runs it before writing a
+hash, so the updater cannot bless a wrong picture:
+
+- Every clef symbol must be the staff's effective clef at that measure and
+  sit on the declared staff line; each system must draw its opening clef and
+  every mid-measure change.
+- Every tie span must join same-pitch noteheads, start and end on their edges
+  when it is on their system, keep their heights, and use the stem-opposite
+  side. Every non-TAB tie start must produce a span.
+- `guitarpro/bends.gp4` must read `[2, 2, 6]` semitones, and the bend marks
+  must carry those values and their source event IDs. `MarkLayout.sourceId`
+  now names the owning event for a technique mark.
+
+The visual review also caught `Singstimme Voice` touching the opening clef
+after the line-break fix. The part-name gutter estimate is now 0.8 staff
+spaces per character plus a 2-space gap; the measured width of that name is
+13.55 spaces. Pages for the Beethoven, Beach and Bantock corpus files were
+rendered and inspected before the 17 affected corpus entries were regenerated.
+Engine verification passes 465/465 tests.

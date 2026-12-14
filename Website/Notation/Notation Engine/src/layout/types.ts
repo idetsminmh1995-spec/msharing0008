@@ -304,6 +304,7 @@ export interface SpanLayout {
 export interface MarkLayout {
   readonly kind: "articulation" | "ornament" | "dynamic" | "fingering" | "technique";
   readonly pageIndex?: number;
+  readonly sourceId?: string;
   readonly value: string;
   readonly x: number;
   readonly y: number;

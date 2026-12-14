@@ -211,6 +211,9 @@ test("a part name with a line break becomes one spaced line", () => {
   const names = result.symbols.filter((symbol) => symbol.kind === "part").map((symbol) => symbol.text);
   assert.deepEqual(names, ["Singstimme Voice", "Piano"]);
   assert.ok(!names.includes("SingstimmeVoice"));
+  const nameSymbol = result.symbols.find((symbol) => symbol.kind === "part" && symbol.text === "Singstimme Voice");
+  assert.ok(nameSymbol !== undefined);
+  assert.ok(result.staves[0].x - nameSymbol.x >= 13.5, "the gutter must clear the measured 13.55-space name");
 });
 
 test("measure numbers are drawn once above the top staff", () => {
