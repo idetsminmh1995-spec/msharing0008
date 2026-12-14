@@ -213,6 +213,34 @@ test("a part name with a line break becomes one spaced line", () => {
   assert.ok(!names.includes("SingstimmeVoice"));
 });
 
+test("measure numbers are drawn once above the top staff", () => {
+  const makePartMeasures = (id, partId) => [
+    makeMeasure({
+      id: `${id}-m1`, number: "1", attributes,
+      voices: [makeVoice({ id: `${id}-v1`, number: 1, events: [makeNote({ id: `${id}-n1`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+    }),
+    makeMeasure({
+      id: `${id}-m2`, number: "2", layoutBreak: "system", attributes,
+      voices: [makeVoice({ id: `${id}-v2`, number: 1, events: [makeNote({ id: `${id}-n2`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+    }),
+  ];
+  const result = layoutScore(makeScore({
+    id: "measure-number-score", title: "Numbers",
+    parts: [
+      makePart({ id: "upper", name: "Voice", staves: [staff("upper-staff", 1, makePartMeasures("upper", "upper"))] }),
+      makePart({ id: "lower", name: "Piano", staves: [staff("lower-staff", 1, makePartMeasures("lower", "lower"))] }),
+    ],
+  }));
+  const numbers = result.symbols.filter((symbol) => symbol.kind === "measureNumber");
+  assert.equal(numbers.length, 1, "one measure number per system, not one per part");
+  assert.equal(numbers[0].partId, "upper");
+  const upperStaff = result.staves.find((staff) => staff.partId === "upper" && staff.systemIndex === numbers[0].systemIndex);
+  const lowerStaff = result.staves.find((staff) => staff.partId === "lower" && staff.systemIndex === numbers[0].systemIndex);
+  assert.ok(upperStaff !== undefined && lowerStaff !== undefined);
+  assert.ok(numbers[0].y < upperStaff.y, "the number sits above the top staff");
+  assert.ok(numbers[0].y < lowerStaff.y);
+});
+
 test("a chord diagram reserves room above the staff and clears the tempo", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

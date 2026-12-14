@@ -18396,7 +18396,7 @@ var MSharingNotationEngine = (() => {
               const partBottom = partStaves.length === 0 ? staffTop : Math.max(...partStaves.map((staff) => staff.y + staff.height));
               symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: singleLineText(entry.partName) });
             }
-            if (positionInSystem === 0 && measureIndex > 0) {
+            if (entry === staffEntries[0] && positionInSystem === 0 && measureIndex > 0) {
               symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
             }
           }

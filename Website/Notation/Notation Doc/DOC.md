@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **461/461** Engine
-tests; published browser bundle `notation-engine-public.js?v=3fe141f325eb`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **462/462** Engine
+tests; published browser bundle `notation-engine-public.js?v=91005faca25c`.
 
 ## Responsibilities and boundary
 
@@ -386,3 +386,14 @@ read; layout applies it to the part-name gutter width and the drawn symbol.
 A part named with a line break now draws `Singstimme Voice`. The two
 Beethoven MusicXML corpus hashes move only with the inserted space. Engine
 verification passes 461/461 tests.
+
+## 2026-12-14 — One measure number per system
+
+Measure numbers were pushed for every staff whose number was 1. In a
+multi-part score every part has a staff 1, so the same number appeared above
+each part, including the lower staves. Only the system's first staff entry now
+draws the measure number, still only at a system's first measure and only
+after the score's first measure. A grand staff's lower staff and every later
+part no longer repeat it. A two-part, two-system test asserts exactly one
+measure-number symbol above the top staff. Corpus symbol counts drop by the
+repeated numbers. Engine verification passes 462/462 tests.

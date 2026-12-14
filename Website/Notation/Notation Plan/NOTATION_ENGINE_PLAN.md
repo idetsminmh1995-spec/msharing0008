@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 461/461 tests at this update.
+passed 462/462 tests at this update.
 
 ## 1. Decisions
 
@@ -926,6 +926,22 @@ with the full Engine verification.
   `Piano` with no `SingstimmeVoice`. The two Beethoven MusicXML corpus hashes
   move only with the inserted space.
 - Full Engine verification passes **461/461** tests.
+
+## 5bl. 2026-12-14 One measure number per system
+
+- **Root cause:** the measure-number symbol was pushed for every staff entry
+  whose `staffNumber` was 1. In a multi-part score every part has a staff 1,
+  so the same measure number was drawn above each part, including the lower
+  staves.
+- **Fix:** only the system's first staff entry (`staffEntries[0]`) draws the
+  measure number, still only at a system's first measure and only after the
+  score's first measure. A grand staff's lower staff and every later part no
+  longer repeat it.
+- Regression: a two-part, two-system score has exactly one measure-number
+  symbol, owned by the top part, above the top staff. Corpus symbol counts
+  drop by the number of repeated numbers; the MusicXML and Guitar Pro hashes
+  move only with those removed symbols.
+- Full Engine verification passes **462/462** tests.
 
 ## 6. Declared-scope coverage and open gaps
 
