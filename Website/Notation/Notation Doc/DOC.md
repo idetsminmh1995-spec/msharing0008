@@ -12,7 +12,7 @@ there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
 **Last verified:** 2026-12-06 — `npm run verify` passes **423/423** Engine
-tests; published browser bundle `notation-engine-public.js?v=a74aa90f5b36`.
+tests; published browser bundle `notation-engine-public.js?v=f4422b86d1d7`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,11 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Slur and tie endpoints reach the noteheads (2026-12-06).** A notehead's
+  `x` is its glyph origin, not its centre, so subtracting half the glyph width
+  pushed a slur's stop a notehead to the left. Both ends now use the glyph's
+  real left/right `bBox` edges with a 0.12-space optical gap. The same
+  correction applies to ties; `engraving-quality.test.mjs` checks the edges.
 - **A secondary beam sits inside the stem (2026-12-06).** Multi-level beams
   were offset away from the noteheads, so the second beam of a dotted eighth
   plus sixteenth sat outside the stem tip. Secondary beams now move toward the

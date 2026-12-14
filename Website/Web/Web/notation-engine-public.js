@@ -17510,8 +17510,11 @@ var MSharingNotationEngine = (() => {
     const height = Math.min(3.6, Math.max(base, base + distance * 0.075 + Math.abs(y2 - y1) * 0.1));
     return below ? -height : height;
   }
-  function noteheadHalfWidth(head) {
-    return Math.max(0.3, (head.bBox.bBoxNE[0] - head.bBox.bBoxSW[0]) / 2);
+  function noteheadLeftEdge(head) {
+    return head.x + head.bBox.bBoxSW[0];
+  }
+  function noteheadRightEdge(head) {
+    return head.x + head.bBox.bBoxNE[0];
   }
   function engravingPaddingForMeasure(staffEntries, measureIndex) {
     let lyricWidth = 0;
@@ -18978,8 +18981,8 @@ var MSharingNotationEngine = (() => {
         const target = eventLayouts.get(next.event.id);
         const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
         if (target !== void 0 && targetHead !== void 0 && !(layout.tablature === true && target.tablature === true)) {
-          const tieX1 = sourceHead.x + noteheadHalfWidth(sourceHead) + 0.12;
-          const tieX2 = targetHead.x - noteheadHalfWidth(targetHead) - 0.12;
+          const tieX1 = noteheadRightEdge(sourceHead) + 0.12;
+          const tieX2 = noteheadLeftEdge(targetHead) - 0.12;
           const below = layout.stem?.direction === "up";
           spans.push({
             kind: "tie",
@@ -19009,8 +19012,8 @@ var MSharingNotationEngine = (() => {
             const targetEdge = below ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5 : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
             const sourceHead = layout.noteheads[0];
             const targetHead = target.noteheads[0];
-            const x1 = layout.x + noteheadHalfWidth(sourceHead) + 0.12;
-            const x2 = target.x - noteheadHalfWidth(targetHead) - 0.12;
+            const x1 = noteheadRightEdge(sourceHead) + 0.12;
+            const x2 = noteheadLeftEdge(targetHead) - 0.12;
             spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
           }
         }

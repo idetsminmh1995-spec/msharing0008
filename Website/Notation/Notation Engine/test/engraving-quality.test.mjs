@@ -383,6 +383,11 @@ const FIXTURES = [
       assert.equal(ties.length, 2);
       assert.equal(ties[0]?.placement, "below");
       assert.ok((ties[0]?.height ?? 0) > 0.8);
+      const source = layout.events.find((event) => event.sourceId === "a")?.noteheads[0];
+      const target = layout.events.find((event) => event.sourceId === "b")?.noteheads[0];
+      assert.ok(source && target && ties[0]);
+      assert.ok(ties[0].x1 > source.x + source.bBox.bBoxNE[0] && ties[0].x1 - (source.x + source.bBox.bBoxNE[0]) < 0.2);
+      assert.ok(ties[0].x2 < target.x + target.bBox.bBoxSW[0] && (target.x + target.bBox.bBoxSW[0]) - ties[0].x2 < 0.2);
       assert.equal(ties[1]?.placement, undefined);
       assert.ok((ties[1]?.height ?? 0) > 0.8);
     },
@@ -395,8 +400,12 @@ const FIXTURES = [
       const first = layout.events.find((event) => event.sourceId === "a");
       const last = layout.events.find((event) => event.sourceId === "b");
       assert.ok(slur && first && last);
-      assert.ok(slur.x1 > first.noteheads[0].x, "slur starts to the right of the first head");
-      assert.ok(slur.x2 < last.noteheads[0].x, "slur ends to the left of the last head");
+      const startHead = first.noteheads[0];
+      const endHead = last.noteheads[0];
+      const startEdge = startHead.x + startHead.bBox.bBoxNE[0];
+      const endEdge = endHead.x + endHead.bBox.bBoxSW[0];
+      assert.ok(slur.x1 > startEdge && slur.x1 - startEdge < 0.2, "slur starts just outside the first head");
+      assert.ok(slur.x2 < endEdge && endEdge - slur.x2 < 0.2, "slur ends just outside the last head, not a notehead away");
     },
   },
   {

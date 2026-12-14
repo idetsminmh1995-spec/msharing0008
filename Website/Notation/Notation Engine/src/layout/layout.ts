@@ -79,8 +79,12 @@ function spanCurveHeight(x1: number, y1: number, x2: number, y2: number, base: n
   return below ? -height : height;
 }
 
-function noteheadHalfWidth(head: NoteheadLayout): number {
-  return Math.max(0.3, (head.bBox.bBoxNE[0] - head.bBox.bBoxSW[0]) / 2);
+function noteheadLeftEdge(head: NoteheadLayout): number {
+  return head.x + head.bBox.bBoxSW[0];
+}
+
+function noteheadRightEdge(head: NoteheadLayout): number {
+  return head.x + head.bBox.bBoxNE[0];
 }
 
 function engravingPaddingForMeasure(staffEntries: readonly StaffEntry[], measureIndex: number): number {
@@ -1571,8 +1575,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const target = eventLayouts.get(next.event.id);
       const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
       if (target !== undefined && targetHead !== undefined && !(layout.tablature === true && target.tablature === true)) {
-        const tieX1 = sourceHead.x + noteheadHalfWidth(sourceHead) + 0.12;
-        const tieX2 = targetHead.x - noteheadHalfWidth(targetHead) - 0.12;
+        const tieX1 = noteheadRightEdge(sourceHead) + 0.12;
+        const tieX2 = noteheadLeftEdge(targetHead) - 0.12;
         const below = layout.stem?.direction === "up";
         spans.push({
           kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId,
@@ -1599,8 +1603,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
           const sourceHead = layout.noteheads[0]!;
           const targetHead = target.noteheads[0]!;
-          const x1 = layout.x + noteheadHalfWidth(sourceHead) + 0.12;
-          const x2 = target.x - noteheadHalfWidth(targetHead) - 0.12;
+          const x1 = noteheadRightEdge(sourceHead) + 0.12;
+          const x2 = noteheadLeftEdge(targetHead) - 0.12;
           spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
