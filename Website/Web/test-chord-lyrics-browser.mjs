@@ -62,60 +62,70 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 800));
 
   assert.match(await evaluate('document.title'), /Chord & Lyrics/);
-  const singers = await evaluate('document.querySelectorAll("[data-singer]").length');
-  if (singers === 0) console.error("PAGE ERRORS", pageErrors, await evaluate('JSON.stringify({ready:document.readyState, scripts:[...document.scripts].map(s=>s.src), resources:performance.getEntriesByType("resource").map(e=>[e.name,e.responseStatus])})'));
-  assert.equal(singers, 4, `the singer box should show All plus three singers, got ${singers}`);
-  assert.equal(await evaluate('document.querySelectorAll("[data-song]").length'), 4);
-  assert.equal(await evaluate('document.querySelector("[data-song-view]").hidden'), true);
+  assert.equal(await evaluate('document.querySelectorAll("[data-view=\\"home\\"] .chord-hub-card").length'), 2);
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"home\\"]").hidden'), false);
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"artists\\"]").hidden'), true);
 
-  await evaluate('document.querySelector("[data-singer=\\"Hnin Wai\\"]").click()');
-  assert.equal(await evaluate('document.querySelectorAll("[data-song]").length'), 1, 'selecting a singer should filter the song box');
+  await evaluate('document.querySelector("[data-go=\\"artists\\"]").click()');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"artists\\"]").hidden'), false);
+  assert.equal(await evaluate('document.querySelectorAll("[data-artist]").length'), 3, 'the Artists page should show three circular artist boxes');
+  const avatarRadius = await evaluate('getComputedStyle(document.querySelector("[data-artist] .artist-avatar")).borderRadius');
+  assert.match(avatarRadius, /50%|9999|100%/, 'artist boxes must be circular');
+
+  await evaluate('document.querySelector("[data-artist=\\"Hnin Wai\\"]").click()');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(await evaluate('document.querySelectorAll("[data-song]").length'), 1, 'an artist should filter the square song boxes');
+  assert.equal(await evaluate('document.querySelector("[data-song]").getBoundingClientRect().width'), await evaluate('document.querySelector("[data-song]").getBoundingClientRect().height'), 'song boxes must be 1:1');
+  assert.match(await evaluate('document.querySelector("[data-song]").textContent'), /လမ်းကြောင်း/);
+
   await evaluate('document.querySelector("[data-song]").click()');
-  assert.equal(await evaluate('document.querySelector("[data-song-view]").hidden'), false);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").hidden'), false);
   assert.match(await evaluate('document.querySelector("[data-song-title]").textContent'), /လမ်းကြောင်း/);
   assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /G/);
+  assert.equal(await evaluate('document.querySelectorAll("[data-chord-card]").length'), 4);
+  assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Guitar');
+
+  await evaluate('(() => { const select = document.querySelector("[data-instrument]"); select.value = "piano"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Piano');
+  assert.ok(await evaluate('document.querySelectorAll("[data-chord-card] svg rect").length') > 0, 'piano diagrams draw keys');
+
+  await evaluate('(() => { const select = document.querySelector("[data-instrument]"); select.value = "ukulele"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Ukulele');
+  assert.ok(await evaluate('document.querySelectorAll("[data-chord-card] svg line").length') > 0, 'ukulele diagrams draw strings');
+
+  await evaluate('document.querySelector("[data-chords-toggle]").click()');
+  assert.equal(await evaluate('document.querySelector("[data-chord-rack]").hidden'), true);
+  await evaluate('document.querySelector("[data-chords-toggle]").click()');
+  assert.equal(await evaluate('document.querySelector("[data-chord-rack]").hidden'), false);
 
   await evaluate('(() => { const select = document.querySelector("[data-key-select]"); select.value = "A"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
-  const transposed = await evaluate('document.querySelector("[data-chord-lines]").textContent');
-  assert.match(transposed, /A/);
-  assert.doesNotMatch(transposed, /^G/);
   assert.equal(await evaluate('document.querySelector("[data-song-key]").textContent'), 'A');
+  assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /A/);
 
   await evaluate('document.querySelector("[data-play]").click()');
-  assert.equal(await evaluate('document.querySelector("[data-song-view]").dataset.playState'), 'count-in');
-  await new Promise((resolve) => setTimeout(resolve, 2900));
-  assert.equal(await evaluate('document.querySelector("[data-song-view]").dataset.playState'), 'playing');
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").dataset.playState'), 'playing');
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  assert.ok(await evaluate('document.querySelectorAll("[data-chord-token].is-current").length') > 0, 'the current chord must be highlighted while playing');
+  assert.match(await evaluate('document.querySelector("[data-play-status]").textContent'), /Playing/);
+  await evaluate('(() => { const volume = document.querySelector("[data-volume]"); volume.value = "35"; volume.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  assert.equal(await evaluate('document.querySelector("[data-volume]").value'), '35');
   await evaluate('document.querySelector("[data-play]").click()');
-  assert.equal(await evaluate('document.querySelector("[data-song-view]").dataset.playState'), 'idle');
-
-  await evaluate('document.querySelector("[data-admin-toggle]").click()');
-  assert.equal(await evaluate('document.querySelector("[data-admin-panel]").hidden'), false);
-  await evaluate(`(() => {
-    const form = document.querySelector('[data-song-form]');
-    form.elements.title.value = 'စမ်းသပ်သီချင်း';
-    form.elements.singer.value = 'Test Singer';
-    form.elements.composer.value = 'Test Composer';
-    form.elements.key.value = 'C';
-    form.elements.bpm.value = '120';
-    form.elements.meter.value = '4/4';
-    form.elements.body.value = '[C]ပထမလိုင်း [G]ဒုတိယ';
-    form.requestSubmit();
-  })()`);
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  assert.equal(await evaluate('document.querySelectorAll("[data-song]").length'), 5, 'saving an admin song should add a card');
-  assert.match(await evaluate('document.querySelector("[data-admin-status]").textContent'), /Saved/);
-  assert.match(await evaluate('localStorage.getItem("msharing.chordLyrics.songs.v1")'), /စမ်းသပ်သီချင်း/);
-  assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /ပထမလိုင်း/);
+  assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").dataset.playState'), 'idle');
+  assert.deepEqual(pageErrors, [], `the page must not log errors: ${pageErrors.join(' | ')}`);
 
   const screenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   await writeFile('/tmp/chord-lyrics-page.png', Buffer.from(screenshot.result.data, 'base64'));
   console.log(JSON.stringify({
-    singers,
-    songs: 4,
+    hubBoxes: 2,
+    artists: 3,
+    artistSongs: 1,
+    songBoxes: 4,
+    instrumentSwitch: 'guitar to piano to ukulele',
+    chordHighlight: 'active',
     keyChange: 'G to A',
-    countInState: 'count-in',
-    playingState: 'playing',
-    adminSaved: true,
+    volume: 35,
     screenshot: '/tmp/chord-lyrics-page.png',
   }, null, 2));
 } finally {

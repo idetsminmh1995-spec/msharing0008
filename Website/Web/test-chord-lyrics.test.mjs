@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildChordTimeline,
   buildMetronomePlan,
+  chordTones,
   createSong,
   defaultSongs,
   filterSongs,
@@ -90,4 +92,31 @@ test('songs persist, filter and import without losing the singer index', () => {
   const imported = importSongs(JSON.stringify({ songs: [{ title: 'New', singer: 'New Singer', composer: 'C', key: 'D', bpm: 88, meter: '4/4', body: '[D]la' }] }));
   assert.equal(imported[0].singer, 'New Singer');
   assert.throws(() => importSongs('{"notSongs":[]}'), /array of songs/);
+});
+
+test('chord tones follow the chord quality and keep a slash bass', () => {
+  assert.deepEqual(chordTones('C').notes, ['C', 'E', 'G']);
+  assert.deepEqual(chordTones('Am7').notes, ['A', 'C', 'E', 'G']);
+  assert.deepEqual(chordTones('Cmaj7').notes, ['C', 'E', 'G', 'B']);
+  assert.deepEqual(chordTones('Bdim').notes, ['B', 'D', 'F']);
+  assert.deepEqual(chordTones('Bdim7', true).notes, ['B', 'D', 'F', 'Ab']);
+  assert.deepEqual(chordTones('C/E').notes, ['C', 'E', 'G']);
+  assert.deepEqual(chordTones('D/F#').notes, ['D', 'F#', 'A']);
+  assert.deepEqual(chordTones('Bb7', true).notes, ['Bb', 'D', 'F', 'Ab']);
+});
+
+test('the chord timeline follows the song bars and transposes its chords', () => {
+  const song = {
+    id: 'timeline', title: 'T', singer: 'S', composer: 'C', key: 'C', bpm: 120, meter: '4/4',
+    body: '[C]one [G]two\nplain line\n[Am]three [F]four',
+  };
+  const timeline = buildChordTimeline(song);
+  assert.deepEqual(timeline.map((entry) => entry.chord), ['C', 'G', 'Am', 'F']);
+  assert.deepEqual(timeline.map((entry) => [entry.lineIndex, entry.segmentIndex, entry.startBeat, entry.durationBeats]), [
+    [0, 0, 0, 2],
+    [0, 1, 2, 2],
+    [2, 0, 4, 2],
+    [2, 1, 6, 2],
+  ]);
+  assert.deepEqual(buildChordTimeline(song, { key: 'D' }).map((entry) => entry.chord), ['D', 'A', 'Bm', 'G']);
 });

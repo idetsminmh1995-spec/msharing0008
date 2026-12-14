@@ -217,3 +217,88 @@ export function buildMetronomePlan({ bpm, meter, countInBars = 1, bars = 1 }) {
   }));
   return { bpm: bpmValue, beatsPerBar, beatSeconds, countInBeats, beats };
 }
+
+const QUALITY_INTERVALS = [
+  [/^(?:m|min|−)?7b5$|^ø7?$/, [0, 3, 6, 10]],
+  [/^(?:dim|°)7$/, [0, 3, 6, 9]],
+  [/^(?:dim|°)$/, [0, 3, 6]],
+  [/^(?:aug|\+)$/, [0, 4, 8]],
+  [/^sus2$/, [0, 2, 7]],
+  [/^(?:sus4|sus)$/, [0, 5, 7]],
+  [/^(?:maj|M|Δ)7$/, [0, 4, 7, 11]],
+  [/^7$/, [0, 4, 7, 10]],
+  [/^(?:m|min|−)7$/, [0, 3, 7, 10]],
+  [/^(?:maj|M|Δ)9$/, [0, 4, 7, 11, 14]],
+  [/^(?:m|min|−)9$/, [0, 3, 7, 10, 14]],
+  [/^9$/, [0, 4, 7, 10, 14]],
+  [/^add9$/, [0, 4, 7, 14]],
+  [/^6$/, [0, 4, 7, 9]],
+  [/^(?:m|min|−)6$/, [0, 3, 7, 9]],
+  [/^(?:m|min|−)$/, [0, 3, 7]],
+  [/^5$/, [0, 7]],
+];
+
+export function chordParts(chord) {
+  const source = String(chord ?? "").trim();
+  const slash = /^(.+)\/([A-G][#b]?)$/.exec(source);
+  const main = slash ? slash[1] : source;
+  const match = /^([A-G][#b]?)(.*)$/.exec(main);
+  if (!match) return null;
+  return { root: match[1], suffix: match[2].trim(), bass: slash ? slash[2] : "" };
+}
+
+function intervalsForQuality(suffix) {
+  const quality = suffix.replace(/[()]/g, "").trim();
+  for (const [pattern, intervals] of QUALITY_INTERVALS) {
+    if (pattern.test(quality)) return intervals;
+  }
+  return [0, 4, 7];
+}
+
+export function chordTones(chord, flat = false) {
+  const parts = chordParts(chord);
+  if (!parts) return { root: "", quality: "", bass: "", notes: [], pitchClasses: [] };
+  const rootPitch = pitchClassOf(parts.root);
+  if (rootPitch === null) return { root: parts.root, quality: parts.suffix, bass: parts.bass, notes: [], pitchClasses: [] };
+  const pitchClasses = intervalsForQuality(parts.suffix).map((interval) => (rootPitch + interval) % 12);
+  if (parts.bass) {
+    const bassPitch = pitchClassOf(parts.bass);
+    if (bassPitch !== null && !pitchClasses.includes(bassPitch)) pitchClasses.push(bassPitch);
+  }
+  return {
+    root: parts.root,
+    quality: parts.suffix,
+    bass: parts.bass,
+    pitchClasses,
+    notes: pitchClasses.map((pitchClass) => spellPitch(pitchClass, flat)),
+  };
+}
+
+export function buildChordTimeline(song, options = {}) {
+  const targetKey = options.key ?? song?.key ?? "C";
+  const shift = keyDistance(song?.key ?? targetKey, targetKey);
+  const flat = prefersFlat(targetKey);
+  const meterMatch = /^(\d{1,2})\//.exec(String(song?.meter ?? "4/4"));
+  const beatsPerBar = Math.max(1, Number(meterMatch?.[1] ?? 4));
+  const timeline = [];
+  let cursor = 0;
+  parseSongBody(song?.body ?? "").forEach((line, lineIndex) => {
+    const chords = line.segments
+      .map((segment, segmentIndex) => ({ ...segment, segmentIndex }))
+      .filter((segment) => segment.chord);
+    if (chords.length === 0) return;
+    const durationBeats = beatsPerBar / chords.length;
+    chords.forEach((segment, index) => {
+      timeline.push({
+        chord: transposeChord(segment.chord, shift, flat),
+        originalChord: segment.chord,
+        lineIndex,
+        segmentIndex: segment.segmentIndex,
+        startBeat: cursor + index * durationBeats,
+        durationBeats,
+      });
+    });
+    cursor += beatsPerBar;
+  });
+  return timeline;
+}

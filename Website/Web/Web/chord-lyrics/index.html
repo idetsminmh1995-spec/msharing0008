@@ -6,9 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <title>Chord &amp; Lyrics — M Sharing</title>
     <link rel="stylesheet" href="../styles.css" />
-    <link rel="stylesheet" href="chord-lyrics.css?v=4ec7db754f91" />
+    <link rel="stylesheet" href="chord-lyrics.css?v=f7ac0c3b8843" />
     <script src="../theme.js" defer></script>
-    <script type="module" src="chord-lyrics.js?v=065256d447d1"></script>
+    <script type="module" src="chord-lyrics.js?v=53f552dadbc9"></script>
   </head>
   <body>
     <header class="site-header">
@@ -39,86 +39,101 @@
     </header>
 
     <main class="chord-page">
-      <section class="chord-hero" aria-labelledby="chord-title">
-        <div>
+      <section class="chord-view" data-view="home" aria-labelledby="chord-title">
+        <header class="chord-hero">
           <p class="eyebrow">Chord &amp; Lyrics</p>
-          <h1 id="chord-title">သီချင်းနှင့် Chord စာသား</h1>
-          <p class="page-description">အဆိုတော်နှင့် သီချင်းကို ရွေးပြီး chord စာသားကို ကြည့်ပါ။ Key ပြောင်းနိုင်ပြီး Metronome နှင့်အတူ လေ့ကျင့်နိုင်ပါတယ်။</p>
+          <h1 id="chord-title">သီချင်းနှင့် Chord</h1>
+          <p class="page-description">အဆိုတော် သို့မဟုတ် သီချင်းကို ရွေးပြီး chord စာသားနှင့် တူရိယာအလိုက် chord ပုံများကို ကြည့်ပါ။</p>
+        </header>
+
+        <div class="chord-hub" aria-label="Chord and lyric library">
+          <button class="chord-hub-card" type="button" data-go="artists">
+            <span class="chord-hub-icon chord-hub-icon--artists" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.8 19.2a6.2 6.2 0 0 1 12.4 0" /></svg>
+            </span>
+            <span class="chord-hub-copy"><strong>Artists</strong><small>အဆိုတော်များကို ကြည့်ရန်</small></span>
+            <span class="chord-hub-count" data-artist-count>0</span>
+          </button>
+          <button class="chord-hub-card" type="button" data-go="songs">
+            <span class="chord-hub-icon chord-hub-icon--songs" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></svg>
+            </span>
+            <span class="chord-hub-copy"><strong>သီချင်းများ</strong><small>သီချင်းအားလုံးကို ကြည့်ရန်</small></span>
+            <span class="chord-hub-count" data-song-count>0</span>
+          </button>
         </div>
-        <button class="admin-toggle" type="button" data-admin-toggle aria-expanded="false">Admin</button>
       </section>
 
-      <section class="library-grid" aria-label="Chord and lyric library">
-        <section class="library-box" aria-labelledby="singers-title">
-          <div class="library-heading">
-            <div><p class="library-kicker">Browse</p><h2 id="singers-title">အဆိုတော်</h2></div>
-            <span class="library-count" data-singer-count>0</span>
-          </div>
-          <div class="singer-list" data-singer-list></div>
-        </section>
-        <section class="library-box" aria-labelledby="songs-title">
-          <div class="library-heading">
-            <div><p class="library-kicker">Library</p><h2 id="songs-title">သီချင်းများ</h2></div>
-            <span class="library-count" data-song-count>0</span>
-          </div>
-          <div class="song-list" data-song-list></div>
-        </section>
+      <section class="chord-view" data-view="artists" hidden aria-labelledby="artists-title">
+        <header class="view-head">
+          <button class="back-button" type="button" data-back="home" aria-label="Back to Chord & Lyrics">←</button>
+          <div><p class="eyebrow">Artists</p><h1 id="artists-title">အဆိုတော်များ</h1></div>
+        </header>
+        <div class="artist-grid" data-artist-grid></div>
       </section>
 
-      <section class="song-view" data-song-view hidden aria-labelledby="song-title">
+      <section class="chord-view" data-view="songs" hidden aria-labelledby="songs-title">
+        <header class="view-head">
+          <button class="back-button" type="button" data-back="home" aria-label="Back to Chord & Lyrics">←</button>
+          <div><p class="eyebrow">Songs</p><h1 id="songs-title" data-songs-title>သီချင်းများ</h1><p class="view-subtitle" data-songs-subtitle></p></div>
+        </header>
+        <div class="song-grid" data-song-grid></div>
+      </section>
+
+      <section class="chord-view song-view" data-view="song" hidden aria-labelledby="song-title">
+        <header class="view-head song-view-head">
+          <button class="back-button" type="button" data-back="songs" aria-label="Back to songs">←</button>
+          <div class="song-title-block">
+            <p class="song-singer" data-song-singer></p>
+            <h1 id="song-title" data-song-title></h1>
+            <p class="song-credit" data-song-credit></p>
+          </div>
+          <div class="song-meta" aria-label="Song details">
+            <span><small>KEY</small><strong data-song-key></strong></span>
+            <span><small>BPM</small><strong data-song-bpm></strong></span>
+            <span><small>TIME</small><strong data-song-meter></strong></span>
+          </div>
+        </header>
+
+        <div class="song-key-row">
+          <label class="key-change">Key
+            <select data-key-select aria-label="Change song key"></select>
+          </label>
+          <button class="secondary-button" type="button" data-key-reset>Original</button>
+        </div>
+
         <article class="song-sheet">
-          <header class="song-sheet-head">
-            <div class="song-title-block">
-              <p class="song-singer" data-song-singer></p>
-              <h2 id="song-title" data-song-title></h2>
-              <p class="song-credit" data-song-credit></p>
-            </div>
-            <div class="song-meta" aria-label="Song details">
-              <span><small>KEY</small><strong data-song-key></strong></span>
-              <span><small>BPM</small><strong data-song-bpm></strong></span>
-              <span><small>TIME</small><strong data-song-meter></strong></span>
-            </div>
-          </header>
-
-          <div class="song-transport">
-            <button class="play-button" type="button" data-play>Play</button>
-            <span class="play-status" data-play-status role="status">Ready</span>
-            <label class="key-change">Key Change
-              <select data-key-select aria-label="Change song key"></select>
-            </label>
-            <button class="secondary-button" type="button" data-key-reset>Original</button>
-          </div>
-
           <div class="chord-lines" data-chord-lines aria-label="Chord and lyric sheet"></div>
         </article>
-      </section>
 
-      <section class="admin-panel" data-admin-panel hidden aria-labelledby="admin-title">
-        <div class="admin-heading">
-          <div><p class="library-kicker">Admin</p><h2 id="admin-title">Chord &amp; Lyrics တင်ရန်</h2></div>
-          <p class="admin-note">ဤစာမျက်နှာတွင် သိမ်းထားသော data သည် ဤ browser တွင်သာ ရှိပါသည်။</p>
-        </div>
-        <form class="song-form" data-song-form>
-          <label>သီချင်းခေါင်းစဉ်<input name="title" required autocomplete="off" /></label>
-          <label>အဆိုတော်<input name="singer" required autocomplete="off" list="singer-options" /><datalist id="singer-options" data-singer-options></datalist></label>
-          <label>တေးရေး<input name="composer" required autocomplete="off" /></label>
-          <label>Key<select name="key" data-form-key></select></label>
-          <label>BPM<input name="bpm" type="number" min="20" max="300" value="90" required /></label>
-          <label>Time signature<select name="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option><option>5/4</option><option>7/8</option></select></label>
-          <label class="wide-field">Chord နှင့် စာသား
-            <textarea name="body" rows="10" required placeholder="[C]စာသား [G]စာသား&#10;[Am]စာသား [F]စာသား"></textarea>
+        <section class="chord-rack" data-chord-rack aria-labelledby="chord-rack-title">
+          <header class="chord-rack-head">
+            <div><p class="eyebrow">Chords</p><h2 id="chord-rack-title">တူရိယာအလိုက် Chord များ</h2></div>
+            <span class="chord-rack-instrument" data-rack-instrument>Guitar</span>
+          </header>
+          <div class="chord-card-grid" data-chord-cards></div>
+        </section>
+
+        <div class="song-bottom-bar" data-bottom-bar>
+          <button class="play-button" type="button" data-play>Play</button>
+          <span class="play-status" data-play-status role="status">Ready</span>
+          <label class="volume-control">Volume
+            <input type="range" min="0" max="100" value="72" data-volume aria-label="Playback volume" />
           </label>
-          <p class="form-hint">Chord ကို စာသားရှေ့တွင် [C], [Am7], [F#m] ကဲ့သို့ ထည့်ပါ။ Slash chord ကို [C/E] ကဲ့သို့ ရေးနိုင်ပါသည်။</p>
-          <div class="form-actions">
-            <button class="primary-button" type="submit" data-save-song>Save song</button>
-            <button class="secondary-button" type="button" data-new-song>New song</button>
-            <button class="secondary-button" type="button" data-export-songs>Export JSON</button>
-            <label class="secondary-button file-button">Import JSON<input type="file" accept=".json,application/json" data-import-songs /></label>
-            <button class="secondary-button" type="button" data-restore-demos>Restore demos</button>
-          </div>
-          <p class="admin-status" data-admin-status role="status"></p>
-        </form>
-        <div class="admin-list" data-admin-list></div>
+          <button class="chord-toggle" type="button" data-chords-toggle aria-pressed="true" aria-label="Show chord diagrams" title="Chord diagrams">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="10" cy="18" r="1.6" /></svg>
+            <span>Chords</span>
+          </button>
+          <label class="instrument-control">Instrument
+            <select data-instrument aria-label="Choose chord instrument">
+              <option value="guitar">Guitar</option>
+              <option value="piano">Piano</option>
+              <option value="bass">Bass</option>
+              <option value="ukulele">Ukulele</option>
+              <option value="violin">Violin</option>
+            </select>
+          </label>
+        </div>
       </section>
     </main>
 

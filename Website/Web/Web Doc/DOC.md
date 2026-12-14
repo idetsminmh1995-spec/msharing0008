@@ -2520,3 +2520,39 @@ Cache keys: `notation-editor.js?v=22c2ed87673f`,
 `writer-score-adapter.js?v=f0a662080e88`,
 `writer-history.js?v=4d81ca8c29d3`,
 `writer-output.js?v=a15a52ed52e3`.
+
+## 2026-12-14 — Chord & Lyrics hub, song page and instrument chord rack
+
+The Chord & Lyrics landing page now has exactly two boxes: **Artists** and
+**သီချင်းများ**. The page is hash-routed (`#/artists`, `#/songs`,
+`#/artist/<name>`, `#/song/<id>`), so the browser Back button and a direct
+song link both work.
+
+- **Artists** opens circular artist boxes, each showing the artist's initial
+  and song count. Choosing an artist opens that artist's songs.
+- **သီချင်းများ** opens 1:1 square song boxes. Each box shows the title,
+  artist, key, BPM and time signature.
+- A song box opens the song page. Its bottom bar carries Play/Stop, playback
+  status, a volume slider, the Chords toggle and the instrument selector.
+- Playback is a small Web Audio chord synth. Each line is one bar; its chord
+  tokens share the bar equally. The active chord token turns solid accent,
+  and the matching chord card is outlined while it sounds.
+- The Chords rack draws the selected instrument: guitar and ukulele use known
+  shapes with a generated fallback, bass uses the four-string neck, piano
+  highlights the chord keys and violin shows the chord tones on its strings.
+- Key change still transposes every chord and the chord rack. The Original
+  button restores the song key.
+
+Verification:
+
+- `node --test Website/Web/test-chord-lyrics.test.mjs` — **8/8** pass,
+  including `chordTones()` qualities and the bar-based `buildChordTimeline()`.
+- `node Website/Web/test-chord-lyrics-browser.mjs` — Chromium pass: two hub
+  boxes, three circular artists, one artist song, four 1:1 song boxes,
+  guitar → piano → ukulele diagram changes, chord toggle, key change G → A,
+  active chord highlight while playing, volume set to 35, and no page errors.
+  Screenshot: `/tmp/chord-lyrics-page.png`.
+
+Cache keys: `chord-lyrics.css?v=f7ac0c3b8843`,
+`chord-lyrics.js?v=53f552dadbc9`,
+`chord-lyrics-core.js?v=101ebe883f93`.
