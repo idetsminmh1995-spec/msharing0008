@@ -624,6 +624,52 @@ test("drum voices beam separately and a quarter-note kick never joins an eighth-
   }
 });
 
+test("a higher voice rest clears a whole-note chord", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [
+      makeVoice({ id: "v1", number: 1, events: [makeChord({
+        id: "c1", position: fraction(0, 4), writtenDuration: makeWrittenDuration(1),
+        pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)],
+      })] }),
+      makeVoice({ id: "v2", number: 2, events: [makeRest({ id: "r1", position: fraction(0, 4), writtenDuration: quarter })] }),
+    ],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const chord = result.events.find((event) => event.kind === "chord");
+  const rest = result.events.find((event) => event.kind === "rest");
+  assert.ok(chord !== undefined && rest !== undefined);
+  assert.ok(rest.x - chord.x >= 1.8, "the rest clears the whole-notehead width, not the old fixed 1.35");
+});
+
+test("a percussion rest moves clear of a simultaneous drum note", () => {
+  const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4) });
+  const build = (restVoice, noteVoice) => {
+    const measure = makeMeasure({
+      id: "m1", number: "1", attributes: percussionAttributes,
+      voices: [
+        makeVoice({ id: `v${restVoice}`, number: restVoice, events: [makeRest({ id: "r1", position: fraction(0, 4), writtenDuration: quarter })] }),
+        makeVoice({ id: `v${noteVoice}`, number: noteVoice, events: [makeNote({
+          id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4), stem: "down",
+        })] }),
+      ].sort((left, right) => left.number - right.number),
+    });
+    return layoutScore(makeScore({ id: `drum-rest-${restVoice}`, parts: [makePart({
+      id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))],
+    })] }));
+  };
+  const restBelow = build(1, 2);
+  const restBelowRest = restBelow.events.find((event) => event.kind === "rest");
+  const restBelowNote = restBelow.events.find((event) => event.kind !== "rest");
+  assert.ok(restBelowRest !== undefined && restBelowNote !== undefined);
+  assert.ok(restBelowRest.x < restBelowNote.x - 1.2, "a voice-1 rest moves left of the drum note");
+  const restAbove = build(2, 1);
+  const restAboveRest = restAbove.events.find((event) => event.kind === "rest");
+  const restAboveNote = restAbove.events.find((event) => event.kind !== "rest");
+  assert.ok(restAboveRest !== undefined && restAboveNote !== undefined);
+  assert.ok(restAboveRest.x > restAboveNote.x + 1.2, "a voice-2 rest moves right of the drum note");
+});
+
 test("sixteenth-note drum runs beam in four-note groups per voice", () => {
   const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4) });
   const hats = Array.from({ length: 16 }, (_, index) => makeNote({

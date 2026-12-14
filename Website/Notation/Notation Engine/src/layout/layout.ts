@@ -1208,16 +1208,49 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventLayouts.set(restId, restLayout);
           }
         }
+        const eventRightExtent = (event: ScoreEvent, display: StaffDisplay | undefined): number => {
+          const base = event.writtenDuration.base;
+          if (event.kind === "rest") return metrics(restGlyph(base)).bBox.bBoxNE[0];
+          if (display === "tab") return 1.6;
+          if (display === "slash" || display === "numbered") return 1.2;
+          const glyphs = event.kind === "note"
+            ? [noteheadGlyphFor(base, event.notehead)]
+            : event.tones.map((tone) => noteheadGlyphFor(base, tone.notehead));
+          if (glyphs.length === 0) return 1.2;
+          let right = Math.max(...glyphs.map((glyph) => metrics(glyph).bBox.bBoxNE[0]));
+          const dots = event.writtenDuration.dots ?? 0;
+          if (dots > 0) {
+            const head = metrics(glyphs[0]!);
+            right = Math.max(right, head.advanceWidth + 0.4 + (dots - 1) * 0.5 + metrics("augmentationDot").bBox.bBoxNE[0]);
+          }
+          return right;
+        };
         const voicePositions = new Map<string, Set<number>>();
         const voiceRanks = new Map<number, number>();
         [...measure.voices].sort((left, right) => left.number - right.number).forEach((voice, index) => voiceRanks.set(voice.number, index));
+        const voiceWidths = new Map<string, Map<number, number>>();
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             const key = fractionKey(event.position);
             const voices = voicePositions.get(key) ?? new Set<number>();
             voices.add(voice.number);
             voicePositions.set(key, voices);
+            const widths = voiceWidths.get(key) ?? new Map<number, number>();
+            widths.set(voice.number, Math.max(widths.get(voice.number) ?? 0, eventRightExtent(event, entry.display)));
+            voiceWidths.set(key, widths);
           }
+        }
+        const voiceOffsets = new Map<string, Map<number, number>>();
+        for (const [key, widths] of voiceWidths) {
+          const ordered = [...widths.entries()].sort((left, right) => left[0] - right[0]);
+          const offsets = new Map<number, number>();
+          let cursor = 0;
+          for (const [index, [voiceNumber, width]] of ordered.entries()) {
+            const offset = index === 0 ? 0 : Math.max(cursor + 0.17, index * 1.35);
+            offsets.set(voiceNumber, offset);
+            cursor = offset + width;
+          }
+          voiceOffsets.set(key, offsets);
         }
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
@@ -1226,10 +1259,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
             if (event.grace === true) graceOffset += 1;
             else graceOffset = 0;
-            const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
+            const onsetKey = fractionKey(event.position);
+            const voicesAtOnset = voicePositions.get(onsetKey)?.size ?? 1;
             const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
             const voiceRank = voiceRanks.get(voice.number) ?? 0;
-            const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 1.35 * lineSpacing : 0;
+            const computedOffset = (voiceOffsets.get(onsetKey)?.get(voice.number) ?? 0) * lineSpacing;
+            const voiceOffset = voicesAtOnset <= 1
+              ? 0
+              : entry.percussion
+                ? event.kind === "rest" ? (voiceRank === 0 ? -1.35 * lineSpacing : computedOffset) : 0
+                : computedOffset;
             const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
             const base = event.writtenDuration.base;
             const eventId = event.id;

@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 450/450 tests at this update.
+passed 452/452 tests at this update.
 
 ## 1. Decisions
 
@@ -766,7 +766,7 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **450/450** tests; corpus render hashes
+- Full Engine verification passes **452/452** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
 
 ## 5bd. 2026-12-14 Guitar Pro bend and whammy units
@@ -779,7 +779,7 @@ with the full Engine verification.
   a raw 300 bend reads as 6.
 - Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
   whammy block with raw 100 reads `alter: 2`.
-- Full Engine verification passes **450/450** tests; the corpus SVG hash
+- Full Engine verification passes **452/452** tests; the corpus SVG hash
   changed because the bend label now shows semitones instead of the raw
   scaled value (geometry metrics unchanged).
 
@@ -796,7 +796,7 @@ with the full Engine verification.
   staff's systems may pack fewer measures per system than before.
 - Regression: a two-staff single part draws exactly one "Piano" symbol at the
   staff-group midpoint and starts its staves after the name gutter.
-- Full Engine verification passes **450/450** tests; corpus render hashes
+- Full Engine verification passes **452/452** tests; corpus render hashes
   were regenerated (metrics unchanged, only the part-name y moved).
 
 ## 5bf. 2026-12-14 Chord diagram vertical stack
@@ -820,7 +820,7 @@ with the full Engine verification.
   the frame inside the 4-unit page margin, the chord above the tempo, and the
   tempo above a C8 note. The GP5/GPX chord corpus hashes changed only because
   the diagram moved; metrics are unchanged.
-- Full Engine verification passes **450/450** tests.
+- Full Engine verification passes **452/452** tests.
 
 ## 5bg. 2026-12-14 TAB chord fret numbers
 
@@ -838,7 +838,27 @@ with the full Engine verification.
   backing is at most one staff space tall, and every backing precedes every
   fret text. The Guitar Pro TAB corpus hashes changed only from the smaller
   chord digits; metrics are unchanged.
-- Full Engine verification passes **450/450** tests.
+- Full Engine verification passes **452/452** tests.
+
+## 5bh. 2026-12-14 Multi-voice rest and note collision
+
+- **Root cause:** voice collision used a fixed 1.35-space offset. That is
+  enough for a 1.18-space notehead but not for a whole notehead (1.688) or a
+  dotted whole note. A voice-2 rest therefore landed inside a voice-1 whole
+  chord. Percussion skipped the offset entirely, so a rest and a drum note at
+  the same onset sat on the same x.
+- **Fix:** each voice's right edge at an onset is measured from the glyphs it
+  actually draws: rest glyph width, the widest notehead, and the augmentation
+  dot when present. Higher voices are placed after the lower voice's right
+  edge plus a 0.17-space gap, keeping the old 1.35-space minimum so ordinary
+  noteheads do not move. Percussion keeps drum noteheads on their x, but a
+  rest moves: voice 1 left of the drum note, higher voices right of it.
+- Regression: a voice-2 rest clears a voice-1 whole chord by at least 1.8
+  spaces, and a percussion rest sits on either side of a simultaneous drum
+  note without moving the note. The corpus rest/note overlap scan is empty;
+  the affected MuseScore, MusicXML and Guitar Pro hashes changed only with
+  the moved rests.
+- Full Engine verification passes **452/452** tests.
 
 ## 6. Declared-scope coverage and open gaps
 

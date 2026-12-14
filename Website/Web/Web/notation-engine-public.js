@@ -18620,16 +18620,47 @@ var MSharingNotationEngine = (() => {
               eventLayouts.set(restId, restLayout);
             }
           }
+          const eventRightExtent = (event, display2) => {
+            const base = event.writtenDuration.base;
+            if (event.kind === "rest") return metrics(restGlyph(base)).bBox.bBoxNE[0];
+            if (display2 === "tab") return 1.6;
+            if (display2 === "slash" || display2 === "numbered") return 1.2;
+            const glyphs = event.kind === "note" ? [noteheadGlyphFor(base, event.notehead)] : event.tones.map((tone) => noteheadGlyphFor(base, tone.notehead));
+            if (glyphs.length === 0) return 1.2;
+            let right = Math.max(...glyphs.map((glyph2) => metrics(glyph2).bBox.bBoxNE[0]));
+            const dots = event.writtenDuration.dots ?? 0;
+            if (dots > 0) {
+              const head = metrics(glyphs[0]);
+              right = Math.max(right, head.advanceWidth + 0.4 + (dots - 1) * 0.5 + metrics("augmentationDot").bBox.bBoxNE[0]);
+            }
+            return right;
+          };
           const voicePositions = /* @__PURE__ */ new Map();
           const voiceRanks = /* @__PURE__ */ new Map();
           [...measure.voices].sort((left, right) => left.number - right.number).forEach((voice, index) => voiceRanks.set(voice.number, index));
+          const voiceWidths = /* @__PURE__ */ new Map();
           for (const voice of measure.voices) {
             for (const event of voice.events) {
               const key2 = fractionKey(event.position);
               const voices = voicePositions.get(key2) ?? /* @__PURE__ */ new Set();
               voices.add(voice.number);
               voicePositions.set(key2, voices);
+              const widths = voiceWidths.get(key2) ?? /* @__PURE__ */ new Map();
+              widths.set(voice.number, Math.max(widths.get(voice.number) ?? 0, eventRightExtent(event, entry.display)));
+              voiceWidths.set(key2, widths);
             }
+          }
+          const voiceOffsets = /* @__PURE__ */ new Map();
+          for (const [key2, widths] of voiceWidths) {
+            const ordered = [...widths.entries()].sort((left, right) => left[0] - right[0]);
+            const offsets = /* @__PURE__ */ new Map();
+            let cursor = 0;
+            for (const [index, [voiceNumber, width2]] of ordered.entries()) {
+              const offset = index === 0 ? 0 : Math.max(cursor + 0.17, index * 1.35);
+              offsets.set(voiceNumber, offset);
+              cursor = offset + width2;
+            }
+            voiceOffsets.set(key2, offsets);
           }
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
@@ -18638,10 +18669,12 @@ var MSharingNotationEngine = (() => {
               const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
               if (event.grace === true) graceOffset += 1;
               else graceOffset = 0;
-              const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
+              const onsetKey = fractionKey(event.position);
+              const voicesAtOnset = voicePositions.get(onsetKey)?.size ?? 1;
               const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
               const voiceRank = voiceRanks.get(voice.number) ?? 0;
-              const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 1.35 * lineSpacing : 0;
+              const computedOffset = (voiceOffsets.get(onsetKey)?.get(voice.number) ?? 0) * lineSpacing;
+              const voiceOffset = voicesAtOnset <= 1 ? 0 : entry.percussion ? event.kind === "rest" ? voiceRank === 0 ? -1.35 * lineSpacing : computedOffset : 0 : computedOffset;
               const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;

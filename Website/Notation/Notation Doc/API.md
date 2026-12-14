@@ -140,7 +140,7 @@ layoutScore(score, options?): LayoutResult
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams` — one beam per group, with a limited slope (`y1`/`y2` differ when the notes differ in height); a multi-level beam's `segments` carry their own `y1`/`y2` so secondary beams follow the same slope; every stem stops at its own notehead (or chord edge), including a cross-staff beam, so an upper-staff stem never runs into the lower staff
 - `marks`, `lyrics` — text bands are reserved separately for dynamics and lyrics below/above the staff, so a dynamic and a lyric do not share a baseline; multiple articulations stack by 1.2 staff spaces, and an above lyric clears an above ornament
-- accidental columns, long lyrics, many accidentals and attached dynamics add local horizontal padding to their onset, so dense engraving keeps glyph and text boxes apart; two voices at one onset are offset by 1.35 staff spaces, clear of the 1.18-space Bravura notehead
+- accidental columns, long lyrics, many accidentals and attached dynamics add local horizontal padding to their onset, so dense engraving keeps glyph and text boxes apart; two voices at one onset are offset by the lower voice's measured glyph width plus 0.17 staff spaces, with a 1.35-space minimum, so a whole notehead or dotted note widens the gap instead of letting a rest sit inside it
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
 - `symbols` also carries header metadata (`title`, `subtitle`, `lyricist`,
   `composer`, `copyright`) and measure numbers
@@ -152,8 +152,9 @@ Systems justify to the page width, and an explicit `Measure.layoutBreak`
 `Measure.multiMeasureRest` measure gets a wider slot and is rendered as an
 H-bar with its count. Grand staves draw one brace per system;
 part names, measure numbers and multi-page page numbers are symbols. Voices
-that share an onset are separated horizontally, and voice 1/3 stems point up
-while voice 2/4 stems point down. Horizontal spacing is duration-weighted
+that share an onset are separated horizontally; in percussion a rest moves
+clear of the drum notehead while the drum notehead keeps its x. Voice 1/3
+stems point up while voice 2/4 stems point down. Horizontal spacing is duration-weighted
 (interval length raised to 0.6 and normalised), so short values receive more
 room than linear time. Articulations sit on the notehead side of the stem,
 with above/below Bravura glyphs. The drawn articulation family covers
