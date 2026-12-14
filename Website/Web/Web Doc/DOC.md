@@ -2534,8 +2534,9 @@ song link both work.
   artist, key, BPM and time signature.
 - A song box opens the song page. Its bottom bar carries Play/Stop, playback
   status, a volume slider, the Chords toggle and the instrument selector.
-  The bar replaces the site footer at the bottom of the song page and spans
-  the full page width; the old footer is hidden on the song page.
+  The bar replaces the site footer on the song page: it is fixed to the
+  bottom edge, spans the full page width and uses the footer height. The
+  old footer is hidden while a song is open.
 - Playback is a small Web Audio chord synth. Each line is one bar; its chord
   tokens share the bar equally. The active chord token turns solid accent,
   and the matching chord card is outlined while it sounds.
@@ -2555,6 +2556,6 @@ Verification:
   active chord highlight while playing, volume set to 35, and no page errors.
   Screenshot: `/tmp/chord-lyrics-page.png`.
 
-Cache keys: `chord-lyrics.css?v=ac107da9fbfc`,
+Cache keys: `chord-lyrics.css?v=83a6682396b9`,
 `chord-lyrics.js?v=746aac84323d`,
 `chord-lyrics-core.js?v=101ebe883f93`.

@@ -6,8 +6,9 @@
 - Artists opens circular artist boxes. Choosing one shows that artist's songs.
 - Songs opens 1:1 square song boxes.
 - A song opens its own view with a full-width bottom bar in the footer
-  position: Play/Stop, status, volume, Chords toggle and instrument
-  selector. The old footer is hidden on the song page.
+  position: fixed to the bottom edge at the footer height, with Play/Stop,
+  status, volume, Chords toggle and instrument selector. The old footer is
+  hidden on the song page.
 - The chord rack changes with the instrument: guitar/ukulele fretboards,
   bass neck, piano keyboard and violin string tones.
 - Playback uses Web Audio chord tones on a bar-based timeline. The chord
@@ -29,6 +30,6 @@
 - Browser: two hub boxes, three artists, one artist song, four 1:1 songs,
   guitar → piano → ukulele, chord toggle, key G → A, active highlight,
   volume 35, no page errors.
-- Cache keys: `chord-lyrics.css?v=ac107da9fbfc`,
+- Cache keys: `chord-lyrics.css?v=83a6682396b9`,
   `chord-lyrics.js?v=746aac84323d`,
   `chord-lyrics-core.js?v=101ebe883f93`.

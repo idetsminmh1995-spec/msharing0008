@@ -84,15 +84,12 @@ try {
   assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").hidden'), false);
   assert.match(await evaluate('document.querySelector("[data-song-title]").textContent'), /လမ်းကြောင်း/);
   assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /G/);
-  const barPlacement = await evaluate('(() => { const bar = document.querySelector("[data-bottom-bar]"); const rect = bar.getBoundingClientRect(); return { position: getComputedStyle(bar).position, width: Math.round(rect.width), gap: Math.round(innerHeight - rect.bottom), footer: getComputedStyle(document.querySelector(".site-footer")).display }; })()');
-  assert.equal(barPlacement.position, 'static', 'the song bar must replace the footer in the page flow');
+  const barPlacement = await evaluate('(() => { const bar = document.querySelector("[data-bottom-bar]"); const rect = bar.getBoundingClientRect(); const footer = getComputedStyle(document.querySelector(".site-footer")); return { position: getComputedStyle(bar).position, width: Math.round(rect.width), height: Math.round(rect.height), gap: Math.round(innerHeight - rect.bottom), footer: footer.display, footerHeight: getComputedStyle(document.documentElement).getPropertyValue("--footer-height").trim() }; })()');
+  assert.equal(barPlacement.position, 'fixed', 'the song bar must stay in the footer position');
   assert.ok(barPlacement.width >= (await evaluate('innerWidth')) - 2, `the song bar must use the full page width, got ${barPlacement.width}px`);
+  assert.ok(barPlacement.gap >= 0 && barPlacement.gap <= 2, `the song bar must sit at the bottom edge, got ${barPlacement.gap}px`);
   assert.equal(barPlacement.footer, 'none', 'the old footer must be removed on the song page');
-  assert.ok(await evaluate('document.querySelector("[data-bottom-bar]").offsetTop > document.querySelector("[data-chord-rack]").offsetTop'), 'the song bar must follow the chord rack');
-  await evaluate('window.scrollTo(0, document.body.scrollHeight)');
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const bottomGap = await evaluate('Math.round(innerHeight - document.querySelector("[data-bottom-bar]").getBoundingClientRect().bottom)');
-  assert.ok(bottomGap >= 0 && bottomGap <= 20, `the song bar must finish at the page bottom, got ${bottomGap}px`);
+  assert.equal(barPlacement.height, Number.parseInt(barPlacement.footerHeight, 10), `the song bar must be the footer height, got ${barPlacement.height}px`);
   assert.equal(await evaluate('document.querySelectorAll("[data-chord-card]").length'), 4);
   assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Guitar');
 

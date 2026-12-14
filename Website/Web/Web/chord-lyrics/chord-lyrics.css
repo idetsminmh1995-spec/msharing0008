@@ -67,7 +67,7 @@
 
 .song-view { padding-bottom: 0; }
 body.is-song-view .site-footer { display: none; }
-body.is-song-view .chord-page { padding-bottom: 0; }
+body.is-song-view .chord-page { padding-bottom: 60px; }
 .song-view-head { align-items: center; }
 .song-title-block { min-width: 0; }
 .song-singer { margin: 0 0 2px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -113,9 +113,9 @@ body.is-song-view .chord-page { padding-bottom: 0; }
 .chord-diagram--wide { width: 112px; height: 88px; }
 
 .song-bottom-bar {
-  position: static; width: 100vw; margin: 16px calc(50% - 50vw) 0;
+  position: fixed; z-index: 20; bottom: 0; left: 0; width: 100vw; min-height: var(--footer-height);
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  padding: 12px max(24px, calc((100vw - 1120px) / 2 + 22px));
+  padding: 0 max(24px, calc((100vw - 1120px) / 2 + 22px));
   border: 0; border-top: 1px solid var(--header-border); border-radius: 0;
   background: var(--surface);
 }
@@ -136,7 +136,8 @@ body.is-song-view .chord-page { padding-bottom: 0; }
 
 @media (max-width: 640px) {
   .chord-page { padding: 24px 12px 24px; }
-  .song-bottom-bar { padding: 10px 12px; }
+  body.is-song-view .chord-page { padding-bottom: 78px; }
+  .song-bottom-bar { padding: 6px 12px; }
   .chord-hub { grid-template-columns: 1fr; }
   .chord-hub-card { min-height: 110px; padding: 14px; }
   .song-view-head { flex-wrap: wrap; }
