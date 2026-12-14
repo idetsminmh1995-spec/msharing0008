@@ -822,6 +822,24 @@ test("a long 4/4 eighth run beams in groups of four", () => {
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
 });
 
+test("a dotted eighth plus a sixteenth puts the second beam on the sixteenth's inner side", () => {
+  const dottedEighth = makeWrittenDuration(8, { dots: 1 });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "d", position: fraction(0, 4), writtenDuration: dottedEighth, pitch: makePitch("C", 0, 5) }),
+      makeNote({ id: "s", position: fraction(3, 16), writtenDuration: sixteenth, pitch: makePitch("D", 0, 5) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const beam = result.beams[0];
+  const second = beam?.segments?.find((segment) => segment.level === 1);
+  const sixteenthEvent = result.events.find((event) => event.eventId === "s");
+  assert.ok(second !== undefined && sixteenthEvent?.stem !== undefined);
+  assert.equal(second.x2, sixteenthEvent.stem.x);
+  assert.ok(second.x1 < second.x2, "the stub points back toward the dotted eighth, not past the sixteenth");
+});
+
 test("secondary beams stop where a 16th run meets an eighth", () => {
   const beatDurations = [sixteenth, sixteenth, eighth];
   const events = [];

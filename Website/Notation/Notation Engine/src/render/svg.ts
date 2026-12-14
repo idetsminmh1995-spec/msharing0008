@@ -444,7 +444,8 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
     if (beam.pageIndex !== undefined && beam.pageIndex !== pageIndex) continue;
     const offset = beam.thickness * 1.8;
     const baseAt = (x: number): number => beam.x2 === beam.x1 ? beam.y1 : beam.y1 + (beam.y2 - beam.y1) * ((x - beam.x1) / (beam.x2 - beam.x1));
-    const shifted = (y: number, level: number): number => y + (beam.direction === "down" ? level * offset : -level * offset);
+    // Secondary beams sit between the primary beam and the noteheads, inside the stem.
+    const shifted = (y: number, level: number): number => y + (beam.direction === "down" ? -level * offset : level * offset);
     if (beam.segments !== undefined) {
       for (const segment of beam.segments) {
         const y1 = shifted(segment.y1 ?? baseAt(segment.x1), segment.level);

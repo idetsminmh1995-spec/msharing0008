@@ -155,6 +155,27 @@ test("a bracket=no tuplet draws its number without bracket lines", () => {
   assert.ok(!result.svg.includes(`<line x1="${tuplet.x1}" y1="${tuplet.y}" x2="${tuplet.x2}" y2="${tuplet.y}"`), "no bracket line is drawn");
 });
 
+test("a secondary beam sits between the primary beam and the noteheads", () => {
+  const dottedEighth = makeWrittenDuration(8, { dots: 1 });
+  const sixteenth = makeWrittenDuration(16);
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "d", position: fraction(0, 4), writtenDuration: dottedEighth, pitch: makePitch("C", 0, 5) }),
+      makeNote({ id: "s", position: fraction(3, 16), writtenDuration: sixteenth, pitch: makePitch("D", 0, 5) }),
+    ] })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs });
+  const beam = result.layout.beams[0];
+  assert.ok(beam !== undefined && beam.direction === "down");
+  const lines = [...result.svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)" stroke="[^"]*" stroke-width="0.5"/g)]
+    .map((match) => ({ x1: Number(match[1]), y1: Number(match[2]) }));
+  assert.equal(lines.length, 2, "one primary and one secondary beam line");
+  const [primary, secondary] = [...lines].sort((left, right) => left.x1 - right.x1);
+  assert.ok(primary !== undefined && secondary !== undefined);
+  assert.ok(secondary.y1 < primary.y1, "the secondary beam is above the primary for a downward stem");
+});
+
 test("renderPageSvg renders one page with its own viewBox", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const layout = layoutScore(makeScoreWith([measure]));

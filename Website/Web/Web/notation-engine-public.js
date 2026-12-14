@@ -19859,7 +19859,7 @@ var MSharingNotationEngine = (() => {
       if (beam.pageIndex !== void 0 && beam.pageIndex !== pageIndex) continue;
       const offset = beam.thickness * 1.8;
       const baseAt = (x2) => beam.x2 === beam.x1 ? beam.y1 : beam.y1 + (beam.y2 - beam.y1) * ((x2 - beam.x1) / (beam.x2 - beam.x1));
-      const shifted = (y, level) => y + (beam.direction === "down" ? level * offset : -level * offset);
+      const shifted = (y, level) => y + (beam.direction === "down" ? -level * offset : level * offset);
       if (beam.segments !== void 0) {
         for (const segment of beam.segments) {
           const y1 = shifted(segment.y1 ?? baseAt(segment.x1), segment.level);

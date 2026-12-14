@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **421/421** Engine
-tests; published browser bundle `notation-engine-public.js?v=07f5c5e74b3b`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **423/423** Engine
+tests; published browser bundle `notation-engine-public.js?v=a74aa90f5b36`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,12 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **A secondary beam sits inside the stem (2026-12-06).** Multi-level beams
+  were offset away from the noteheads, so the second beam of a dotted eighth
+  plus sixteenth sat outside the stem tip. Secondary beams now move toward the
+  noteheads; the sixteenth's stub also points back toward the dotted eighth.
+  `layout.test.mjs` checks the stub side and `render.test.mjs` checks the
+  vertical side.
 - **Tuplets split per triplet and honor `bracket="no"` (2026-12-06).**
   Adjacent tuplets with the same ratio used to merge into one long bracket;
   each group is now cut after its own `actual` note count. MusicXML
