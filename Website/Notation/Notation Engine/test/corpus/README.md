@@ -24,6 +24,24 @@ playback timeline. A file is not rewritten to hide a reader or layout failure.
   packages, covering tuplets, slides, bends, chords, percussion, multi-track
   scores and a Bach prelude.
 
+## Expected renders
+
+`expected.json` records the expected result of every corpus file: format,
+part/staff/measure/event counts, page and system counts, symbol/span/beam
+counts, playback notes and ticks, diagnostic codes, and SHA-256 fingerprints
+for the combined SVG and every rendered page. `real-score-corpus.test.mjs`
+compares each file exactly, so a reader, layout or renderer change cannot pass
+by merely producing "some SVG".
+
+After verifying an intentional rendering change, regenerate the file:
+
+```sh
+npm run corpus:update
+```
+
+The command writes all 26 entries and the test fails if a corpus file has no
+expectation or an expectation has no file.
+
 ## Adding a file
 
 Keep files small, name them by content, keep their source and licence in this

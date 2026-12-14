@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import {
-  buildPlaybackTimeline,
-  createGlyphLibrary,
-  layoutScore,
-  readMusicFile,
-  renderSvg,
-} from "../dist/index.js";
+import { createGlyphLibrary } from "../dist/index.js";
+import { corpusFiles, inspectCorpusFile } from "./corpus-metrics.mjs";
 
 const corpusRoot = fileURLToPath(new URL("./corpus", import.meta.url));
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
+const expected = JSON.parse(readFileSync(new URL("./corpus/expected.json", import.meta.url), "utf8"));
+const entries = corpusFiles(corpusRoot);
 
 function expectedFormat(directory, name) {
   if (directory === "musescore") return "mscx";
@@ -25,51 +21,56 @@ function expectedFormat(directory, name) {
   throw new Error(`Unclassified corpus file ${directory}/${name}`);
 }
 
-function filesIn(directory) {
-  return readdirSync(join(corpusRoot, directory))
-    .filter((name) => statSync(join(corpusRoot, directory, name)).isFile())
-    .sort();
-}
+test("corpus expectations cover exactly the 26 real-score files", () => {
+  assert.equal(expected.schemaVersion, 1);
+  assert.equal(entries.length, 26);
+  assert.deepEqual(Object.keys(expected.files).sort(), entries.map((entry) => entry.key).sort());
+  assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 8);
+  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 8);
+  assert.equal(entries.filter((entry) => entry.directory === "guitarpro").length, 10);
+});
 
-const families = ["musescore", "musicxml", "guitarpro"];
-let corpusSize = 0;
+for (const entry of entries) {
+  test(`real corpus: ${entry.key} matches its expected read, render and playback`, () => {
+    const bytes = new Uint8Array(readFileSync(entry.path));
+    const inspected = inspectCorpusFile(bytes, entry.name, glyphs);
+    const { read, layout, rendered, timeline, pages, metrics } = inspected;
 
-for (const directory of families) {
-  for (const name of filesIn(directory)) {
-    corpusSize += 1;
-    test(`real corpus: ${directory}/${name} reads, lays out, renders and plays`, () => {
-      const bytes = new Uint8Array(readFileSync(join(corpusRoot, directory, name)));
-      const read = readMusicFile(bytes, { filename: name });
-      assert.equal(read.format, expectedFormat(directory, name));
-      assert.ok(read.score, `reader returned no score: ${JSON.stringify(read.diagnostics.slice(0, 3))}`);
-      assert.deepEqual(read.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+    assert.equal(read.format, expectedFormat(entry.directory, entry.name));
+    assert.deepEqual(read.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+    assert.ok(layout.events.length > 0);
+    assert.deepEqual(layout.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+    assert.deepEqual(timeline.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+    assert.ok(timeline.durationTicks > 0);
+    assert.ok(timeline.tracks.length > 0);
+    assert.ok(timeline.notes.length > 0);
+    for (const note of timeline.notes) {
+      assert.ok(Number.isFinite(note.startTick) && note.startTick >= 0);
+      assert.ok(Number.isFinite(note.durationTicks) && note.durationTicks >= 0);
+      assert.ok(note.endTick >= note.startTick);
+    }
 
-      const layout = layoutScore(read.score);
-      assert.ok(layout.events.length > 0);
-      assert.deepEqual(layout.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
-
-      const svg = renderSvg(read.score, { glyphs });
+    assert.match(rendered.svg, /^<svg\b/);
+    assert.match(rendered.svg, /<\/svg>$/);
+    assert.doesNotMatch(rendered.svg, /NaN|undefined|Infinity/);
+    assert.equal(pages.length, layout.pages.length);
+    for (const [index, page] of layout.pages.entries()) {
+      const svg = pages[index];
+      assert.ok(page.width > 0 && page.height > 0, `page ${page.index} has no size`);
+      assert.ok(page.systemIndexes.length > 0, `page ${page.index} has no system`);
       assert.match(svg, /^<svg\b/);
       assert.match(svg, /<\/svg>$/);
-      assert.ok(svg.includes("<path") || svg.includes("<text"), "render produced no ink");
+      assert.match(svg, new RegExp(`data-page="${page.index}"`));
+      assert.ok(svg.includes("<path") || svg.includes("<text"), `page ${page.index} has no ink`);
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+    }
+    for (const source of rendered.sourceMap) {
+      assert.ok(Number.isFinite(source.x) && Number.isFinite(source.y), `source ${source.sourceId} has no finite position`);
+      assert.ok(Number.isInteger(source.pageIndex) && source.pageIndex >= 0 && source.pageIndex < layout.pages.length);
+    }
 
-      const timeline = buildPlaybackTimeline(read.score);
-      assert.deepEqual(timeline.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
-      assert.ok(timeline.durationTicks > 0);
-      assert.ok(timeline.tracks.length > 0);
-      assert.ok(timeline.notes.length > 0);
-      for (const note of timeline.notes) {
-        assert.ok(Number.isFinite(note.startTick) && note.startTick >= 0);
-        assert.ok(Number.isFinite(note.durationTicks) && note.durationTicks >= 0);
-        assert.ok(note.endTick >= note.startTick);
-      }
-    });
-  }
+    assert.deepEqual(metrics, expected.files[entry.key], `${entry.key} changed; run npm run corpus:update after verifying the new render`);
+    assert.equal(metrics.pageSha256.length, metrics.pages);
+    assert.equal(metrics.pages, pages.length);
+  });
 }
-
-test("real corpus has at least 24 files across MuseScore, MusicXML and Guitar Pro", () => {
-  assert.ok(corpusSize >= 24, `corpus only has ${corpusSize} files`);
-  assert.ok(filesIn("musescore").length >= 8);
-  assert.ok(filesIn("musicxml").length >= 8);
-  assert.ok(filesIn("guitarpro").length >= 8);
-});

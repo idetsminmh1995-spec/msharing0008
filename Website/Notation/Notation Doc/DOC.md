@@ -195,3 +195,21 @@ round-trip adapter checks.
 
 The archived work log is provenance only. This page and the documents above are
 the current reference.
+
+## 2026-12-06 — Real-score corpus expected renders
+
+`test/real-score-corpus.test.mjs` now checks all **26** corpus files against
+`test/corpus/expected.json`, not just "it did not throw". Each entry records
+the format, part/staff/measure/event counts, pages, systems, source-map size,
+symbols, marks, lyrics, chord symbols, spans, beams, tuplets, playback notes,
+ticks and tracks, diagnostic codes, and SHA-256 fingerprints of the combined
+SVG plus every page SVG.
+
+The test also renders every page separately and requires a finite page size,
+at least one system, a `data-page` root, real path/text ink, and no `NaN`,
+`undefined` or `Infinity`; every source-map position must be finite and on a
+real page. The corpus currently splits into 8 MuseScore, 8 MusicXML and 10
+Guitar Pro files, 26 in total, and every file has one expected entry.
+
+Regenerate intentional changes with `npm run corpus:update`, then review the
+new page hashes before committing. The corpus test is **27/27** green.
