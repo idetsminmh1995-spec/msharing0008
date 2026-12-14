@@ -7,12 +7,12 @@ layout, deterministic SVG, playback timeline, and the pure data services
 
 **Status:** Phases 0-6 and 9 of the Notation Plan are complete for this
 declared scope. Phase 7 (Writer integration) and Phase 8 (Video integration)
-are host integrations and live in their own Plans. Within the declared scope
-there are no open implementation gaps; the accuracy roadmap in Plan §8 is
-post-scope work, not missing implementation.
+are host integrations and live in their own Plans. The declared scope is
+implemented and tested but not gap-free: Plan §6.2 lists the open or
+approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **433/433** Engine
-tests; published browser bundle `notation-engine-public.js?v=d28c5b1c5d0b`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **434/434** Engine
+tests; published browser bundle `notation-engine-public.js?v=72f72ba4ddcc`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 433 tests
+npm run verify       # typecheck + build + browser bundle + 434 tests
 npm run release:check
 ```
 
@@ -213,3 +213,20 @@ Guitar Pro files, 26 in total, and every file has one expected entry.
 
 Regenerate intentional changes with `npm run corpus:update`, then review the
 new page hashes before committing. The corpus test is **27/27** green.
+
+## 2026-12-06 — Part-group braces and an honest gap list
+
+`<part-group>` with `<group-symbol>brace</group-symbol>` now draws the Bravura
+`brace` glyph at the group's own top/bottom, with the font's proportions kept;
+bracket and line groups keep their straight group stroke. A brace no longer
+falls back to a vertical line. `render.test.mjs` checks the group path, its
+bottom anchor, its left-of-anchor placement and its equal x/y scale.
+
+Plan §6 was renamed from "no open implementation gaps" to
+"Declared-scope coverage and open gaps". §6.1 lists the verified behaviors
+(including the new part-group brace), and §6.2 names the open or approximated
+work: the §8 accuracy roadmap, MuseScore condensing/spanners/kit data, Guitar
+Pro RSE/effects/page-layout losses, ABC per-voice clef/key limits, MEI
+unsupported spanners, MIDI generated-preview limits, MusicXML percussion/
+tuning inference, the host-owned PDF writer and the unwired style-table knobs.
+The top status and §9 now point at §6.2 instead of claiming zero gaps.

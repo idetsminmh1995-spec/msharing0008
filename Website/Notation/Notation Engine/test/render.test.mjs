@@ -126,6 +126,31 @@ test("a part-group bracket reaches the SVG", () => {
   assert.ok(result.svg.includes(`<line x1="76" y1="${group.top}" x2="76" y2="${group.bottom}"`), "group barline spans the grouped staves");
 });
 
+test("a part-group brace draws the brace glyph, not a straight group line", () => {
+  const measure = (id) => makeMeasure({ id, number: "1", attributes, voices: [makeVoice({ id: `${id}-v`, number: 1, events: [makeNote({ id: `${id}-n`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
+  const score = makeScore({
+    id: "group-brace-render",
+    parts: [
+      makePart({ id: "p1", name: "Violin", staves: [makeStaff({ id: "s1", number: 1, measures: [measure("m1")] })] }),
+      makePart({ id: "p2", name: "Viola", staves: [makeStaff({ id: "s2", number: 1, measures: [measure("m2")] })] }),
+    ],
+    partGroups: [{ id: "g1", symbol: "brace", name: "Group", partIds: ["p1", "p2"] }],
+  });
+  const result = renderScore(score, { glyphs });
+  const block = /<g data-part-group="brace"[^>]*>([\s\S]*?)<\/g>/.exec(result.svg)?.[1];
+  assert.ok(block !== undefined, "the brace group must reach the SVG");
+  assert.match(block, /data-part-group-brace="true"/);
+  assert.doesNotMatch(block, /<line /, "a brace must not fall back to the straight group line");
+  const transform = /data-part-group-brace="true"[^>]*transform="translate\(([-0-9.]+) ([-0-9.]+)\) scale\(([-0-9.]+) ([-0-9.]+)\)"/.exec(block);
+  assert.ok(transform !== null, "the brace must carry its placement and scale");
+  const group = result.layout.partGroups[0];
+  assert.equal(Number(transform[2]), group.bottom);
+  assert.ok(Number(transform[1]) < group.x, "the brace sits left of its group anchor");
+  assert.equal(Math.abs(Number(transform[3])), Math.abs(Number(transform[4])), "the brace must keep the font's proportions");
+  const nameX = /<text x="([-0-9.]+)"/.exec(block)?.[1];
+  assert.ok(nameX !== undefined && Number(nameX) < Number(transform[1]), "the group name sits left of the brace");
+});
+
 test("a tuplet bracket and its number reach the SVG", () => {
   const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
   const measure = makeMeasure({

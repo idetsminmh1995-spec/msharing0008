@@ -19620,17 +19620,38 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
-  function partGroupSvg(layout, pageIndex, ink) {
+  function partGroupBraceSvg(provider, x2, top, bottom, ink) {
+    try {
+      const glyph2 = provider.glyph("brace");
+      const width = (glyph2.bBox.bBoxNE[0] - glyph2.bBox.bBoxSW[0]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+      const glyphHeight = (glyph2.bBox.bBoxNE[1] - glyph2.bBox.bBoxSW[1]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+      const sy = (bottom - top) / glyphHeight;
+      const renderedWidth = width * sy;
+      return {
+        svg: `<path data-part-group-brace="true" d="${glyph2.path}" transform="translate(${number(x2 - renderedWidth)} ${number(bottom)}) scale(${number(sy)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`,
+        width: renderedWidth
+      };
+    } catch {
+      return void 0;
+    }
+  }
+  function partGroupSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     for (const group of layout.partGroups) {
       if (group.pageIndex !== pageIndex) continue;
       parts.push(`<g data-part-group="${escapeXml(group.symbol)}" data-part-group-id="${escapeXml(group.id)}">`);
-      parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      const brace = group.symbol === "brace" ? partGroupBraceSvg(provider, group.x, group.top, group.bottom, ink) : void 0;
+      if (brace === void 0) {
+        parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      } else {
+        parts.push(brace.svg);
+      }
       if (group.symbol === "bracket") {
         parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x + 0.7)}" y2="${number(group.top)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
         parts.push(`<line x1="${number(group.x)}" y1="${number(group.bottom)}" x2="${number(group.x + 0.7)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
       }
-      if (group.name !== void 0) parts.push(`<text x="${number(group.x - 0.25)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
+      const nameX = brace === void 0 ? group.x - 0.25 : group.x - brace.width - 0.25;
+      if (group.name !== void 0) parts.push(`<text x="${number(nameX)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
       parts.push("</g>");
     }
     return parts.join("");
@@ -20057,7 +20078,7 @@ var MSharingNotationEngine = (() => {
     return {
       svg: [
         staffLines(layout, pageIndex, ink),
-        partGroupSvg(layout, pageIndex, ink),
+        partGroupSvg(layout, pageIndex, provider, ink),
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
         options.measureHitTargets === true ? measureHitSvg(layout, pageIndex) : "",

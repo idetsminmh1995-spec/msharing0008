@@ -178,17 +178,39 @@ function multiMeasureRestSvg(layout: LayoutResult, pageIndex: number, ink: strin
   return parts.join("");
 }
 
-function partGroupSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+function partGroupBraceSvg(provider: GlyphProvider, x: number, top: number, bottom: number, ink: string): { svg: string; width: number } | undefined {
+  try {
+    const glyph = provider.glyph("brace");
+    const width = (glyph.bBox.bBoxNE[0] - glyph.bBox.bBoxSW[0]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+    const glyphHeight = (glyph.bBox.bBoxNE[1] - glyph.bBox.bBoxSW[1]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+    const sy = (bottom - top) / glyphHeight;
+    const renderedWidth = width * sy;
+    return {
+      svg: `<path data-part-group-brace="true" d="${glyph.path}" transform="translate(${number(x - renderedWidth)} ${number(bottom)}) scale(${number(sy)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`,
+      width: renderedWidth,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function partGroupSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
   const parts: string[] = [];
   for (const group of layout.partGroups) {
     if (group.pageIndex !== pageIndex) continue;
     parts.push(`<g data-part-group="${escapeXml(group.symbol)}" data-part-group-id="${escapeXml(group.id)}">`);
-    parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+    const brace = group.symbol === "brace" ? partGroupBraceSvg(provider, group.x, group.top, group.bottom, ink) : undefined;
+    if (brace === undefined) {
+      parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+    } else {
+      parts.push(brace.svg);
+    }
     if (group.symbol === "bracket") {
       parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x + 0.7)}" y2="${number(group.top)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
       parts.push(`<line x1="${number(group.x)}" y1="${number(group.bottom)}" x2="${number(group.x + 0.7)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
     }
-    if (group.name !== undefined) parts.push(`<text x="${number(group.x - 0.25)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
+    const nameX = brace === undefined ? group.x - 0.25 : group.x - brace.width - 0.25;
+    if (group.name !== undefined) parts.push(`<text x="${number(nameX)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
     parts.push("</g>");
   }
   return parts.join("");
@@ -630,7 +652,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
   return {
     svg: [
       staffLines(layout, pageIndex, ink),
-      partGroupSvg(layout, pageIndex, ink),
+      partGroupSvg(layout, pageIndex, provider, ink),
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
       options.measureHitTargets === true ? measureHitSvg(layout, pageIndex) : "",

@@ -5,10 +5,10 @@
 **Plan date:** 2026-12-06 (Plan/DOC cleanup)
 **Status:** Phases 0-6 and 9 are complete for the declared Notation-only scope.
 Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
-Plans, not Notation phases. Within the declared scope there are no open
-implementation gaps; section 8 is a post-scope accuracy roadmap, not a list of
-missing implementation. Engine verification passed 433/433 tests at this
-cleanup.
+Plans, not Notation phases. The declared scope is implemented but not gap-free:
+section 6 lists the verified coverage and the remaining open or approximated
+work, and section 8 is the post-scope accuracy roadmap. Engine verification
+passed 434/434 tests at this update.
 
 ## 1. Decisions
 
@@ -707,23 +707,31 @@ Engine verification and generated outputs are rebuilt.
   exactly equals the corresponding staff-line Y coordinate; the golden layout
   and SVG hashes capture the corrected geometry.
 
-## 6. Declared-scope coverage (no open implementation gaps)
+## 6. Declared-scope coverage and open gaps
 
-The implementation gaps inside the declared scope are zero. The approximations
-and limits below are documented behavior of that scope; section 8 lists
-accuracy work that goes beyond it.
+The declared Notation-only scope is implemented and has regression coverage,
+but it is **not gap-free**. This section records what is verified, what is
+deliberately approximated, and what is still open. Section 8 is the open
+accuracy roadmap; `FORMAT_SUPPORT.md` is the format-by-format loss list. A
+claim below is a tested behavior, not a promise that every source construct
+is represented exactly.
+
+### 6.1 Verified coverage
 
 - Grace notes are represented as zero-duration reduced heads before the main
-  note, a grace slash is drawn, and playback gives them a short lead-in.
-  Cue and grace notes use reduced heads, stems and flags.
+  note, a grace slash is drawn, and playback gives them a short lead-in. Cue
+  and grace notes use reduced heads, stems and flags.
 - Ornaments and dynamics outside the mapped names fall back to text by design;
   the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
 - MEI beams, tuplets, note lyrics, note-attached slurs and control-event
-  slurs/ties are read; MuseScore tuplets, grace notes and title/subtitle/
-  composer/lyricist/copyright metadata are read. Control-event spanner types
-  the score model does not represent (for example hairpins) stay outside.
-- Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
+  slurs/ties are read. MuseScore tuplets, grace notes and title/subtitle/
+  composer/lyricist/copyright metadata are read. Spanner types the score model
+  does not represent, such as lyric-line continuation, stay outside and are
+  named in the format support table.
+- Part-group brackets, braces and lines draw once per system. A brace uses the
+  Bravura `brace` glyph with the font's own proportions; a bracket or line is
+  the straight group stroke. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
@@ -747,6 +755,48 @@ accuracy work that goes beyond it.
   its three eighths, 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2, and a
   continuous 2/4 or 4/4 run of four or more eighths groups in fours. Other
   meters use their beat or compound-beat group.
+- The 26-file real-score corpus (8 MuseScore, 8 MusicXML, 10 Guitar Pro) is
+  rendered page by page and pinned to expected counts, diagnostics and page
+  SVG hashes by `test/real-score-corpus.test.mjs`.
+
+### 6.2 Open implementation gaps
+
+These are open or intentionally approximate; listing them here does not close them.
+
+- **Accuracy roadmap (section 8).** The owner-approved end-to-end notation
+  accuracy benchmark, the model-to-layout semantic audit, the remaining glyph/
+  mark mapping audit, the engraving-geometry/spacing/collision audit, the
+  format-fidelity audit, the diagnostics audit and the public-contract
+  alignment are still open. The corpus test is a regression baseline, not a
+  substitute for the reviewed musical expectations section 8 asks for.
+- **MuseScore.** Condensing, spanner types outside the score model (for
+  example lyric-line continuation) and kit-specific instrument data are not
+  read; a file with no `<Part>` metadata falls back to one part so it still
+  opens.
+- **Guitar Pro 3/4/5.** One staff per track; RSE, effects chains, lyrics text
+  and page layout are not applied; bend values are converted from
+  quarter-tone units to semitones (documented approximation).
+- **Guitar Pro 6/7/8.** One staff per track; layout/rendering hints and RSE
+  data are omitted; a non-numeric property value is treated as enabled.
+- **ABC.** Voices that share clef, key and meter share one staff; differing
+  voices become separate staves because the score model has no per-voice
+  clef/key. Unsupported clef names fall back to treble with
+  `ABC_UNSUPPORTED_CLEF`; a file with no guitar/bass indication gets no
+  automatic string/fret.
+- **MEI.** Spanner types the score model does not represent stay outside;
+  supported control events are listed in `FORMAT_SUPPORT.md`.
+- **MIDI.** The generated preview does not recover original spelling, voice
+  numbering, beaming or full score structure; kit-specific XG/GS variations
+  share standard lanes; a preview that reaches `maxMeasures` is truncated and
+  reported.
+- **MusicXML.** A drum note without `<midi-unpitched>` uses the display-pitch
+  inference; a guitar/bass part without `<staff-tuning>` is checked against
+  the standard preset for its name/program rather than reading a tuning.
+- **PDF.** The Notation Engine has no PDF writer; `renderPageSvg()` supplies
+  pages and the Writer/Web host prints or rasterizes them.
+- **Style table.** Style knobs that no drawing pass reads are listed in
+  `UNWIRED_STYLE_PATHS` and reported as `UNSUPPORTED_STYLE_PATH`; listing them
+  is not the same as implementing them.
 
 ## 7. Working rules
 
@@ -761,8 +811,9 @@ accuracy work that goes beyond it.
 ## 8. Post-scope accuracy roadmap — ထပ်လုပ်သင့်တဲ့အရာများ
 
 **Audit date:** 2026-12-06; scope is the Notation-only boundary. This section is
-not a list of missing implementation. It is accuracy work that starts after the
-declared-scope phases are complete. Writer is responsible for composing and
+the open accuracy roadmap. It is not a list of missing declared-scope features,
+but §6.2 points here as open work: these audits and corrections are not
+complete. Writer is responsible for composing and
 editing: score entry, editor UI/state, selection, commands, undo/redo and local
 persistence. Notation consumes the score representation supplied by a host and
 returns accurate, deterministic notation output (layout/geometry/SVG and its
@@ -900,11 +951,12 @@ as out of scope with a contract pointer, not as Notation phases or gaps.
 
 The two status statements are deliberately different:
 
-- **§6 — declared-scope coverage.** The declared scope is implemented; there
-  are no open implementation gaps inside it.
-- **§8 — post-scope accuracy roadmap.** This is accuracy work beyond the
-  declared scope. It does not contradict §6 because it is not a missing
-  implementation item.
+- **§6 — declared-scope coverage and open gaps.** The declared scope is
+  implemented and tested, but §6.2 names the remaining open or approximated
+  work instead of claiming that none exists.
+- **§8 — post-scope accuracy roadmap.** This is the detailed accuracy work
+  that starts after the declared-scope phases; §6.2 points to it as open, so
+  the two sections cannot drift into contradictory status claims.
 
 Export follows the same boundary: Notation returns page SVG; Writer/Web owns
 the PDF/PNG plan, print and rasterization. The Writer output/history code is
