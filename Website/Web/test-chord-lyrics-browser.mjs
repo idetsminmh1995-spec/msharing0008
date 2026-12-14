@@ -84,14 +84,16 @@ try {
   assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").hidden'), false);
   assert.match(await evaluate('document.querySelector("[data-song-title]").textContent'), /လမ်းကြောင်း/);
   assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /G/);
-  const barPlacement = await evaluate('(() => { const bar = document.querySelector("[data-bottom-bar]"); const rect = bar.getBoundingClientRect(); return { position: getComputedStyle(bar).position, gap: Math.round(innerHeight - rect.bottom) }; })()');
-  assert.equal(barPlacement.position, 'fixed', 'the song bar must stay at the bottom of the viewport');
-  assert.ok(barPlacement.gap >= 0 && barPlacement.gap <= 20, `the song bar must sit at the viewport bottom, got ${barPlacement.gap}px`);
-  assert.equal(await evaluate('document.querySelectorAll("[data-chord-card]").length'), 4);
+  const barPlacement = await evaluate('(() => { const bar = document.querySelector("[data-bottom-bar]"); const rect = bar.getBoundingClientRect(); return { position: getComputedStyle(bar).position, width: Math.round(rect.width), gap: Math.round(innerHeight - rect.bottom), footer: getComputedStyle(document.querySelector(".site-footer")).display }; })()');
+  assert.equal(barPlacement.position, 'static', 'the song bar must replace the footer in the page flow');
+  assert.ok(barPlacement.width >= (await evaluate('innerWidth')) - 2, `the song bar must use the full page width, got ${barPlacement.width}px`);
+  assert.equal(barPlacement.footer, 'none', 'the old footer must be removed on the song page');
+  assert.ok(await evaluate('document.querySelector("[data-bottom-bar]").offsetTop > document.querySelector("[data-chord-rack]").offsetTop'), 'the song bar must follow the chord rack');
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const footerClearance = await evaluate('(() => { const bar = document.querySelector("[data-bottom-bar]").getBoundingClientRect(); const footer = document.querySelector(".site-footer .footer-shell").getBoundingClientRect(); return { barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), footerTop: Math.round(footer.top), footerBottom: Math.round(footer.bottom), innerHeight }; })()');
-  assert.ok(footerClearance.footerBottom <= footerClearance.barTop, `the footer must sit above the bottom bar: ${JSON.stringify(footerClearance)}`);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const bottomGap = await evaluate('Math.round(innerHeight - document.querySelector("[data-bottom-bar]").getBoundingClientRect().bottom)');
+  assert.ok(bottomGap >= 0 && bottomGap <= 20, `the song bar must finish at the page bottom, got ${bottomGap}px`);
+  assert.equal(await evaluate('document.querySelectorAll("[data-chord-card]").length'), 4);
   assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Guitar');
 
   await evaluate('(() => { const select = document.querySelector("[data-instrument]"); select.value = "piano"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');

@@ -104,6 +104,7 @@ function route() {
 
 function showView(name) {
   for (const view of elements.views) view.hidden = view.dataset.view !== name;
+  document.body.classList.toggle("is-song-view", name === "song");
   state.view = name;
 }
 
