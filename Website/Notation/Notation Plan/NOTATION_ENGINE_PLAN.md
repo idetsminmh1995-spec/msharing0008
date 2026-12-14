@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 444/444 tests at this update.
+passed 445/445 tests at this update.
 
 ## 1. Decisions
 
@@ -750,6 +750,24 @@ the full Engine verification.
 
 **Gate:** reader, per-event layout, export and corpus clef-change tests pass
 with the full Engine verification.
+
+## 5bc. 2026-12-14 Chord-tone ties across systems
+
+- **Root cause:** a chord tie starts at a tone ID (`c1-1`), but the system
+  split looked the span's source up in `eventLayouts`, which is keyed by
+  event ID (`c1`). The lookup missed, the staff-relative y offsets stayed
+  undefined, and every split segment kept the original absolute y values, so
+  the tie ran diagonally down the page instead of following each system's
+  staff.
+- **Fix:** build `layoutBySourceId` after the final event layouts, mapping
+  both event IDs and every notehead's `sourceId` to its `EventLayout`.
+  `splitSpans` resolves source and target through that map, computes the
+  source and target staff tops independently, and places each segment's y1
+  and y2 on its own system's staff.
+- Regression: a chord tie and chord slur crossing a system break produce two
+  horizontal segments at the source and target notehead y values.
+- Full Engine verification passes **445/445** tests; corpus render hashes
+  were regenerated (geometry metrics unchanged).
 
 ## 6. Declared-scope coverage and open gaps
 

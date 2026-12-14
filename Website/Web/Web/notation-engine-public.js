@@ -19339,6 +19339,12 @@ var MSharingNotationEngine = (() => {
         });
       }
     }
+    const layoutBySourceId = /* @__PURE__ */ new Map();
+    for (const [eventId2, layout] of eventLayouts) {
+      layoutBySourceId.set(eventId2, layout);
+      for (const head of layout.noteheads) layoutBySourceId.set(head.sourceId, layout);
+    }
+    const layoutForSource = (sourceId) => layoutBySourceId.get(sourceId);
     const splitSpans = [];
     for (const span of spans) {
       const start = span.fromSystemIndex;
@@ -19347,14 +19353,15 @@ var MSharingNotationEngine = (() => {
         splitSpans.push(span);
         continue;
       }
-      const sourceLayout = eventLayouts.get(span.fromSourceId);
-      const staffTopAt = (systemIndex) => {
-        if (sourceLayout === void 0) return void 0;
-        const staff = staves.find((candidate) => candidate.systemIndex === systemIndex && candidate.partId === sourceLayout.partId && candidate.staffNumber === sourceLayout.staffNumber && (sourceLayout.staffId === void 0 || candidate.staffId === sourceLayout.staffId));
+      const sourceLayout = layoutForSource(span.fromSourceId);
+      const targetLayout = layoutForSource(span.toSourceId) ?? sourceLayout;
+      const staffTopAt = (systemIndex, layout) => {
+        if (layout === void 0) return void 0;
+        const staff = staves.find((candidate) => candidate.systemIndex === systemIndex && candidate.partId === layout.partId && candidate.staffNumber === layout.staffNumber && (layout.staffId === void 0 || candidate.staffId === layout.staffId));
         return staff?.y;
       };
-      const startStaffTop = staffTopAt(start);
-      const endStaffTop = staffTopAt(end);
+      const startStaffTop = staffTopAt(start, sourceLayout);
+      const endStaffTop = staffTopAt(end, targetLayout);
       const localY1 = startStaffTop === void 0 ? void 0 : span.y1 - startStaffTop;
       const localY2 = endStaffTop === void 0 ? void 0 : span.y2 - endStaffTop;
       for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
@@ -19362,9 +19369,10 @@ var MSharingNotationEngine = (() => {
         if (system === void 0) continue;
         const first = systemIndex === start;
         const last = systemIndex === end;
-        const systemStaffTop = staffTopAt(systemIndex);
-        const y1 = first || systemStaffTop === void 0 || localY1 === void 0 ? span.y1 : systemStaffTop + localY1;
-        const y2 = last || systemStaffTop === void 0 || localY2 === void 0 ? span.y2 : systemStaffTop + localY2;
+        const sourceStaffTop = staffTopAt(systemIndex, sourceLayout);
+        const targetStaffTop = staffTopAt(systemIndex, targetLayout);
+        const y1 = first || sourceStaffTop === void 0 || localY1 === void 0 ? span.y1 : sourceStaffTop + localY1;
+        const y2 = last || targetStaffTop === void 0 || localY2 === void 0 ? span.y2 : targetStaffTop + localY2;
         splitSpans.push({
           ...span,
           x1: first ? span.x1 : system.x,

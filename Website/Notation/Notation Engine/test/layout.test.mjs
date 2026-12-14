@@ -1004,6 +1004,32 @@ test("a tie crossing a system break becomes one span per system", () => {
   assert.equal(ties[1].x1, result.systems[1].x);
 });
 
+test("a chord tie crossing a system break follows each system's staff", () => {
+  const first = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeChord({ id: "c1", position: fraction(0, 4), writtenDuration: quarter, pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)], toneTies: [{ start: true }, undefined], slur: { start: true } }),
+    ] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", attributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [
+      makeChord({ id: "c2", position: fraction(0, 4), writtenDuration: quarter, pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)], toneTies: [{ stop: true }, undefined], slur: { stop: true } }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [first, second])] })]), { maxMeasuresPerSystem: 1 });
+  const ties = result.spans.filter((span) => span.kind === "tie");
+  assert.equal(ties.length, 2);
+  const noteY = (sourceId) => result.events.flatMap((event) => event.noteheads).find((head) => head.sourceId === sourceId)?.y;
+  assert.equal(ties[0].y1, ties[0].y2, "the first system's tie must not dive toward the next system");
+  assert.equal(ties[1].y1, ties[1].y2, "the second system's tie must be horizontal");
+  assert.equal(ties[0].y1, noteY("c1-1"));
+  assert.equal(ties[1].y1, noteY("c2-1"));
+  const slurs = result.spans.filter((span) => span.kind === "slur");
+  assert.equal(slurs.length, 2);
+  assert.ok(slurs.every((span) => span.y1 === span.y2));
+});
+
 test("a tie crossing two system breaks gets a segment on every system", () => {
   const measures = [0, 1, 2].map((index) => makeMeasure({
     id: `m${index}`, number: String(index + 1), attributes,

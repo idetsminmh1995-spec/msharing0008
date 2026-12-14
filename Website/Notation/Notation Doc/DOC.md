@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **444/444** Engine
-tests; published browser bundle `notation-engine-public.js?v=24a727c5b537`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **445/445** Engine
+tests; published browser bundle `notation-engine-public.js?v=cd27a753d0d5`.
 
 ## Responsibilities and boundary
 
@@ -262,4 +262,18 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 444/444 tests.
+corpus test asserts both totals. Engine verification passes 445/445 tests.
+
+## 2026-12-14 — Chord-tone ties across systems
+
+A chord tie is keyed by a tone ID (`c1-1`), while `eventLayouts` is keyed by
+the chord event ID (`c1`). The cross-system span split looked up the tone ID,
+missed, and left the staff-relative y offsets undefined, so each segment kept
+the original absolute y and the tie ran diagonally across the page.
+
+The layout now builds `layoutBySourceId` after the final event layouts, mapping
+both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
+resolves source and target through that map and computes each system's staff
+top independently. A chord tie or slur crossing a system break now draws one
+horizontal segment per system at the correct notehead y. Engine verification
+passes 445/445 tests.

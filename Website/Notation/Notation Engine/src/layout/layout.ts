@@ -1944,6 +1944,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
+  const layoutBySourceId = new Map<string, EventLayout>();
+  for (const [eventId, layout] of eventLayouts) {
+    layoutBySourceId.set(eventId, layout);
+    for (const head of layout.noteheads) layoutBySourceId.set(head.sourceId, layout);
+  }
+  const layoutForSource = (sourceId: string): EventLayout | undefined => layoutBySourceId.get(sourceId);
+
   const splitSpans: SpanLayout[] = [];
   for (const span of spans) {
     const start = span.fromSystemIndex;
@@ -1952,17 +1959,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       splitSpans.push(span);
       continue;
     }
-    const sourceLayout = eventLayouts.get(span.fromSourceId);
-    const staffTopAt = (systemIndex: number): number | undefined => {
-      if (sourceLayout === undefined) return undefined;
+    const sourceLayout = layoutForSource(span.fromSourceId);
+    const targetLayout = layoutForSource(span.toSourceId) ?? sourceLayout;
+    const staffTopAt = (systemIndex: number, layout: EventLayout | undefined): number | undefined => {
+      if (layout === undefined) return undefined;
       const staff = staves.find((candidate) => candidate.systemIndex === systemIndex
-        && candidate.partId === sourceLayout.partId
-        && candidate.staffNumber === sourceLayout.staffNumber
-        && (sourceLayout.staffId === undefined || candidate.staffId === sourceLayout.staffId));
+        && candidate.partId === layout.partId
+        && candidate.staffNumber === layout.staffNumber
+        && (layout.staffId === undefined || candidate.staffId === layout.staffId));
       return staff?.y;
     };
-    const startStaffTop = staffTopAt(start);
-    const endStaffTop = staffTopAt(end);
+    const startStaffTop = staffTopAt(start, sourceLayout);
+    const endStaffTop = staffTopAt(end, targetLayout);
     const localY1 = startStaffTop === undefined ? undefined : span.y1 - startStaffTop;
     const localY2 = endStaffTop === undefined ? undefined : span.y2 - endStaffTop;
     for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
@@ -1970,9 +1978,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       if (system === undefined) continue;
       const first = systemIndex === start;
       const last = systemIndex === end;
-      const systemStaffTop = staffTopAt(systemIndex);
-      const y1 = first || systemStaffTop === undefined || localY1 === undefined ? span.y1 : systemStaffTop + localY1;
-      const y2 = last || systemStaffTop === undefined || localY2 === undefined ? span.y2 : systemStaffTop + localY2;
+      const sourceStaffTop = staffTopAt(systemIndex, sourceLayout);
+      const targetStaffTop = staffTopAt(systemIndex, targetLayout);
+      const y1 = first || sourceStaffTop === undefined || localY1 === undefined ? span.y1 : sourceStaffTop + localY1;
+      const y2 = last || targetStaffTop === undefined || localY2 === undefined ? span.y2 : targetStaffTop + localY2;
       splitSpans.push({
         ...span,
         x1: first ? span.x1 : system.x,
