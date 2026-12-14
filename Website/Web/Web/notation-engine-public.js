@@ -18014,11 +18014,45 @@ var MSharingNotationEngine = (() => {
       }
     }
     const entryHeight = (entry) => Math.max(4, (entry.lines ?? 5) - 1) * lineSpacing;
-    const entryHeights = staffEntries.map(entryHeight);
+    const lyricExtents = (entry) => {
+      const staffHeight = entryHeight(entry);
+      let above = 0;
+      let below = staffHeight;
+      for (const [measureIndex, measure] of entry.measures.entries()) {
+        const clef = entry.clefs[measureIndex];
+        for (const voice of measure.voices) {
+          for (const event of voice.events) {
+            if (event.kind === "rest") continue;
+            const eventYs = event.kind === "note" ? [staffY(event.pitch, clefForPitchBasis(clef, event.pitch, event.soundingPitch), 0, staffHeight)] : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(clef, tone.pitch, tone.soundingPitch), 0, staffHeight));
+            if (eventYs.length === 0) continue;
+            const eventTop = Math.min(0, ...eventYs);
+            const lyrics2 = event.lyrics ?? [];
+            const aboveMarks = (event.articulations?.length ?? 0) > 0 ? Math.min(eventTop - 1.5 * lineSpacing, eventTop - (2 + (event.articulations?.length ?? 0) * 1.2) * lineSpacing) : eventTop - (2 + (event.ornaments?.length ?? 0) * 1.2) * lineSpacing;
+            const aboveBase = Math.min(eventTop - 6.2 * lineSpacing, aboveMarks - 2.4 * lineSpacing);
+            lyrics2.forEach((lyric, verseIndex) => {
+              if (lyric.placement === "above") {
+                above = Math.max(above, -(aboveBase - verseIndex * 1.6 * lineSpacing - 1.5 * lineSpacing));
+              } else {
+                below = Math.max(below, staffHeight + (4.2 + verseIndex * 1.6 + 1.5) * lineSpacing);
+              }
+            });
+          }
+        }
+      }
+      return { above, below };
+    };
+    const entryBodyHeights = staffEntries.map(entryHeight);
+    const lyricExtentsByEntry = staffEntries.map(lyricExtents);
+    const entryHeights = staffEntries.map((entry, index) => {
+      const own = lyricExtentsByEntry[index];
+      const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
+      return Math.max(entryHeight(entry), own.below + nextAbove);
+    });
     const entryTopsFor = (spacing) => {
       const tops = [];
-      let nextEntryTop = 0;
-      let total = 0;
+      const topPad = lyricExtentsByEntry[0]?.above ?? 0;
+      let nextEntryTop = topPad;
+      let total = topPad;
       for (const [index, height] of entryHeights.entries()) {
         tops.push(nextEntryTop);
         const gap = spacing?.staffDistances?.[String(staffEntries[index].staffNumber)] ?? settings.staffGap;
@@ -18028,7 +18062,7 @@ var MSharingNotationEngine = (() => {
       return { tops, total };
     };
     const entryHeightByKey = /* @__PURE__ */ new Map();
-    for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]);
+    for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryBodyHeights[index]);
     const lastTempoByStaff = /* @__PURE__ */ new Map();
     const octaveStarts = /* @__PURE__ */ new Map();
     const pedalStarts = /* @__PURE__ */ new Map();
@@ -18088,7 +18122,7 @@ var MSharingNotationEngine = (() => {
           x: settings.margin,
           y: top,
           width: systemWidth,
-          height: entryHeights[entryIndex],
+          height: entryBodyHeights[entryIndex],
           lineSpacing,
           lines: entry.lines,
           ...entry.display === "standard" ? {} : { display: entry.display }

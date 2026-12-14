@@ -121,6 +121,57 @@ test("grand staff keeps both staves in one system and aligns measures", () => {
   assert.ok(result.events.find((event) => event.sourceId === "bn").noteheads[0].glyphName === "noteheadBlack");
 });
 
+test("lyrics below the upper staff expand the staff distance", () => {
+  const makeMeasures = (withLyrics) => ({
+    top: makeMeasure({
+      id: "tm", number: "1", attributes,
+      voices: [makeVoice({ id: "tv", number: 1, events: [makeNote({
+        id: "tn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5),
+        ...(withLyrics ? { lyrics: [{ verse: "1", text: "la" }] } : {}),
+      })] })],
+    }),
+    bottom: makeMeasure({
+      id: "bm", number: "1", attributes: makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) }),
+      voices: [makeVoice({ id: "bv", number: 1, events: [makeNote({ id: "bn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })],
+    }),
+  });
+  const layoutFor = (withLyrics) => {
+    const { top, bottom } = makeMeasures(withLyrics);
+    return layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [top]), staff("s2", 2, [bottom])] })]));
+  };
+  const withLyrics = layoutFor(true);
+  const without = layoutFor(false);
+  const lyric = withLyrics.lyrics.find((item) => item.text === "la");
+  const upper = withLyrics.staves.find((staff) => staff.staffNumber === 1);
+  const lower = withLyrics.staves.find((staff) => staff.staffNumber === 2);
+  const baselineLower = without.staves.find((staff) => staff.staffNumber === 2);
+  assert.ok(lyric !== undefined && upper !== undefined && lower !== undefined && baselineLower !== undefined);
+  assert.ok(lower.y > baselineLower.y, "the lower staff must move down to make room for lyrics");
+  assert.ok(lyric.y + 1.5 <= lower.y, "the lyric must end above the lower staff");
+  assert.equal(upper.height, 4, "staff height remains the staff line height");
+});
+
+test("an above lyric on the lower staff clears the upper staff", () => {
+  const top = makeMeasure({
+    id: "tm", number: "1", attributes,
+    voices: [makeVoice({ id: "tv", number: 1, events: [makeNote({ id: "tn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })],
+  });
+  const bottom = makeMeasure({
+    id: "bm", number: "1", attributes: makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "bv", number: 1, events: [makeNote({
+      id: "bn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3),
+      lyrics: [{ verse: "1", text: "above", placement: "above" }],
+    })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [top]), staff("s2", 2, [bottom])] })]));
+  const upper = result.staves.find((staff) => staff.staffNumber === 1);
+  const lower = result.staves.find((staff) => staff.staffNumber === 2);
+  const lyric = result.lyrics.find((item) => item.text === "above");
+  assert.ok(upper !== undefined && lower !== undefined && lyric !== undefined);
+  assert.ok(lyric.placement === "above");
+  assert.ok(upper.y + upper.height <= lyric.y - 1.5, "the above lyric must clear the upper staff");
+});
+
 test("clef and key are restated at every system start; time only repeats when it changes", () => {
   const measuresFor = (clef) => Array.from({ length: 8 }, (_, index) => makeMeasure({
     id: `${clef.sign}${index}`,

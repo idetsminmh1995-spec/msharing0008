@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **413/413** Engine
-tests; published browser bundle `notation-engine-public.js?v=6f2654ab906e`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **415/415** Engine
+tests; published browser bundle `notation-engine-public.js?v=9e9aa3708897`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,13 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Lyrics expand the space between staves (2026-12-06).** Staff spacing now
+  includes below-staff lyric depth (all verses) and the above lyrics of the
+  next staff. The staff's own height stays the staff-line height; the occupied
+  height grows so the lower staff and the next system move down instead of
+  colliding with the words. `layout.test.mjs` compares a lyric score with the
+  same score without lyrics for below lyrics, and checks an above lyric on the
+  lower staff clears the upper staff.
 - **Every new system restates its clef and key (2026-12-06).** The layout
   width pass now reserves header space in each system's first measure, and the
   drawing pass emits the clef and key signature at every system start. A time
