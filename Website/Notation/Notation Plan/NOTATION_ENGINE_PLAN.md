@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 457/457 tests at this update.
+passed 459/459 tests at this update.
 
 ## 1. Decisions
 
@@ -875,12 +875,22 @@ with the full Engine verification.
   extent to the staff's entry height. Only systems that carry a mark reserve
   the room, so the first system clears the header and a grand staff's lower
   staff clears a below dynamic. The old global lyric reservation is unchanged.
+- Same-position marks stack: a text direction and a dynamic direction at one
+  position move apart by `DIRECTION_STACK_GAP` (2 staff spaces), and different
+  navigation kinds at one position move apart by `NAVIGATION_STACK_GAP` (4
+  spaces, enough for a coda glyph). Identical navigation controls are drawn
+  once; the MuseScore corpus that repeated one segno three times now draws one
+  segno. The extents table counts the same stacks, so the reserved top padding
+  and staff entry height cover the moved marks.
 - Regression: a title/composer first system puts above text and segno ink
   below the composer line; a below direction and a below event dynamic on the
-  upper staff both leave the lower staff below their ink. Corpus scans for
-  above marks over header text and below marks over the next staff are empty.
-  Systems with marks grow, so some corpus page counts increase.
-- Full Engine verification passes **457/457** tests.
+  upper staff both leave the lower staff below their ink. A text direction and
+  a dynamic direction at one position do not share a baseline; duplicate
+  segnos draw once and a segno plus coda stack clear. Corpus scans for
+  mark-to-header, mark-to-clef/key, mark-to-next-system-clef and mark-to-mark
+  overlaps are empty. Systems with marks grow, so some corpus page counts
+  increase.
+- Full Engine verification passes **459/459** tests.
 
 ## 5bj. 2026-12-14 GM2 effect keys use staff lanes
 

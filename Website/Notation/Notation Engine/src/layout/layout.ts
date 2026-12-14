@@ -1,6 +1,6 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
-import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
+import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, NavigationControl, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
@@ -49,6 +49,8 @@ function layoutSpacingAt(score: ScoreDocument, measureIndex: number): LayoutSpac
 }
 
 const DURATION_SPACING_SCALE = 8;
+const DIRECTION_STACK_GAP = 2;
+const NAVIGATION_STACK_GAP = 4;
 const SPACING_POWER = 0.6;
 const NOTE_SPACING_BY_DURATION: readonly (readonly [number, number])[] = [
   [1 / 128, 2.2],
@@ -756,11 +758,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
     return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
   };
+  const uniqueNavigations = (measure: Measure): readonly NavigationControl[] => {
+    const seen = new Set<string>();
+    return (measure.navigation ?? []).filter((navigation) => {
+      const key = `${navigation.kind}:${navigation.position === undefined ? "0/1" : fractionKey(navigation.position)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
   const markExtentsByEntry = staffEntries.map((entry) => entry.measures.map((measure, measureIndex) => {
     const staffHeight = entryHeight(entry);
     let above = 0;
     let below = 0;
     if (entry.staffNumber === 1) {
+      const aboveDirections = new Map<string, number>();
+      const belowDirections = new Map<string, number>();
       for (const direction of measure.directions ?? []) {
         if (direction.kind === "hairpin" || direction.kind === "ottava" || direction.kind === "pedal") continue;
         if (direction.kind === "tempo") {
@@ -769,12 +782,24 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           continue;
         }
         const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
-        if (placement === "above") above = Math.max(above, 7.8 * lineSpacing + 1.8);
-        else below = Math.max(below, staffHeight + 4.2 * lineSpacing + 1.5);
+        const key = fractionKey(direction.position);
+        if (placement === "above") {
+          const stack = aboveDirections.get(key) ?? 0;
+          aboveDirections.set(key, stack + 1);
+          above = Math.max(above, (7.8 + stack * DIRECTION_STACK_GAP) * lineSpacing + 1.8);
+        } else {
+          const stack = belowDirections.get(key) ?? 0;
+          belowDirections.set(key, stack + 1);
+          below = Math.max(below, staffHeight + (4.2 + stack * DIRECTION_STACK_GAP) * lineSpacing + 1.5);
+        }
       }
-      for (const navigation of measure.navigation ?? []) {
+      const navigationStacks = new Map<string, number>();
+      for (const navigation of uniqueNavigations(measure)) {
+        const key = navigation.position === undefined ? "0/1" : fractionKey(navigation.position);
+        const stack = navigationStacks.get(key) ?? 0;
+        navigationStacks.set(key, stack + 1);
         const height = navigation.kind === "segno" ? 3.04 : navigation.kind === "coda" ? 3.6 : 1.35;
-        above = Math.max(above, 6.8 * lineSpacing + height);
+        above = Math.max(above, (6.8 + stack * NAVIGATION_STACK_GAP) * lineSpacing + height);
       }
     }
     const clef = entry.clefs[measureIndex];
@@ -1079,6 +1104,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         }
         const spacingFraction = (position: Fraction): number => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
 
+        const directionStackAbove = new Map<string, number>();
+        const directionStackBelow = new Map<string, number>();
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
           if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
           const directionX = measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2);
@@ -1146,6 +1173,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           }
           const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
           const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
+          const directionKey = fractionKey(direction.position);
+          const stacks = placement === "below" ? directionStackBelow : directionStackAbove;
+          const stack = stacks.get(directionKey) ?? 0;
+          stacks.set(directionKey, stack + 1);
           symbols.push({
             kind: direction.kind === "dynamic" && glyphName !== undefined ? "dynamic" : "text",
             partId: entry.partId,
@@ -1154,7 +1185,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 4.2 * lineSpacing : staffTop - 7.8 * lineSpacing,
+            y: placement === "below"
+              ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + (4.2 + stack * DIRECTION_STACK_GAP) * lineSpacing
+              : staffTop - (7.8 + stack * DIRECTION_STACK_GAP) * lineSpacing,
             placement,
             ...(glyphName === undefined ? { text: direction.value } : { glyphName }),
           });
@@ -1223,16 +1256,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             placement,
           });
         }
-        for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
+        const navigationStacks = new Map<string, number>();
+        for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? uniqueNavigations(measure) : []).entries()) {
           const glyphName = navigation.kind === "segno" ? "segno" : navigation.kind === "coda" ? "coda" : undefined;
           const text = navigation.kind === "da-capo" ? "D.C." : navigation.kind === "dal-segno" ? "D.S." : navigation.kind === "to-coda" ? "To Coda" : navigation.kind === "fine" ? "Fine" : undefined;
+          const navigationKey = navigation.position === undefined ? "0/1" : fractionKey(navigation.position);
+          const stack = navigationStacks.get(navigationKey) ?? 0;
+          navigationStacks.set(navigationKey, stack + 1);
           navigations.push({
             sourceId: `navigation-${measureIndex + 1}-${navigationIndex}`,
             kind: navigation.kind,
             pageIndex,
             systemIndex,
             x: eventLeft + (navigation.position === undefined ? 0 : spacingFraction(navigation.position) * contentWidth),
-            y: Math.max(settings.margin + 1, staffTop - 6.8 * lineSpacing),
+            y: Math.max(settings.margin + 1, staffTop - (6.8 + stack * NAVIGATION_STACK_GAP) * lineSpacing),
             ...(glyphName === undefined ? {} : { glyphName }),
             ...(text === undefined ? {} : { text }),
           });

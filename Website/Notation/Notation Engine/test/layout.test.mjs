@@ -528,6 +528,40 @@ test("above directions and a segno clear the title and composer lines", () => {
   assert.ok(segno.y - 3.04 > composer.y + 1, "the segno's ink sits below the composer line");
 });
 
+test("a text direction and a dynamic direction at one position stack", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [
+      { id: "d1", position: fraction(0, 4), kind: "text", value: "Allegro", placement: "above" },
+      { id: "d2", position: fraction(0, 4), kind: "dynamic", value: "mf", placement: "above" },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const text = result.symbols.find((symbol) => symbol.kind === "text" && symbol.text === "Allegro");
+  const dynamic = result.symbols.find((symbol) => symbol.kind === "dynamic");
+  assert.ok(text !== undefined && dynamic !== undefined);
+  assert.ok(Math.abs(text.y - dynamic.y) >= 1.9, "the two above directions must not share a baseline");
+});
+
+test("duplicate navigation controls draw once and different ones stack", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    navigation: [
+      { kind: "segno", position: fraction(0, 4) },
+      { kind: "segno", position: fraction(0, 4) },
+      { kind: "coda", position: fraction(0, 4) },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.navigations.filter((navigation) => navigation.kind === "segno").length, 1);
+  const segno = result.navigations.find((navigation) => navigation.kind === "segno");
+  const coda = result.navigations.find((navigation) => navigation.kind === "coda");
+  assert.ok(segno !== undefined && coda !== undefined);
+  assert.ok(Math.abs(segno.y - coda.y) >= 3.5, "different navigation glyphs must stack clear of each other");
+});
+
 test("a below direction on the upper staff clears the lower staff clef", () => {
   const upper = makeMeasure({
     id: "m1", number: "1", attributes,

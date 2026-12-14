@@ -145,7 +145,9 @@ layoutScore(score, options?): LayoutResult
 - above directions, tempo and segno/coda reserve top padding per system, and
   below directions/dynamics reserve the staff's entry height, so a first
   system clears the title/composer lines and a below mark on an upper staff
-  clears the next staff's clef and key
+  clears the next staff's clef and key; directions at one position stack two
+  staff spaces apart, different navigation kinds stack four apart, and an
+  identical repeated navigation control is drawn once
 - `symbols` also carries header metadata (`title`, `subtitle`, `lyricist`,
   `composer`, `copyright`) and measure numbers
 - note/chord `wavyLines` — MusicXML `<wavy-line>` records with type and number

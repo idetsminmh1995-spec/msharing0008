@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **457/457** Engine
-tests; published browser bundle `notation-engine-public.js?v=e6c56887fd1d`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **459/459** Engine
+tests; published browser bundle `notation-engine-public.js?v=eb8b9132ad30`.
 
 ## Responsibilities and boundary
 
@@ -360,3 +360,17 @@ a written A5 x infers crash 49, C5 x infers side stick 37, C5 normal infers
 snare 38, B5 x infers tambourine 54 and F5 x infers ride 51. The GP5
 percussion corpus first note moves from C6 to A5 with the same sounding key.
 Engine verification passes 457/457 tests.
+
+## 2026-12-14 — Same-position directions and navigation stack
+
+A text direction and a dynamic direction at the same position used one
+baseline, so the words and the dynamic glyph overprinted. Different navigation
+kinds also shared one y, and a source that repeated the same segno drew it
+three times. Directions at one position now stack by two staff spaces,
+different navigation kinds by four (enough for a coda), and identical
+navigation controls are drawn once. The extents table counts the same stacks,
+so the system's top padding and staff entry height cover the moved marks.
+Regression tests cover text plus dynamic, duplicate segno plus coda, header
+clearance, lower-staff clearance, and corpus scans for mark-to-mark,
+mark-to-header, mark-to-clef/key and mark-to-next-system overlaps.
+Engine verification passes 459/459 tests.

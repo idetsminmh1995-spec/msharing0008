@@ -17500,6 +17500,8 @@ var MSharingNotationEngine = (() => {
     };
   }
   var DURATION_SPACING_SCALE = 8;
+  var DIRECTION_STACK_GAP = 2;
+  var NAVIGATION_STACK_GAP = 4;
   var SPACING_POWER = 0.6;
   var NOTE_SPACING_BY_DURATION = [
     [1 / 128, 2.2],
@@ -18121,11 +18123,22 @@ var MSharingNotationEngine = (() => {
       const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
       return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
     };
+    const uniqueNavigations = (measure) => {
+      const seen = /* @__PURE__ */ new Set();
+      return (measure.navigation ?? []).filter((navigation) => {
+        const key = `${navigation.kind}:${navigation.position === void 0 ? "0/1" : fractionKey(navigation.position)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
     const markExtentsByEntry = staffEntries.map((entry) => entry.measures.map((measure, measureIndex) => {
       const staffHeight = entryHeight(entry);
       let above = 0;
       let below = 0;
       if (entry.staffNumber === 1) {
+        const aboveDirections = /* @__PURE__ */ new Map();
+        const belowDirections = /* @__PURE__ */ new Map();
         for (const direction of measure.directions ?? []) {
           if (direction.kind === "hairpin" || direction.kind === "ottava" || direction.kind === "pedal") continue;
           if (direction.kind === "tempo") {
@@ -18134,12 +18147,24 @@ var MSharingNotationEngine = (() => {
             continue;
           }
           const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
-          if (placement === "above") above = Math.max(above, 7.8 * lineSpacing + 1.8);
-          else below = Math.max(below, staffHeight + 4.2 * lineSpacing + 1.5);
+          const key = fractionKey(direction.position);
+          if (placement === "above") {
+            const stack = aboveDirections.get(key) ?? 0;
+            aboveDirections.set(key, stack + 1);
+            above = Math.max(above, (7.8 + stack * DIRECTION_STACK_GAP) * lineSpacing + 1.8);
+          } else {
+            const stack = belowDirections.get(key) ?? 0;
+            belowDirections.set(key, stack + 1);
+            below = Math.max(below, staffHeight + (4.2 + stack * DIRECTION_STACK_GAP) * lineSpacing + 1.5);
+          }
         }
-        for (const navigation of measure.navigation ?? []) {
+        const navigationStacks = /* @__PURE__ */ new Map();
+        for (const navigation of uniqueNavigations(measure)) {
+          const key = navigation.position === void 0 ? "0/1" : fractionKey(navigation.position);
+          const stack = navigationStacks.get(key) ?? 0;
+          navigationStacks.set(key, stack + 1);
           const height = navigation.kind === "segno" ? 3.04 : navigation.kind === "coda" ? 3.6 : 1.35;
-          above = Math.max(above, 6.8 * lineSpacing + height);
+          above = Math.max(above, (6.8 + stack * NAVIGATION_STACK_GAP) * lineSpacing + height);
         }
       }
       const clef = entry.clefs[measureIndex];
@@ -18427,6 +18452,8 @@ var MSharingNotationEngine = (() => {
             for (const [key2, value] of spacingFractions) spacingFractions.set(key2, value / spacingTotal);
           }
           const spacingFraction = (position) => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
+          const directionStackAbove = /* @__PURE__ */ new Map();
+          const directionStackBelow = /* @__PURE__ */ new Map();
           for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
             if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
             const directionX = measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2);
@@ -18518,6 +18545,10 @@ var MSharingNotationEngine = (() => {
             }
             const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : void 0;
             const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
+            const directionKey = fractionKey(direction.position);
+            const stacks = placement === "below" ? directionStackBelow : directionStackAbove;
+            const stack = stacks.get(directionKey) ?? 0;
+            stacks.set(directionKey, stack + 1);
             symbols.push({
               kind: direction.kind === "dynamic" && glyphName !== void 0 ? "dynamic" : "text",
               partId: entry.partId,
@@ -18526,7 +18557,7 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 4.2 * lineSpacing : staffTop - 7.8 * lineSpacing,
+              y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + (4.2 + stack * DIRECTION_STACK_GAP) * lineSpacing : staffTop - (7.8 + stack * DIRECTION_STACK_GAP) * lineSpacing,
               placement,
               ...glyphName === void 0 ? { text: direction.value } : { glyphName }
             });
@@ -18598,16 +18629,20 @@ var MSharingNotationEngine = (() => {
               placement
             });
           }
-          for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
+          const navigationStacks = /* @__PURE__ */ new Map();
+          for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? uniqueNavigations(measure) : []).entries()) {
             const glyphName = navigation.kind === "segno" ? "segno" : navigation.kind === "coda" ? "coda" : void 0;
             const text = navigation.kind === "da-capo" ? "D.C." : navigation.kind === "dal-segno" ? "D.S." : navigation.kind === "to-coda" ? "To Coda" : navigation.kind === "fine" ? "Fine" : void 0;
+            const navigationKey = navigation.position === void 0 ? "0/1" : fractionKey(navigation.position);
+            const stack = navigationStacks.get(navigationKey) ?? 0;
+            navigationStacks.set(navigationKey, stack + 1);
             navigations.push({
               sourceId: `navigation-${measureIndex + 1}-${navigationIndex}`,
               kind: navigation.kind,
               pageIndex,
               systemIndex,
               x: eventLeft + (navigation.position === void 0 ? 0 : spacingFraction(navigation.position) * contentWidth),
-              y: Math.max(settings.margin + 1, staffTop - 6.8 * lineSpacing),
+              y: Math.max(settings.margin + 1, staffTop - (6.8 + stack * NAVIGATION_STACK_GAP) * lineSpacing),
               ...glyphName === void 0 ? {} : { glyphName },
               ...text === void 0 ? {} : { text }
             });
