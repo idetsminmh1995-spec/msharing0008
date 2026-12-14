@@ -731,15 +731,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
     return Math.max(entryHeight(entry), own.below + nextAbove);
   });
-  const entryTopsFor = (spacing: LayoutSpacing | undefined, minimumTop = 0): { tops: number[]; total: number } => {
+  const entryTopsFor = (
+    spacing: LayoutSpacing | undefined,
+    minimumTop = 0,
+    heights: readonly number[] = entryHeights,
+    firstAbove = lyricExtentsByEntry[0]?.above ?? 0,
+  ): { tops: number[]; total: number } => {
     const tops: number[] = [];
-    const topPad = Math.max(lyricExtentsByEntry[0]?.above ?? 0, minimumTop);
+    const topPad = Math.max(firstAbove, minimumTop);
     let nextEntryTop = topPad;
     let total = topPad;
-    for (const [index, height] of entryHeights.entries()) {
+    for (const [index, height] of heights.entries()) {
       tops.push(nextEntryTop);
       const gap = spacing?.staffDistances?.[String(staffEntries[index]!.staffNumber)] ?? settings.staffGap;
-      if (index < entryHeights.length - 1) total += gap;
+      if (index < heights.length - 1) total += gap;
       nextEntryTop += height + gap;
     }
     return { tops, total };
@@ -751,6 +756,45 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
     return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
   };
+  const markExtentsByEntry = staffEntries.map((entry) => entry.measures.map((measure, measureIndex) => {
+    const staffHeight = entryHeight(entry);
+    let above = 0;
+    let below = 0;
+    if (entry.staffNumber === 1) {
+      for (const direction of measure.directions ?? []) {
+        if (direction.kind === "hairpin" || direction.kind === "ottava" || direction.kind === "pedal") continue;
+        if (direction.kind === "tempo") {
+          const relative = tempoRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
+          above = Math.max(above, -relative + 1.9);
+          continue;
+        }
+        const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
+        if (placement === "above") above = Math.max(above, 7.8 * lineSpacing + 1.8);
+        else below = Math.max(below, staffHeight + 4.2 * lineSpacing + 1.5);
+      }
+      for (const navigation of measure.navigation ?? []) {
+        const height = navigation.kind === "segno" ? 3.04 : navigation.kind === "coda" ? 3.6 : 1.35;
+        above = Math.max(above, 6.8 * lineSpacing + height);
+      }
+    }
+    const clef = entry.clefs[measureIndex];
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        if (event.kind === "rest" || (event.dynamics ?? []).length === 0) continue;
+        const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
+        const eventYs = event.kind === "note"
+          ? [staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), 0, staffHeight)]
+          : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), 0, staffHeight));
+        if (eventYs.length === 0) continue;
+        const eventTop = Math.min(0, ...eventYs);
+        const aboveDynamics = (event.dynamics ?? []).filter((dynamic) => (dynamic.placement ?? "below") === "above").length;
+        const belowDynamics = (event.dynamics ?? []).filter((dynamic) => (dynamic.placement ?? "below") !== "above").length;
+        if (aboveDynamics > 0) above = Math.max(above, -eventTop + (3 + (aboveDynamics - 1) * 1.2) * lineSpacing + 1.8);
+        if (belowDynamics > 0) below = Math.max(below, staffHeight + (2.2 + (belowDynamics - 1) * 1.2) * lineSpacing + 1.5);
+      }
+    }
+    return { above, below };
+  }));
   const chordRelativeY = (measure: Measure, clef: Clef | undefined, entry: StaffEntry, measureIndex: number): number =>
     Math.min(-8 * lineSpacing, tempoRelativeY(measure, clef, entry, measureIndex) - 2 * lineSpacing);
   const chordAboveExtents = staffEntries.map((entry) => {
@@ -775,15 +819,24 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const firstMeasureIndex = measureIndexes[0];
     const systemSpacing = layoutSpacingAt(score, firstMeasureIndex ?? 0);
     const chordTopExtent = chordAboveExtents[0] ?? 0;
+    const systemMarkAbove = staffEntries.map((_, index) =>
+      Math.max(0, ...measureIndexes.map((measureIndex) => markExtentsByEntry[index]?.[measureIndex]?.above ?? 0)));
+    const systemMarkBelow = staffEntries.map((_, index) =>
+      Math.max(0, ...measureIndexes.map((measureIndex) => markExtentsByEntry[index]?.[measureIndex]?.below ?? 0)));
+    const systemEntryHeights = staffEntries.map((entry, index) => {
+      const ownBelow = Math.max(lyricExtentsByEntry[index]?.below ?? 0, systemMarkBelow[index] ?? 0);
+      const nextAbove = Math.max(lyricExtentsByEntry[index + 1]?.above ?? 0, systemMarkAbove[index + 1] ?? 0);
+      return Math.max(entryBodyHeights[index] ?? entryHeight(entry), ownBelow + nextAbove);
+    });
     let systemEntryTops: number[] = [];
     let systemStaffGapTotal = 0;
     let systemHeight = 0;
     const computeSystemGeometry = (): void => {
       const minimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
-      const geometry = entryTopsFor(systemSpacing, minimumTop);
+      const geometry = entryTopsFor(systemSpacing, minimumTop, systemEntryHeights, systemMarkAbove[0] ?? 0);
       systemEntryTops = geometry.tops;
       systemStaffGapTotal = geometry.total;
-      systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+      systemHeight = systemEntryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
     };
     computeSystemGeometry();
     const previousSystem = systems.at(-1);

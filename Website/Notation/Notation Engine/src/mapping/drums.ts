@@ -15,14 +15,14 @@ function display(step: Pitch["step"], octave: number, notehead?: string, stem?: 
 
 /** General MIDI percussion keys (GM1 35-81 and GM2 27-34, 82-87) and their staff notation. */
 export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
-  27: display("C", 6, "x", "up"),
-  28: display("D", 6, "x", "up"),
-  29: display("E", 6, "x", "up"),
-  30: display("F", 6, "x", "up"),
-  31: display("G", 6, "x", "up"),
-  32: display("A", 6, "x", "up"),
-  33: display("B", 6, "x", "up"),
-  34: display("C", 7, "x", "up"),
+  27: display("A", 5, "x", "up"),
+  28: display("C", 5, undefined, "up"),
+  29: display("B", 5, "x", "up"),
+  30: display("B", 5, "x", "up"),
+  31: display("C", 5, "x", "up"),
+  32: display("C", 5, "x", "up"),
+  33: display("C", 5, "x", "up"),
+  34: display("F", 5, "x", "up"),
   35: display("F", 4, undefined, "down"),
   36: display("F", 4, undefined, "down"),
   37: display("C", 5, "x", "up"),
@@ -70,10 +70,10 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   79: display("B", 5, "x", "up"),
   80: display("B", 5, "x", "up"),
   81: display("B", 5, "x", "up"),
-  82: display("D", 6, "x", "up"),
-  83: display("E", 6, "x", "up"),
-  84: display("F", 6, "x", "up"),
-  85: display("G", 6, "x", "up"),
+  82: display("B", 5, "x", "up"),
+  83: display("B", 5, "x", "up"),
+  84: display("A", 5, "x", "up"),
+  85: display("B", 5, "x", "up"),
   86: display("F", 4, undefined, "down"),
   87: display("F", 4, undefined, "down"),
 };
@@ -134,14 +134,16 @@ export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?
   const preferred = notehead === undefined ? DRUM_KEY_PREFERENCE[`${pitch.step}${pitch.octave}`] : undefined;
   if (preferred !== undefined) return preferred;
   const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch.step && value.octave === pitch.octave);
+  const gm1 = entries.filter(([key]) => Number(key) >= 35 && Number(key) <= 81);
+  const candidates = gm1.length > 0 ? gm1 : entries;
   const stated = notehead === "normal" ? undefined : notehead;
   const match = (notehead === undefined
     ? undefined
     : stated === undefined
-      ? entries.find(([, value]) => value.notehead === undefined)
-      : entries.find(([, value]) => value.notehead === stated))
-    ?? entries.find(([, value]) => value.notehead !== undefined)
-    ?? entries[0];
+      ? candidates.find(([, value]) => value.notehead === undefined)
+      : candidates.find(([, value]) => value.notehead === stated))
+    ?? candidates.find(([, value]) => value.notehead !== undefined)
+    ?? candidates[0];
   return match === undefined ? undefined : Number(match[0]);
 }
 

@@ -142,6 +142,10 @@ layoutScore(score, options?): LayoutResult
 - `marks`, `lyrics` — text bands are reserved separately for dynamics and lyrics below/above the staff, so a dynamic and a lyric do not share a baseline; multiple articulations stack by 1.2 staff spaces, and an above lyric clears an above ornament
 - accidental columns, long lyrics, many accidentals and attached dynamics add local horizontal padding to their onset, so dense engraving keeps glyph and text boxes apart; two voices at one onset are offset by the lower voice's measured glyph width plus 0.17 staff spaces, with a 1.35-space minimum, so a whole notehead or dotted note widens the gap instead of letting a rest sit inside it
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
+- above directions, tempo and segno/coda reserve top padding per system, and
+  below directions/dynamics reserve the staff's entry height, so a first
+  system clears the title/composer lines and a below mark on an upper staff
+  clears the next staff's clef and key
 - `symbols` also carries header metadata (`title`, `subtitle`, `lyricist`,
   `composer`, `copyright`) and measure numbers
 - note/chord `wavyLines` — MusicXML `<wavy-line>` records with type and number
@@ -410,7 +414,11 @@ the program name for a generic `Track N` name. Channel 10 and drum-like track
 names always use the percussion profile.
 
 MIDI pitch spelling follows the first key signature: sharps for a sharp key,
-flats for a flat key. `DRUM_DISPLAY` covers General MIDI percussion keys 35-81. Each entry gives the
+flats for a flat key. `DRUM_DISPLAY` covers GM1 percussion keys 35-81 and the
+GM2 keys 27-34 and 82-87. GM2-only effect keys use the existing staff lanes
+(High Q/Belltree A5, Slap C5, Scratch/Shaker/Jingle/Castanets B5, Sticks/
+Square Click/Metronome Click C5 with an x head, Metronome Bell F5 with an x
+head); no GM2-only key sits above B5. Each entry gives the
 staff step/octave, optional `x` notehead, and stem direction. The map is used
 for MIDI drum notation and is the public table a host can inspect. A MIDI
 drum event keeps the display pitch for engraving and the original GM key as

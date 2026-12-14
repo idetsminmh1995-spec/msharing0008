@@ -18101,15 +18101,15 @@ var MSharingNotationEngine = (() => {
       const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
       return Math.max(entryHeight(entry), own.below + nextAbove);
     });
-    const entryTopsFor = (spacing, minimumTop = 0) => {
+    const entryTopsFor = (spacing, minimumTop = 0, heights = entryHeights, firstAbove = lyricExtentsByEntry[0]?.above ?? 0) => {
       const tops = [];
-      const topPad = Math.max(lyricExtentsByEntry[0]?.above ?? 0, minimumTop);
+      const topPad = Math.max(firstAbove, minimumTop);
       let nextEntryTop = topPad;
       let total = topPad;
-      for (const [index, height] of entryHeights.entries()) {
+      for (const [index, height] of heights.entries()) {
         tops.push(nextEntryTop);
         const gap = spacing?.staffDistances?.[String(staffEntries[index].staffNumber)] ?? settings.staffGap;
-        if (index < entryHeights.length - 1) total += gap;
+        if (index < heights.length - 1) total += gap;
         nextEntryTop += height + gap;
       }
       return { tops, total };
@@ -18121,6 +18121,43 @@ var MSharingNotationEngine = (() => {
       const topNoteY = topmostNoteY(measure, clef, 0, entryHeight(entry), entry.attributes[measureIndex]?.clefChanges);
       return Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
     };
+    const markExtentsByEntry = staffEntries.map((entry) => entry.measures.map((measure, measureIndex) => {
+      const staffHeight = entryHeight(entry);
+      let above = 0;
+      let below = 0;
+      if (entry.staffNumber === 1) {
+        for (const direction of measure.directions ?? []) {
+          if (direction.kind === "hairpin" || direction.kind === "ottava" || direction.kind === "pedal") continue;
+          if (direction.kind === "tempo") {
+            const relative = tempoRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
+            above = Math.max(above, -relative + 1.9);
+            continue;
+          }
+          const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
+          if (placement === "above") above = Math.max(above, 7.8 * lineSpacing + 1.8);
+          else below = Math.max(below, staffHeight + 4.2 * lineSpacing + 1.5);
+        }
+        for (const navigation of measure.navigation ?? []) {
+          const height = navigation.kind === "segno" ? 3.04 : navigation.kind === "coda" ? 3.6 : 1.35;
+          above = Math.max(above, 6.8 * lineSpacing + height);
+        }
+      }
+      const clef = entry.clefs[measureIndex];
+      for (const voice of measure.voices) {
+        for (const event of voice.events) {
+          if (event.kind === "rest" || (event.dynamics ?? []).length === 0) continue;
+          const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
+          const eventYs = event.kind === "note" ? [staffY(event.pitch, clefForPitchBasis(eventClef, event.pitch, event.soundingPitch), 0, staffHeight)] : event.tones.map((tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), 0, staffHeight));
+          if (eventYs.length === 0) continue;
+          const eventTop = Math.min(0, ...eventYs);
+          const aboveDynamics = (event.dynamics ?? []).filter((dynamic) => (dynamic.placement ?? "below") === "above").length;
+          const belowDynamics = (event.dynamics ?? []).filter((dynamic) => (dynamic.placement ?? "below") !== "above").length;
+          if (aboveDynamics > 0) above = Math.max(above, -eventTop + (3 + (aboveDynamics - 1) * 1.2) * lineSpacing + 1.8);
+          if (belowDynamics > 0) below = Math.max(below, staffHeight + (2.2 + (belowDynamics - 1) * 1.2) * lineSpacing + 1.5);
+        }
+      }
+      return { above, below };
+    }));
     const chordRelativeY = (measure, clef, entry, measureIndex) => Math.min(-8 * lineSpacing, tempoRelativeY(measure, clef, entry, measureIndex) - 2 * lineSpacing);
     const chordAboveExtents = staffEntries.map((entry) => {
       if (entry.staffNumber !== 1) return 0;
@@ -18142,15 +18179,22 @@ var MSharingNotationEngine = (() => {
       const firstMeasureIndex = measureIndexes[0];
       const systemSpacing = layoutSpacingAt(score, firstMeasureIndex ?? 0);
       const chordTopExtent = chordAboveExtents[0] ?? 0;
+      const systemMarkAbove = staffEntries.map((_, index) => Math.max(0, ...measureIndexes.map((measureIndex) => markExtentsByEntry[index]?.[measureIndex]?.above ?? 0)));
+      const systemMarkBelow = staffEntries.map((_, index) => Math.max(0, ...measureIndexes.map((measureIndex) => markExtentsByEntry[index]?.[measureIndex]?.below ?? 0)));
+      const systemEntryHeights = staffEntries.map((entry, index) => {
+        const ownBelow = Math.max(lyricExtentsByEntry[index]?.below ?? 0, systemMarkBelow[index] ?? 0);
+        const nextAbove = Math.max(lyricExtentsByEntry[index + 1]?.above ?? 0, systemMarkAbove[index + 1] ?? 0);
+        return Math.max(entryBodyHeights[index] ?? entryHeight(entry), ownBelow + nextAbove);
+      });
       let systemEntryTops = [];
       let systemStaffGapTotal = 0;
       let systemHeight = 0;
       const computeSystemGeometry = () => {
         const minimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
-        const geometry = entryTopsFor(systemSpacing, minimumTop);
+        const geometry = entryTopsFor(systemSpacing, minimumTop, systemEntryHeights, systemMarkAbove[0] ?? 0);
         systemEntryTops = geometry.tops;
         systemStaffGapTotal = geometry.total;
-        systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
+        systemHeight = systemEntryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
       };
       computeSystemGeometry();
       const previousSystem = systems.at(-1);
@@ -20789,14 +20833,14 @@ var MSharingNotationEngine = (() => {
     return { step, octave, ...notehead === void 0 ? {} : { notehead }, ...stem === void 0 ? {} : { stem } };
   }
   var DRUM_DISPLAY = {
-    27: display("C", 6, "x", "up"),
-    28: display("D", 6, "x", "up"),
-    29: display("E", 6, "x", "up"),
-    30: display("F", 6, "x", "up"),
-    31: display("G", 6, "x", "up"),
-    32: display("A", 6, "x", "up"),
-    33: display("B", 6, "x", "up"),
-    34: display("C", 7, "x", "up"),
+    27: display("A", 5, "x", "up"),
+    28: display("C", 5, void 0, "up"),
+    29: display("B", 5, "x", "up"),
+    30: display("B", 5, "x", "up"),
+    31: display("C", 5, "x", "up"),
+    32: display("C", 5, "x", "up"),
+    33: display("C", 5, "x", "up"),
+    34: display("F", 5, "x", "up"),
     35: display("F", 4, void 0, "down"),
     36: display("F", 4, void 0, "down"),
     37: display("C", 5, "x", "up"),
@@ -20844,10 +20888,10 @@ var MSharingNotationEngine = (() => {
     79: display("B", 5, "x", "up"),
     80: display("B", 5, "x", "up"),
     81: display("B", 5, "x", "up"),
-    82: display("D", 6, "x", "up"),
-    83: display("E", 6, "x", "up"),
-    84: display("F", 6, "x", "up"),
-    85: display("G", 6, "x", "up"),
+    82: display("B", 5, "x", "up"),
+    83: display("B", 5, "x", "up"),
+    84: display("A", 5, "x", "up"),
+    85: display("B", 5, "x", "up"),
     86: display("F", 4, void 0, "down"),
     87: display("F", 4, void 0, "down")
   };
@@ -20899,8 +20943,10 @@ var MSharingNotationEngine = (() => {
     const preferred = notehead === void 0 ? DRUM_KEY_PREFERENCE[`${pitch2.step}${pitch2.octave}`] : void 0;
     if (preferred !== void 0) return preferred;
     const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
+    const gm1 = entries.filter(([key]) => Number(key) >= 35 && Number(key) <= 81);
+    const candidates = gm1.length > 0 ? gm1 : entries;
     const stated = notehead === "normal" ? void 0 : notehead;
-    const match = (notehead === void 0 ? void 0 : stated === void 0 ? entries.find(([, value]) => value.notehead === void 0) : entries.find(([, value]) => value.notehead === stated)) ?? entries.find(([, value]) => value.notehead !== void 0) ?? entries[0];
+    const match = (notehead === void 0 ? void 0 : stated === void 0 ? candidates.find(([, value]) => value.notehead === void 0) : candidates.find(([, value]) => value.notehead === stated)) ?? candidates.find(([, value]) => value.notehead !== void 0) ?? candidates[0];
     return match === void 0 ? void 0 : Number(match[0]);
   }
   function drumDisplayKey(note, mode = "gm") {

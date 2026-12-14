@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 452/452 tests at this update.
+passed 457/457 tests at this update.
 
 ## 1. Decisions
 
@@ -472,9 +472,10 @@ format-matrix checks are in the suite.
 
 - **GM2's added percussion keys are mapped.** `DRUM_DISPLAY` now covers GM1
   35-81 and the GM2 range 27-34 and 82-87 (high Q through metronome bell,
-  shaker through open surdo), with high percussion on ledger positions and the
-  two surdos on the low F line. A GM2 drum note gets a notehead and a staff
-  position instead of an unpositioned fallback.
+  shaker through open surdo), with the two surdos on the low F line. A GM2
+  drum note gets a notehead and a staff position instead of an unpositioned
+  fallback. The original ledger positions for 27-34/82-85 were too high; see
+  §5bj for the current staff-lane mapping.
 
 ## 5aa. 2026-12-07 MIDI SysEx is skipped
 
@@ -859,6 +860,46 @@ with the full Engine verification.
   the affected MuseScore, MusicXML and Guitar Pro hashes changed only with
   the moved rests.
 - Full Engine verification passes **452/452** tests.
+
+## 5bi. 2026-12-14 Direction, segno and dynamic vertical clearance
+
+- **Root cause:** above directions were fixed at `staffTop - 7.8` and
+  navigations at `staffTop - 6.8`, which is inside the title/composer band on
+  a first system. Below directions were fixed at `staffTop + 4.2` past the
+  staff, which can land on the next staff's clef and key. Event dynamics had
+  the same gap: they were not part of the system's vertical reservation.
+- **Fix:** `markExtentsByEntry` measures, per measure, the above and below ink
+  of non-span directions (text, rehearsal, dynamic, tempo), segno/coda
+  navigation and event dynamics. The system loop takes the maximum over its
+  own measures, reserves that above extent as top padding and adds the below
+  extent to the staff's entry height. Only systems that carry a mark reserve
+  the room, so the first system clears the header and a grand staff's lower
+  staff clears a below dynamic. The old global lyric reservation is unchanged.
+- Regression: a title/composer first system puts above text and segno ink
+  below the composer line; a below direction and a below event dynamic on the
+  upper staff both leave the lower staff below their ink. Corpus scans for
+  above marks over header text and below marks over the next staff are empty.
+  Systems with marks grow, so some corpus page counts increase.
+- Full Engine verification passes **457/457** tests.
+
+## 5bj. 2026-12-14 GM2 effect keys use staff lanes
+
+- **Root cause:** GM2 keys 27-34 were C6-C7 and 82-85 were D6-G6, i.e. two to
+  six ledger lines above the staff. They are effect keys, not high toms, so
+  the ledger run made a kit look wrong and stretched the system.
+- **Fix:** GM2-only effect keys use the existing staff lanes by family:
+  High Q and Belltree on A5, Slap on C5, Scratch Push/Pull, Shaker, Jingle
+  Bell and Castanets on B5, Sticks/Square Click/Metronome Click on C5 with an
+  x head, and Metronome Bell on F5 with an x head. No GM2-only key is above
+  B5. `drumKeyForPitch()` prefers GM1 entries, so a written A5 x still infers
+  crash cymbal 49 (not High Q), C5 x still infers side stick 37, C5 normal
+  still infers snare 38, B5 x still infers tambourine 54 and F5 x still
+  infers ride 51.
+- Regression: all 27-34/82-85 displays are at octave 5 or lower, a MIDI score
+  using 27-34 draws every notehead within three staff spaces of the top line,
+  and inferred written lanes keep their GM1 keys. The GP5 percussion corpus
+  first note moves from C6 to A5; its sounding key is unchanged.
+- Full Engine verification passes **457/457** tests.
 
 ## 6. Declared-scope coverage and open gaps
 

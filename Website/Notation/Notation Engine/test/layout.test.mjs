@@ -509,6 +509,67 @@ test("direction dynamics use the dynamic glyph at their own position", () => {
   assert.equal(dynamic?.text, undefined);
 });
 
+test("above directions and a segno clear the title and composer lines", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "d1", position: fraction(0, 4), kind: "text", value: "Allegro", placement: "above" }],
+    navigation: [{ kind: "segno", position: fraction(1, 2) }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(makeScore({
+    id: "direction-header", title: "Song", composer: "Composer",
+    parts: [makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })],
+  }));
+  const composer = result.symbols.find((symbol) => symbol.kind === "composer");
+  const direction = result.symbols.find((symbol) => symbol.kind === "text" && symbol.text === "Allegro");
+  const segno = result.navigations.find((navigation) => navigation.kind === "segno");
+  assert.ok(composer !== undefined && direction !== undefined && segno !== undefined);
+  assert.ok(direction.y - 1.8 > composer.y + 1, "the direction's ink sits below the composer line");
+  assert.ok(segno.y - 3.04 > composer.y + 1, "the segno's ink sits below the composer line");
+});
+
+test("a below direction on the upper staff clears the lower staff clef", () => {
+  const upper = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "d1", position: fraction(0, 4), kind: "dynamic", value: "mf", placement: "below" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })],
+  });
+  const lowerAttributes = makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) });
+  const lower = makeMeasure({
+    id: "m2", number: "2", attributes: lowerAttributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({
+    id: "p1", name: "Piano", staves: [staff("s1", 1, [upper]), staff("s2", 2, [lower])],
+  })]));
+  const dynamic = result.symbols.find((symbol) => symbol.kind === "dynamic");
+  const lowerStaff = result.staves.find((candidate) => candidate.staffNumber === 2);
+  assert.ok(dynamic !== undefined && lowerStaff !== undefined);
+  assert.ok(lowerStaff.y > dynamic.y + 1, "the next staff starts below the direction's ink");
+});
+
+test("a below event dynamic on the upper staff clears the lower staff", () => {
+  const upper = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({
+      id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5),
+      dynamics: [{ value: "mf", placement: "below" }],
+    })] })],
+  });
+  const lowerAttributes = makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) });
+  const lower = makeMeasure({
+    id: "m2", number: "2", attributes: lowerAttributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({
+    id: "p1", name: "Piano", staves: [staff("s1", 1, [upper]), staff("s2", 2, [lower])],
+  })]));
+  const dynamic = result.marks.find((mark) => mark.kind === "dynamic");
+  const lowerStaff = result.staves.find((candidate) => candidate.staffNumber === 2);
+  assert.ok(dynamic !== undefined && lowerStaff !== undefined);
+  assert.ok(lowerStaff.y > dynamic.y + 1, "the next staff starts below the dynamic's ink");
+});
+
 test("tempo is not repeated when the effective tempo has not changed", () => {
   const measures = [0, 1, 2, 3, 4].map((index) => makeMeasure({
     id: `m${index}`, number: String(index + 1), attributes,

@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **452/452** Engine
-tests; published browser bundle `notation-engine-public.js?v=0c5fc836a138`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **457/457** Engine
+tests; published browser bundle `notation-engine-public.js?v=e6c56887fd1d`.
 
 ## Responsibilities and boundary
 
@@ -335,3 +335,28 @@ augmentation dot; higher voices clear that edge by 0.17 spaces with the old
 1.35-space minimum. Percussion drum noteheads stay on their x, while a rest
 moves left in voice 1 or right in a higher voice. Engine verification passes
 452/452 tests; the affected corpus hashes moved only with the rests.
+
+## 2026-12-14 — Direction, segno and dynamic vertical clearance
+
+Above directions sat at a fixed 7.8 staff spaces and segno/coda at 6.8 above
+the staff, inside the title/composer band on a first system. Below directions
+sat 4.2 spaces past the staff and could land on the next staff's clef and key.
+`markExtentsByEntry` now measures each measure's above and below ink for
+non-span directions, tempo, navigation and event dynamics; each system
+reserves only the extent its own measures need. The first system clears the
+header, and a below mark on an upper staff leaves the lower staff below it.
+Some corpus page counts grow because those systems now have real room.
+Engine verification passes 457/457 tests.
+
+## 2026-12-14 — GM2 effect keys use staff lanes
+
+GM2 keys 27-34 were drawn at C6-C7 and 82-85 at D6-G6, two to six ledger lines
+above the staff. They are effect keys, not high toms, so they now use the
+existing staff lanes by family: High Q/Belltree on A5, Slap on C5, Scratch
+Push/Pull, Shaker, Jingle Bell and Castanets on B5, Sticks/Square Click/
+Metronome Click on C5 with an x head, and Metronome Bell on F5 with an x head.
+No GM2-only key is above B5. `drumKeyForPitch()` still prefers GM1 entries, so
+a written A5 x infers crash 49, C5 x infers side stick 37, C5 normal infers
+snare 38, B5 x infers tambourine 54 and F5 x infers ride 51. The GP5
+percussion corpus first note moves from C6 to A5 with the same sounding key.
+Engine verification passes 457/457 tests.

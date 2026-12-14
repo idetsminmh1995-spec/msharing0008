@@ -230,8 +230,41 @@ test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {
   assert.deepEqual(drumDisplayFor(48), { step: "D", octave: 5, stem: "down" });
   assert.deepEqual(drumDisplayFor(60), { step: "C", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(81), { step: "B", octave: 5, notehead: "x", stem: "up" });
-  assert.deepEqual(drumDisplayFor(27), { step: "C", octave: 6, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(27), { step: "A", octave: 5, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(34), { step: "F", octave: 5, notehead: "x", stem: "up" });
   assert.deepEqual(drumDisplayFor(87), { step: "F", octave: 4, stem: "down" });
+});
+
+test("GM2 effect keys use staff lanes instead of the C6-G6 ledger octave", () => {
+  for (const key of [27, 28, 29, 30, 31, 32, 33, 34, 82, 83, 84, 85]) {
+    const value = drumDisplayFor(key);
+    assert.ok(value !== undefined, `GM2 key ${key} has no display`);
+    assert.ok(value.octave <= 5, `GM2 key ${key} still sits above the staff octave`);
+  }
+  assert.deepEqual(drumDisplayFor(28), { step: "C", octave: 5, stem: "up" });
+  assert.deepEqual(drumDisplayFor(31), { step: "C", octave: 5, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(82), { step: "B", octave: 5, notehead: "x", stem: "up" });
+  const notes = [27, 28, 29, 30, 31, 32, 33, 34].map((note, index) => ({
+    track: 0, channel: 9, note, velocity: 100, startTick: index * 120, endTick: index * 120 + 120,
+  }));
+  const score = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Drums", eventCount: notes.length }],
+    notes,
+  }));
+  const layout = layoutScore(score);
+  const staff = layout.staves[0];
+  for (const event of layout.events) {
+    assert.ok(event.noteheads[0] !== undefined);
+    assert.ok(event.noteheads[0].y >= staff.y - 3.1, `${event.sourceId} still draws above the staff octave`);
+  }
+});
+
+test("a written drum lane still infers a GM1 key before a GM2 effect key", () => {
+  assert.equal(drumKeyForPitch({ step: "A", octave: 5 }, "x"), 49);
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "x"), 37);
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "normal"), 38);
+  assert.equal(drumKeyForPitch({ step: "B", octave: 5 }, "x"), 54);
+  assert.equal(drumKeyForPitch({ step: "F", octave: 5 }, "x"), 51);
 });
 
 test("MIDI drum notes keep their display pitch and their sounding GM key", () => {
