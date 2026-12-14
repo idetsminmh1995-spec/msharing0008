@@ -121,7 +121,7 @@ test("grand staff keeps both staves in one system and aligns measures", () => {
   assert.ok(result.events.find((event) => event.sourceId === "bn").noteheads[0].glyphName === "noteheadBlack");
 });
 
-test("clef and time are drawn at the start and only repeated when they change", () => {
+test("clef and key are restated at every system start; time only repeats when it changes", () => {
   const measuresFor = (clef) => Array.from({ length: 8 }, (_, index) => makeMeasure({
     id: `${clef.sign}${index}`,
     number: String(index + 1),
@@ -134,11 +134,28 @@ test("clef and time are drawn at the start and only repeated when they change", 
   });
   const result = layoutScore(scoreWith([part]));
   assert.equal(result.systems.length, 2);
-  assert.equal(result.symbols.filter((symbol) => symbol.kind === "clef").length, 2);
+  assert.equal(result.symbols.filter((symbol) => symbol.kind === "clef").length, 4);
   assert.equal(result.symbols.filter((symbol) => symbol.kind === "time").length, 8);
-  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef" || symbol.kind === "time").every((symbol) => symbol.measureIndex === 0 || symbol.measureIndex === 4));
-  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef").every((symbol) => symbol.systemIndex === 0));
+  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef").every((symbol) => symbol.measureIndex === 0 || symbol.measureIndex === 4));
+  assert.deepEqual(result.symbols.filter((symbol) => symbol.kind === "clef").map((symbol) => symbol.systemIndex), [0, 0, 1, 1]);
   assert.ok(result.symbols.filter((symbol) => symbol.kind === "time" && symbol.measureIndex === 4).every((symbol) => symbol.systemIndex === 1));
+});
+
+test("a new system restates a non-zero key signature and reserves header space", () => {
+  const measures = Array.from({ length: 8 }, (_, index) => makeMeasure({
+    id: `key${index}`, number: String(index + 1),
+    attributes: index === 0 ? makeAttributes({ clef: makeClef("G", 2), key: makeKey(2), time: makeTime(4, 4) }) : undefined,
+    voices: [makeVoice({ id: `kv${index}`, number: 1, events: [] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]), { maxMeasuresPerSystem: 4 });
+  assert.equal(result.systems.length, 2);
+  const keys = result.symbols.filter((symbol) => symbol.kind === "key");
+  assert.ok(keys.some((symbol) => symbol.systemIndex === 0 && symbol.measureIndex === 0));
+  assert.ok(keys.some((symbol) => symbol.systemIndex === 1 && symbol.measureIndex === 4));
+  const firstOfSecond = result.measures.find((measure) => measure.systemIndex === 1 && measure.index === 4);
+  const sibling = result.measures.find((measure) => measure.systemIndex === 1 && measure.index === 5);
+  assert.ok(firstOfSecond !== undefined && sibling !== undefined);
+  assert.ok(firstOfSecond.width > sibling.width, "the first measure must reserve room for the restated header");
 });
 
 test("clef baselines align with their declared staff lines", () => {

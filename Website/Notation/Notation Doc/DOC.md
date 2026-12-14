@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. Within the declared scope
 there are no open implementation gaps; the accuracy roadmap in Plan §8 is
 post-scope work, not missing implementation.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **412/412** Engine
-tests; published browser bundle `notation-engine-public.js?v=cfec7c1f7775`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **413/413** Engine
+tests; published browser bundle `notation-engine-public.js?v=6f2654ab906e`.
 
 ## Responsibilities and boundary
 
@@ -88,6 +88,12 @@ round-trip adapter checks.
 
 ## Verified fixes
 
+- **Every new system restates its clef and key (2026-12-06).** The layout
+  width pass now reserves header space in each system's first measure, and the
+  drawing pass emits the clef and key signature at every system start. A time
+  signature is still restated only when it changes. `layout.test.mjs` covers a
+  two-system score with a non-zero key and checks that the first measure is
+  wider for the header.
 - **MuseScore tremolo is presence-checked (2026-12-06).** A `.mscx`
   `<Chord>` gets `tremolo` only when its `<Tremolo>` child exists and carries
   an integer subtype 0-6. A missing `<Tremolo>` and a `<Tremolo>` without a

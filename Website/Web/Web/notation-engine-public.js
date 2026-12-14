@@ -18051,7 +18051,11 @@ var MSharingNotationEngine = (() => {
         cursorY = settings.margin;
       }
       const systemIndex = systems.length;
-      const naturalWidths = measureIndexes.map((index) => (measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0));
+      const naturalWidths = measureIndexes.map((index, positionInSystem) => {
+        const statedHeader = headerWidths[index] ?? 0;
+        const systemHeader = positionInSystem === 0 ? Math.max(headerAllowance, statedHeader) : statedHeader;
+        return (measureWidths[index] ?? settings.minMeasureWidth) + systemHeader;
+      });
       const baseWidth = naturalWidths.reduce((sum, width) => sum + width, 0);
       const systemWidth = availableWidth;
       const widthScale = baseWidth > 0 ? systemWidth / baseWidth : 1;
@@ -18092,7 +18096,7 @@ var MSharingNotationEngine = (() => {
       }
       let measureX = settings.margin;
       for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
-        const width = widthFor(measureIndex);
+        const width = positionInSystem === measureIndexes.length - 1 ? settings.margin + systemWidth - measureX : widthFor(measureIndex);
         for (const entry of staffEntries) {
           const measure = entry.measures[measureIndex];
           if (measure === void 0) continue;
@@ -18104,8 +18108,9 @@ var MSharingNotationEngine = (() => {
           const previousClef = measureIndex === 0 ? void 0 : entry.clefs[measureIndex - 1];
           const previousKey = measureIndex === 0 ? void 0 : entry.keys[measureIndex - 1];
           const previousTime = measureIndex === 0 ? void 0 : entry.times[measureIndex - 1];
-          const clefChanged = measureIndex === 0 || !sameClef(clef, previousClef);
-          const keyChanged = measureIndex === 0 || !sameKey(key, previousKey);
+          const systemStart = positionInSystem === 0;
+          const clefChanged = systemStart || measureIndex === 0 || !sameClef(clef, previousClef);
+          const keyChanged = systemStart || measureIndex === 0 || !sameKey(key, previousKey);
           const timeChanged = measureIndex === 0 || !sameTime(time, previousTime);
           const measureLayout = {
             index: measureIndex,
