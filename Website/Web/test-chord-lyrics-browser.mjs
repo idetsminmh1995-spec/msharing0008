@@ -92,12 +92,17 @@ try {
   assert.equal(barPlacement.height, Number.parseInt(barPlacement.footerHeight, 10), `the song bar must be the footer height, got ${barPlacement.height}px`);
   assert.equal(await evaluate('document.querySelectorAll("[data-chord-card]").length'), 4);
   assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Guitar');
+  assert.equal(await evaluate('document.querySelector("[data-bottom-bar]").textContent.trim()'), '', 'the bottom bar must show icons only');
+  assert.equal(await evaluate('document.querySelector("[data-song-bpm]").tagName'), 'INPUT', 'BPM must be editable');
+  assert.equal(await evaluate('document.querySelector("[data-key-select]").tagName'), 'SELECT', 'KEY must be editable');
 
-  await evaluate('(() => { const select = document.querySelector("[data-instrument]"); select.value = "piano"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  await evaluate('document.querySelector(\'[data-instrument="piano"]\').click()');
+  assert.equal(await evaluate('document.querySelector(\'[data-instrument="piano"]\').getAttribute("aria-pressed")'), 'true');
   assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Piano');
   assert.ok(await evaluate('document.querySelectorAll("[data-chord-card] svg rect").length') > 0, 'piano diagrams draw keys');
 
-  await evaluate('(() => { const select = document.querySelector("[data-instrument]"); select.value = "ukulele"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  await evaluate('document.querySelector(\'[data-instrument="ukulele"]\').click()');
+  assert.equal(await evaluate('document.querySelector(\'[data-instrument="ukulele"]\').getAttribute("aria-pressed")'), 'true');
   assert.equal(await evaluate('document.querySelector("[data-rack-instrument]").textContent'), 'Ukulele');
   assert.ok(await evaluate('document.querySelectorAll("[data-chord-card] svg line").length') > 0, 'ukulele diagrams draw strings');
 
@@ -107,14 +112,17 @@ try {
   assert.equal(await evaluate('document.querySelector("[data-chord-rack]").hidden'), false);
 
   await evaluate('(() => { const select = document.querySelector("[data-key-select]"); select.value = "A"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
-  assert.equal(await evaluate('document.querySelector("[data-song-key]").textContent'), 'A');
+  assert.equal(await evaluate('document.querySelector("[data-key-select]").value'), 'A');
   assert.match(await evaluate('document.querySelector("[data-chord-lines]").textContent'), /A/);
+
+  await evaluate('(() => { const bpm = document.querySelector("[data-song-bpm]"); bpm.value = "120"; bpm.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  assert.equal(await evaluate('document.querySelector("[data-song-bpm]").value'), '120');
 
   await evaluate('document.querySelector("[data-play]").click()');
   assert.equal(await evaluate('document.querySelector("[data-view=\\"song\\"]").dataset.playState'), 'playing');
   await new Promise((resolve) => setTimeout(resolve, 900));
   assert.ok(await evaluate('document.querySelectorAll("[data-chord-token].is-current").length') > 0, 'the current chord must be highlighted while playing');
-  assert.match(await evaluate('document.querySelector("[data-play-status]").textContent'), /Playing/);
+  assert.match(await evaluate('document.querySelector("[data-play-status]").getAttribute("aria-label")'), /Playing/);
   await evaluate('(() => { const volume = document.querySelector("[data-volume]"); volume.value = "35"; volume.dispatchEvent(new Event("input", { bubbles: true })); })()');
   assert.equal(await evaluate('document.querySelector("[data-volume]").value'), '35');
   await evaluate('document.querySelector("[data-play]").click()');

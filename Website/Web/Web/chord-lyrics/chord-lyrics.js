@@ -32,6 +32,7 @@ const state = {
   artist: "",
   selectedId: null,
   targetKey: null,
+  bpm: null,
   instrument: "guitar",
   chordsVisible: true,
   volume: 72,
@@ -56,11 +57,9 @@ const elements = {
   songSinger: document.querySelector("[data-song-singer]"),
   songTitle: document.querySelector("[data-song-title]"),
   songCredit: document.querySelector("[data-song-credit]"),
-  songKey: document.querySelector("[data-song-key]"),
   songBpm: document.querySelector("[data-song-bpm]"),
   songMeter: document.querySelector("[data-song-meter]"),
   keySelect: document.querySelector("[data-key-select]"),
-  keyReset: document.querySelector("[data-key-reset]"),
   chordLines: document.querySelector("[data-chord-lines]"),
   chordRack: document.querySelector("[data-chord-rack]"),
   chordCards: document.querySelector("[data-chord-cards]"),
@@ -69,12 +68,21 @@ const elements = {
   playStatus: document.querySelector("[data-play-status]"),
   volume: document.querySelector("[data-volume]"),
   chordsToggle: document.querySelector("[data-chords-toggle]"),
-  instrument: document.querySelector("[data-instrument]"),
+  instrumentButtons: [...document.querySelectorAll("[data-instrument]")],
   back: [...document.querySelectorAll("[data-back]")],
 };
 
 const selectedSong = () => state.songs.find((song) => song.id === state.selectedId) ?? null;
 const currentKey = (song) => state.targetKey ?? song?.key ?? "C";
+const currentBpm = (song) => state.bpm ?? song?.bpm ?? 100;
+
+function setPlayStatus(label) {
+  if (!elements.playStatus) return;
+  const text = String(label || "Ready");
+  elements.playStatus.dataset.state = text.toLowerCase().split(/[^a-z]+/)[0] || "ready";
+  elements.playStatus.setAttribute("aria-label", text);
+  elements.playStatus.title = text;
+}
 
 function parseNote(value) {
   const match = /^([A-G][#b]?)(-?\d+)$/.exec(String(value ?? "").trim());
@@ -355,8 +363,7 @@ function renderSong(song) {
   if (elements.songSinger) elements.songSinger.textContent = song.singer;
   if (elements.songTitle) elements.songTitle.textContent = song.title;
   if (elements.songCredit) elements.songCredit.textContent = `တေးရေး: ${song.composer}`;
-  if (elements.songKey) elements.songKey.textContent = currentKey(song);
-  if (elements.songBpm) elements.songBpm.textContent = String(song.bpm);
+  if (elements.songBpm) elements.songBpm.value = String(currentBpm(song));
   if (elements.songMeter) elements.songMeter.textContent = song.meter;
   renderKeySelect(song);
   renderLyrics(song);
@@ -423,7 +430,7 @@ function updatePlayback() {
   const song = selectedSong();
   if (!song) return;
   const elapsed = state.audioContext.currentTime - state.playStart;
-  const beatSeconds = 60 / song.bpm;
+  const beatSeconds = 60 / currentBpm(song);
   const beat = elapsed / beatSeconds;
   const total = state.timeline.reduce((end, entry) => Math.max(end, entry.startBeat + entry.durationBeats), 0);
   if (beat >= total) {
@@ -435,7 +442,7 @@ function updatePlayback() {
     state.activeEntry = active;
     setActiveChord(active);
   }
-  if (elements.playStatus) elements.playStatus.textContent = active ? `Playing · ${active.chord}` : "Playing";
+  setPlayStatus(active ? `Playing · ${active.chord}` : "Playing");
 }
 
 function startPlayback() {
@@ -443,26 +450,27 @@ function startPlayback() {
   if (!song) return;
   const context = getAudioContext();
   if (!context) {
-    if (elements.playStatus) elements.playStatus.textContent = "Audio is unavailable.";
+    setPlayStatus("Audio is unavailable.");
     return;
   }
   stopPlayback("Ready");
   const timeline = buildChordTimeline(song, { key: currentKey(song) });
   if (timeline.length === 0) {
-    if (elements.playStatus) elements.playStatus.textContent = "No chords to play.";
+    setPlayStatus("No chords to play.");
     return;
   }
   state.timeline = timeline;
   state.playStart = context.currentTime + 0.08;
   state.playing = true;
   state.activeEntry = null;
-  const beatSeconds = 60 / song.bpm;
+  const beatSeconds = 60 / currentBpm(song);
   for (const entry of timeline) scheduleChord(entry, state.playStart + entry.startBeat * beatSeconds, beatSeconds);
   if (elements.play) {
-    elements.play.textContent = "Stop";
+    elements.play.setAttribute("aria-label", "Stop");
+    elements.play.title = "Stop";
     elements.play.classList.add("is-playing");
   }
-  if (elements.playStatus) elements.playStatus.textContent = "Playing";
+  setPlayStatus("Playing");
   const songView = document.querySelector('[data-view="song"]');
   if (songView) songView.dataset.playState = "playing";
   state.timer = window.setInterval(updatePlayback, 60);
@@ -480,10 +488,11 @@ function stopPlayback(status = "Ready") {
   state.activeEntry = null;
   setActiveChord(null);
   if (elements.play) {
-    elements.play.textContent = "Play";
+    elements.play.setAttribute("aria-label", "Play");
+    elements.play.title = "Play";
     elements.play.classList.remove("is-playing");
   }
-  if (elements.playStatus) elements.playStatus.textContent = status;
+  setPlayStatus(status);
   const songView = document.querySelector('[data-view="song"]');
   if (songView) songView.dataset.playState = "idle";
 }
@@ -499,6 +508,7 @@ function renderRoute() {
     }
     state.selectedId = song.id;
     state.targetKey = song.key;
+    state.bpm = song.bpm;
     showView("song");
     renderSong(song);
   } else if (next.view === "songs") {
@@ -536,12 +546,14 @@ elements.keySelect?.addEventListener("change", () => {
   stopPlayback("Ready");
   renderSong(song);
 });
-elements.keyReset?.addEventListener("click", () => {
+
+elements.songBpm?.addEventListener("change", () => {
   const song = selectedSong();
   if (!song) return;
-  state.targetKey = song.key;
+  const value = Math.min(240, Math.max(40, Math.round(Number(elements.songBpm.value) || song.bpm)));
+  state.bpm = value;
+  elements.songBpm.value = String(value);
   stopPlayback("Ready");
-  renderSong(song);
 });
 elements.play?.addEventListener("click", () => {
   if (state.playing) stopPlayback("Stopped");
@@ -556,13 +568,16 @@ elements.chordsToggle?.addEventListener("click", () => {
   if (elements.chordRack) elements.chordRack.hidden = !state.chordsVisible;
   elements.chordsToggle.setAttribute("aria-pressed", String(state.chordsVisible));
 });
-elements.instrument?.addEventListener("change", () => {
-  state.instrument = elements.instrument.value;
-  const song = selectedSong();
-  if (!song) return;
-  stopPlayback("Ready");
-  renderChordRack(song);
-});
+for (const button of elements.instrumentButtons) {
+  button.addEventListener("click", () => {
+    state.instrument = button.dataset.instrument;
+    for (const item of elements.instrumentButtons) item.setAttribute("aria-pressed", String(item === button));
+    const song = selectedSong();
+    if (!song) return;
+    stopPlayback("Ready");
+    renderChordRack(song);
+  });
+}
 window.addEventListener("hashchange", renderRoute);
 window.addEventListener("beforeunload", () => stopPlayback("Ready"));
 document.addEventListener("visibilitychange", () => {

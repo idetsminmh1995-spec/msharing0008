@@ -2532,11 +2532,13 @@ song link both work.
   and song count. Choosing an artist opens that artist's songs.
 - **သီချင်းများ** opens 1:1 square song boxes. Each box shows the title,
   artist, key, BPM and time signature.
-- A song box opens the song page. Its bottom bar carries Play/Stop, playback
-  status, a volume slider, the Chords toggle and the instrument selector.
-  The bar replaces the site footer on the song page: it is fixed to the
-  bottom edge, spans the full page width and uses the footer height. The
-  old footer is hidden while a song is open.
+- A song box opens the song page. Its bottom bar is icon-only: play/stop,
+  a status dot, volume, the Chords toggle and five instrument icons. The
+  bar replaces the site footer on the song page: it is fixed to the bottom
+  edge, spans the full page width and uses the footer height. The old
+  footer is hidden while a song is open.
+- The KEY box is a select and the BPM box is a number field, so both are
+  editable on the song page. The separate Key/Original row was removed.
 - Playback is a small Web Audio chord synth. Each line is one bar; its chord
   tokens share the bar equally. The active chord token turns solid accent,
   and the matching chord card is outlined while it sounds.
@@ -2556,6 +2558,6 @@ Verification:
   active chord highlight while playing, volume set to 35, and no page errors.
   Screenshot: `/tmp/chord-lyrics-page.png`.
 
-Cache keys: `chord-lyrics.css?v=83a6682396b9`,
-`chord-lyrics.js?v=746aac84323d`,
+Cache keys: `chord-lyrics.css?v=d81d48f8cb94`,
+`chord-lyrics.js?v=5e0e72a96e53`,
 `chord-lyrics-core.js?v=101ebe883f93`.

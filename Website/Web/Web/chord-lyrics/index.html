@@ -6,9 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <title>Chord &amp; Lyrics — M Sharing</title>
     <link rel="stylesheet" href="../styles.css" />
-    <link rel="stylesheet" href="chord-lyrics.css?v=83a6682396b9" />
+    <link rel="stylesheet" href="chord-lyrics.css?v=d81d48f8cb94" />
     <script src="../theme.js" defer></script>
-    <script type="module" src="chord-lyrics.js?v=746aac84323d"></script>
+    <script type="module" src="chord-lyrics.js?v=5e0e72a96e53"></script>
   </head>
   <body class="chord-lyrics-page">
     <header class="site-header">
@@ -89,18 +89,12 @@
             <p class="song-credit" data-song-credit></p>
           </div>
           <div class="song-meta" aria-label="Song details">
-            <span><small>KEY</small><strong data-song-key></strong></span>
-            <span><small>BPM</small><strong data-song-bpm></strong></span>
+            <label class="song-meta-field"><small>KEY</small><select data-key-select aria-label="Change song key"></select></label>
+            <label class="song-meta-field"><small>BPM</small><input type="number" min="40" max="240" step="1" data-song-bpm aria-label="Change song tempo" /></label>
             <span><small>TIME</small><strong data-song-meter></strong></span>
           </div>
         </header>
 
-        <div class="song-key-row">
-          <label class="key-change">Key
-            <select data-key-select aria-label="Change song key"></select>
-          </label>
-          <button class="secondary-button" type="button" data-key-reset>Original</button>
-        </div>
 
         <article class="song-sheet">
           <div class="chord-lines" data-chord-lines aria-label="Chord and lyric sheet"></div>
@@ -115,24 +109,25 @@
         </section>
 
         <div class="song-bottom-bar" data-bottom-bar>
-          <button class="play-button" type="button" data-play>Play</button>
-          <span class="play-status" data-play-status role="status">Ready</span>
-          <label class="volume-control">Volume
+          <button class="play-button" type="button" data-play aria-label="Play" title="Play">
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            <svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
+          </button>
+          <span class="play-status" data-play-status role="status" aria-label="Ready" title="Ready"></span>
+          <label class="volume-control" aria-label="Playback volume" title="Volume">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16 8.5a5 5 0 0 1 0 7" /><path d="M18.5 6a8 8 0 0 1 0 12" /></svg>
             <input type="range" min="0" max="100" value="72" data-volume aria-label="Playback volume" />
           </label>
           <button class="chord-toggle" type="button" data-chords-toggle aria-pressed="true" aria-label="Show chord diagrams" title="Chord diagrams">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="10" cy="18" r="1.6" /></svg>
-            <span>Chords</span>
           </button>
-          <label class="instrument-control">Instrument
-            <select data-instrument aria-label="Choose chord instrument">
-              <option value="guitar">Guitar</option>
-              <option value="piano">Piano</option>
-              <option value="bass">Bass</option>
-              <option value="ukulele">Ukulele</option>
-              <option value="violin">Violin</option>
-            </select>
-          </label>
+          <div class="instrument-control" role="group" aria-label="Chord instrument">
+            <button type="button" class="instrument-icon" data-instrument="guitar" aria-label="Guitar" title="Guitar" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6M12.5 5.5l6 6M9 8l7 7" /><path d="M8 12c-2 0-3.5 1.5-3.5 3.5S6 19 8 19s3.5-1.5 3.5-3.5S10 12 8 12Z" /></svg></button>
+            <button type="button" class="instrument-icon" data-instrument="piano" aria-label="Piano" title="Piano" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" /><path d="M8 6v7M12 6v7M16 6v7M10 13v5M14 13v5" /></svg></button>
+            <button type="button" class="instrument-icon" data-instrument="bass" aria-label="Bass" title="Bass" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5M15 4l5 5M11 8l5 5" /><path d="M9 11c-2.5 0-4.5 2-4.5 4.5S6.5 20 9 20s4.5-2 4.5-4.5S11.5 11 9 11Z" /><circle cx="9" cy="15.5" r="1.2" /></svg></button>
+            <button type="button" class="instrument-icon" data-instrument="ukulele" aria-label="Ukulele" title="Ukulele" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l5 5M13 6l5 5M10 9l5 5" /><path d="M8.5 12c-2 0-3.5 1.6-3.5 3.5S6.5 19 8.5 19s3.5-1.6 3.5-3.5S10.5 12 8.5 12Z" /></svg></button>
+            <button type="button" class="instrument-icon" data-instrument="violin" aria-label="Violin" title="Violin" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l5 5M13 4l5 5M10 8l5 5" /><path d="M8.5 11c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4Z" /><path d="M7 14.5h3M7 16.5h3" /></svg></button>
+          </div>
         </div>
       </section>
     </main>
