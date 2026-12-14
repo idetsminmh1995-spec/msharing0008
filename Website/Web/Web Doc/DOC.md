@@ -2401,3 +2401,17 @@ The Web pages were re-keyed to the rebuilt bundle:
 `notation-engine-public.js?v=c35368c1a9dd`.
 
 Verification: `npm run verify` in the Notation Engine passes **314/314** tests.
+
+## 2026-12-06 — Expanded reader coverage
+
+The published engine now reads MuseScore `<Part>` groups as separate
+parts (with names and MIDI program/channel), MuseScore repeat barlines, volta
+endings, chord symbols, ornaments and text-line/trill spanners, ABC `V:`
+voices, repeat barlines, alternate endings, quoted chord symbols and broken
+rhythm, and MIDI CC7 volume/CC10 pan plus truncation diagnostics. MIDI remains
+a generated preview, as documented in `FORMAT_SUPPORT.md`.
+
+The Web pages were re-keyed to the rebuilt bundle:
+`notation-engine-public.js?v=2d84e9c8cfbc`.
+
+Verification: `npm run verify` in the Notation Engine passes **319/319** tests.

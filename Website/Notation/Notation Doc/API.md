@@ -313,8 +313,11 @@ one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, `gp3`,
 Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
 `midi` (tempo, time signature, key signature, note on/off pairs, and program
 changes), and `midiToScore(midi)` turns that timeline into a generated
-`ScoreDocument`
-preview. See `FORMAT_SUPPORT.md` for each format's declared subset and losses.
+`ScoreDocument` preview. `readMuseScore` groups staves by the file's `<Part>`
+elements and returns each Part separately; a file without `<Part>` metadata
+keeps all staves in one part. `readAbc` combines `V:` sections as voices of one
+staff and reads repeat barlines, alternate endings and quoted chord symbols.
+See `FORMAT_SUPPORT.md` for each format's declared subset and losses.
 
 ## Instrument and percussion mapping
 

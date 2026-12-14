@@ -2424,3 +2424,52 @@ as a data-service boundary: the engine validates and writes a supplied
 Verification: `npm run verify` passes **314/314** Engine tests, including the
 new `test/export.test.mjs` (8 tests). The published browser bundle is
 `notation-engine-public.js?v=c35368c1a9dd`; both Web pages were re-keyed.
+
+## 2026-12-06 — Reader expansion: MuseScore parts/spanners, ABC voices/repeats, MIDI detail
+
+The FORMAT_SUPPORT table's own "known losses" were audited and the reader gaps
+closed where the score model has a destination.
+
+**MuseScore (`readMuseScore`)**
+
+- Staves are grouped by the file's `<Part>` elements instead of always
+  becoming one part. Each Part keeps the staff ids it names, its
+  `trackName`/Instrument name, MIDI program and channel. Staves not named by a
+  Part get a fallback part, and a file with no `<Part>` metadata keeps the old
+  one-part opening path.
+- Repeat barlines (`start-repeat`, `end-repeat`, `end-start-repeat`, repeat
+  count), volta endings, chord symbols (`<Harmony>`), figured bass, ornaments
+  (including `trill` spanners), text-line spanners, and `BarLine` styles now
+  reach `Measure.barlines`, `Measure.chordSymbols`, `Measure.figuredBass`,
+  `NoteEvent.ornaments` and `Measure.directions`.
+- Existing spanners remain: glissando, slur, tie id pairs, ottava, pedal and
+  hairpin.
+
+**ABC (`readAbc`)**
+
+- The parser now reads `V:` sections, including fields after `V:` and voice
+  fields (`M/L/K/Q`) inside the body. Each section becomes a `Voice` on the
+  single staff, so two voices can sound in the same measure.
+- Repeat barlines (`|:`, `:|`, `::`), alternate endings (`[1`, `[2`), quoted
+  chord symbols (`"G"`) and broken rhythm (`>`, `<`) are represented. Chord
+  tones (`[CEG]`), dotted lengths and ties keep their previous behaviour.
+- Tuplets still read as ordinary notes with a diagnostic, and all voices share
+  one staff clef/key because the model has no per-voice clef/key.
+
+**MIDI (`midiToScoreWithDiagnostics`)**
+
+- MIDI remains a generated preview by definition: MIDI has no spelling, voice,
+  beam or layout information. The honest boundary is now explicit in
+  `FORMAT_SUPPORT.md`.
+- CC7 volume and CC10 pan at the first note reach the `Instrument`; track
+  names, channel, program and bank were already preserved.
+- An empty MIDI file reports `MIDI_EMPTY`; a preview truncated at
+  `maxMeasures` reports `MIDI_PREVIEW_LIMIT_REACHED`. No informational
+  diagnostic is emitted for an ordinary preview, so existing callers that
+  expect an empty diagnostic list are unchanged.
+
+Verification: `npm run verify` passes **319/319** Engine tests. New coverage is
+in `test/read-formats.test.mjs`: MuseScore Part grouping, repeat/volta/chord
+symbol/ornament reading, text-line/trill spanners, ABC voices/endings/chord
+symbols/broken rhythm, and MIDI volume/pan and preview-limit diagnostics. The
+published browser bundle is `notation-engine-public.js?v=2d84e9c8cfbc`.

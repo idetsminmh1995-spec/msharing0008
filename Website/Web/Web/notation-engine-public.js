@@ -21400,22 +21400,59 @@ var MSharingNotationEngine = (() => {
   }
   function parseHeader(source) {
     const headers = /* @__PURE__ */ new Map();
-    const body = [];
     const diagnostics = [];
     let inBody = false;
+    let currentVoice;
+    const voices = [];
+    const defaultBody = [];
+    const flushVoice = () => {
+      if (currentVoice !== void 0) voices.push(currentVoice);
+      currentVoice = void 0;
+    };
+    const startVoice = (id, fields) => {
+      flushVoice();
+      const nameMatch = /(?:^|\s)name=("([^"]*)"|([^\s]+))/.exec(fields);
+      const name = nameMatch === null ? void 0 : nameMatch[2] ?? nameMatch[3];
+      currentVoice = { id, ...name === void 0 ? {} : { name }, headers: /* @__PURE__ */ new Map(), lines: [] };
+    };
     for (const line2 of source.split(/\r?\n/)) {
       const trimmed = line2.trim();
       if (trimmed.startsWith("%%") || /^I:/.test(trimmed)) continue;
-      const match = /^([A-Za-z]):\s*(.*)$/.exec(line2);
-      if (!inBody && match !== null) {
-        headers.set(match[1].toUpperCase(), match[2].trim());
-        if (match[1].toUpperCase() === "K") inBody = true;
+      const voice = /^V:\s*(\S+)(?:\s+(.*))?$/.exec(trimmed);
+      if (voice !== null) {
+        startVoice(voice[1], voice[2] ?? "");
         continue;
       }
-      if (inBody || line2.trim().length > 0) body.push(line2);
+      if (!inBody) {
+        const match = /^([A-Za-z]):\s*(.*)$/.exec(line2);
+        if (match !== null) {
+          headers.set(match[1].toUpperCase(), match[2].trim());
+          if (match[1].toUpperCase() === "K") inBody = true;
+          continue;
+        }
+      } else {
+        const field = /^([MLKQ]):\s*(.*)$/.exec(trimmed);
+        if (field !== null && currentVoice !== void 0) {
+          currentVoice.headers.set(field[1].toUpperCase(), field[2].trim());
+          continue;
+        }
+      }
+      if (currentVoice !== void 0) currentVoice.lines.push(line2);
+      else if (inBody || line2.trim().length > 0) defaultBody.push(line2);
     }
+    flushVoice();
+    if (voices.length === 0) voices.push({ id: "1", headers: /* @__PURE__ */ new Map(), lines: defaultBody });
     if (!headers.has("K")) diagnostics.push({ code: "ABC_MISSING_KEY", severity: "warning", message: "ABC has no K: header; C major is used" });
-    return { headers, body: body.join("\n"), diagnostics };
+    return {
+      headers,
+      diagnostics,
+      voices: voices.map((voice) => ({
+        id: voice.id,
+        ...voice.name === void 0 ? {} : { name: voice.name },
+        headers: voice.headers,
+        body: voice.lines.join("\n")
+      }))
+    };
   }
   function parseMeter(value, diagnostics) {
     if (value === void 0 || value === "C") return makeTime(4, 4, value === "C" ? "common" : void 0);
@@ -21476,14 +21513,49 @@ var MSharingNotationEngine = (() => {
     const octave = (letter === letter.toUpperCase() ? 4 : 5) + octaveMarks;
     return makePitch(step, alter, octave);
   }
+  function readLengthToken(segment, index) {
+    const match = /^(\d+(?:\/\d*)?|\/\d*)?((?:>|<)+)?/.exec(segment.slice(index));
+    if (match === null || match[1] === void 0 && match[2] === void 0) return { token: { brokenCount: 0 }, next: index };
+    const brokenText = match[2] ?? "";
+    const broken = brokenText.startsWith(">") ? ">" : brokenText.startsWith("<") ? "<" : void 0;
+    const length = match[1] === void 0 ? void 0 : parseLength(match[1]);
+    return {
+      token: { ...length === void 0 ? {} : { length }, ...broken === void 0 ? {} : { broken }, brokenCount: brokenText.length },
+      next: index + match[0].length
+    };
+  }
+  function applyBroken(length, token, pending) {
+    let result = length;
+    if (pending.factor.numerator !== pending.factor.denominator) result = multiplyFractions(result, pending.factor);
+    pending.factor = fraction(1, 1);
+    if (token.broken !== void 0) {
+      const step = 2 ** Math.max(1, token.brokenCount);
+      result = multiplyFractions(result, fraction(token.broken === ">" ? 1 : step, token.broken === ">" ? step : 1));
+      pending.factor = fraction(token.broken === ">" ? step : 1, token.broken === ">" ? 1 : step);
+    }
+    return result;
+  }
   function parseNotes(segment, defaultLength, diagnostics) {
     const notes = [];
+    const chordSymbols = [];
     const accidentals = /* @__PURE__ */ new Map();
+    const pending = { factor: fraction(1, 1) };
     let index = 0;
     while (index < segment.length) {
       const char = segment[index];
       if (/\s/.test(char)) {
         index += 1;
+        continue;
+      }
+      if (char === '"') {
+        const end = segment.indexOf('"', index + 1);
+        if (end === -1) {
+          diagnostics.push({ code: "ABC_UNCLOSED_ANNOTATION", severity: "warning", message: "ABC annotation has no closing quote" });
+          break;
+        }
+        const value = segment.slice(index + 1, end).trim();
+        if (value.length > 0) chordSymbols.push({ value, noteIndex: notes.length });
+        index = end + 1;
         continue;
       }
       if (char === "(" || char === ")") {
@@ -21506,77 +21578,164 @@ var MSharingNotationEngine = (() => {
           const parsed = notePitch(match2[2], match2[1] ?? "", (match2[3].match(/'/g) ?? []).length - (match2[3].match(/,/g) ?? []).length, accidentals);
           if (parsed !== void 0) pitches.push(parsed);
         }
-        let cursor = end + 1;
-        const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*|>|<)/.exec(segment.slice(cursor));
-        const length2 = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]) ?? fraction(1, 1));
-        if (lengthMatch !== null) cursor += lengthMatch[1].length;
+        const lengthToken2 = readLengthToken(segment, end + 1);
+        const base2 = lengthToken2.token.length ?? fraction(1, 1);
+        const length2 = applyBroken(multiplyFractions(defaultLength, base2), lengthToken2.token, pending);
         if (pitches.length > 0) notes.push({ pitches, rest: false, length: length2, tie: false, tieStop: false });
-        index = cursor;
+        index = lengthToken2.next;
         continue;
       }
       if (char === "z" || char === "x" || char === "Z" || char === "X") {
         index += 1;
-        const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*)/.exec(segment.slice(index));
-        const length2 = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]) ?? fraction(1, 1));
-        if (lengthMatch !== null) index += lengthMatch[1].length;
+        const lengthToken2 = readLengthToken(segment, index);
+        const base2 = lengthToken2.token.length ?? fraction(1, 1);
+        const length2 = char === "Z" || char === "X" ? multiplyFractions(defaultLength, fraction(8, 1)) : applyBroken(multiplyFractions(defaultLength, base2), lengthToken2.token, pending);
+        if (lengthToken2.token.broken === void 0 && char !== "Z" && char !== "X") pending.factor = fraction(1, 1);
         notes.push({ pitches: [], rest: true, length: length2, tie: false, tieStop: false });
+        index = lengthToken2.next;
         continue;
       }
-      const match = /^(\^+|_{1,2}|=)?([A-Ga-g])([,']*)(\d+(?:\/\d*)?|\/\d*|>|<)?(-)?/.exec(segment.slice(index));
+      const match = /^(\^+|_{1,2}|=)?([A-Ga-g])([,']*)/.exec(segment.slice(index));
       if (match === null) {
         index += 1;
         continue;
       }
-      const parsedPitch = notePitch(match[2], match[1] ?? "", (match[3].match(/'/g) ?? []).length - (match[3].match(/,/g) ?? []).length, accidentals);
-      const length = match[4] === void 0 ? defaultLength : multiplyFractions(defaultLength, parseLength(match[4]) ?? fraction(1, 1));
-      notes.push({ pitches: parsedPitch === void 0 ? [] : [parsedPitch], rest: parsedPitch === void 0, length, tie: match[5] === "-", tieStop: false });
       index += match[0].length;
+      const parsedPitch = notePitch(match[2], match[1] ?? "", (match[3].match(/'/g) ?? []).length - (match[3].match(/,/g) ?? []).length, accidentals);
+      const lengthToken = readLengthToken(segment, index);
+      const base = lengthToken.token.length ?? fraction(1, 1);
+      const length = applyBroken(multiplyFractions(defaultLength, base), lengthToken.token, pending);
+      const tie = /^-/.test(segment.slice(lengthToken.next));
+      if (tie) index = lengthToken.next + 1;
+      else index = lengthToken.next;
+      notes.push({ pitches: parsedPitch === void 0 ? [] : [parsedPitch], rest: parsedPitch === void 0, length, tie, tieStop: false });
     }
-    for (let index2 = 1; index2 < notes.length; index2 += 1) {
-      if (notes[index2 - 1].tie && !notes[index2].rest) notes[index2] = { ...notes[index2], tieStop: true };
+    for (let noteIndex = 1; noteIndex < notes.length; noteIndex += 1) {
+      if (notes[noteIndex - 1].tie && !notes[noteIndex].rest) notes[noteIndex] = { ...notes[noteIndex], tieStop: true };
     }
-    return notes;
+    return { notes, chordSymbols };
+  }
+  function splitAbcMeasures(body) {
+    const tokens = body.split(/(\|]|\|\||:\||\|:|::|\[\||\|)/);
+    const chunks = [];
+    let current;
+    let pendingLeft;
+    let activeEnding;
+    const startCurrent = (text) => {
+      let segment = text.trim();
+      if (segment.length === 0) return;
+      const barlines = [];
+      if (pendingLeft !== void 0) {
+        barlines.push(pendingLeft);
+        pendingLeft = void 0;
+      }
+      const ending = /^\[(\d+(?:,\d+)*)\s*/.exec(segment);
+      if (ending !== null) {
+        activeEnding = ending[1];
+        segment = segment.slice(ending[0].length).trim();
+        barlines.push(makeBarline({ location: "left", endings: [{ number: activeEnding, type: "start" }] }));
+      }
+      if (segment.length > 0) current = { segment, barlines };
+    };
+    for (const token of tokens) {
+      if (!/^(\|]|\|\||:\||\|:|::|\[\||\|)$/.test(token)) {
+        startCurrent(token);
+        continue;
+      }
+      if (current !== void 0) {
+        if (token === ":|" || token === "::") {
+          current.barlines.push(makeBarline({ location: "right", repeat: { direction: "backward" }, ...activeEnding === void 0 ? {} : { endings: [{ number: activeEnding, type: "stop" }] } }));
+        } else if (token === "|]") {
+          current.barlines.push(makeBarline({ location: "right", style: "light-heavy" }));
+        } else if (token === "||") {
+          current.barlines.push(makeBarline({ location: "right", style: "light-light" }));
+        }
+        if (activeEnding !== void 0 && token !== ":|" && token !== "::") {
+          current.barlines.push(makeBarline({ location: "right", endings: [{ number: activeEnding, type: "stop" }] }));
+          activeEnding = void 0;
+        }
+        if (current.segment.length > 0) chunks.push({ segment: current.segment, barlines: current.barlines });
+        current = void 0;
+      }
+      if (token === "|:" || token === "::") pendingLeft = makeBarline({ location: "left", repeat: { direction: "forward" } });
+      if (token === ":|" || token === "::") activeEnding = void 0;
+    }
+    if (current !== void 0 && current.segment.length > 0) {
+      if (activeEnding !== void 0) current.barlines.push(makeBarline({ location: "right", endings: [{ number: activeEnding, type: "stop" }] }));
+      chunks.push({ segment: current.segment, barlines: current.barlines });
+    }
+    return chunks;
   }
   function readAbc(source, options = {}) {
-    const { headers, body, diagnostics } = parseHeader(source);
-    const meter = parseMeter(headers.get("M"), diagnostics);
-    const defaultLengthText = headers.get("L") ?? (meter.beatUnit >= 8 ? "1/8" : "1/8");
-    const defaultLength = parseLength(defaultLengthText) ?? fraction(1, 8);
-    const key = parseKey(headers.get("K"), diagnostics);
-    const tempo = parseTempo(headers.get("Q"));
-    const title = headers.get("T") ?? "Untitled ABC";
+    const document2 = parseHeader(source);
+    const diagnostics = [...document2.diagnostics];
+    const title = document2.headers.get("T") ?? "Untitled ABC";
+    const composer = document2.headers.get("C");
+    const stringSetup = abcStringSetup(source);
+    const voiceData = document2.voices.map((voice, voiceIndex) => {
+      const meter = parseMeter(voice.headers.get("M") ?? document2.headers.get("M"), diagnostics);
+      const defaultLengthText = voice.headers.get("L") ?? document2.headers.get("L") ?? (meter.beatUnit >= 8 ? "1/8" : "1/8");
+      const defaultLength = parseLength(defaultLengthText) ?? fraction(1, 8);
+      const key = parseKey(voice.headers.get("K") ?? document2.headers.get("K"), diagnostics);
+      const tempo = parseTempo(voice.headers.get("Q") ?? document2.headers.get("Q"));
+      const chunks = splitAbcMeasures(voice.body);
+      const measures2 = chunks.map((chunk, measureIndex) => {
+        const parsed = parseNotes(chunk.segment, defaultLength, diagnostics);
+        const events = [];
+        const symbols = [];
+        let cursor = fraction(0, 1);
+        let symbolIndex = 0;
+        for (const [eventIndex, note] of parsed.notes.entries()) {
+          while (symbolIndex < parsed.chordSymbols.length && parsed.chordSymbols[symbolIndex].noteIndex === eventIndex) {
+            const symbol = parsed.chordSymbols[symbolIndex];
+            symbols.push({ id: `abc-v${voiceIndex + 1}-m${measureIndex + 1}-h${symbolIndex + 1}`, position: cursor, value: symbol.value });
+            symbolIndex += 1;
+          }
+          const id = `abc-v${voiceIndex + 1}-m${measureIndex + 1}-e${eventIndex + 1}`;
+          const writtenDuration = writtenDurationFromLength(note.length);
+          const tie = note.tie || note.tieStop ? { ...note.tie ? { start: true } : {}, ...note.tieStop ? { stop: true } : {} } : void 0;
+          const event = note.rest ? makeRest({ id, position: cursor, writtenDuration }) : note.pitches.length > 1 ? makeChord({ id, position: cursor, writtenDuration, pitches: note.pitches, ...tie === void 0 ? {} : { toneTies: note.pitches.map(() => tie) } }) : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitches[0], ...tie === void 0 ? {} : { tie } });
+          events.push(event);
+          cursor = addFractions(cursor, note.length);
+        }
+        while (symbolIndex < parsed.chordSymbols.length) {
+          const symbol = parsed.chordSymbols[symbolIndex];
+          symbols.push({ id: `abc-v${voiceIndex + 1}-m${measureIndex + 1}-h${symbolIndex + 1}`, position: cursor, value: symbol.value });
+          symbolIndex += 1;
+        }
+        if (events.length === 0) events.push(makeRest({ id: `abc-v${voiceIndex + 1}-m${measureIndex + 1}-e1`, position: fraction(0, 1), writtenDuration: makeWrittenDuration(1) }));
+        return { events, chordSymbols: symbols, barlines: chunk.barlines };
+      });
+      return { number: voiceIndex + 1, ...voice.name === void 0 ? {} : { name: voice.name }, meter, key, ...tempo === void 0 ? {} : { tempo }, measures: measures2 };
+    });
+    const first = voiceData[0];
     const measures = [];
-    const segments = body.split(/\|\]|:\|:?|\[\||\|{1,2}/).map((segment) => segment.trim()).filter((segment) => segment.length > 0);
-    for (const [measureIndex, segment] of segments.entries()) {
-      const events = [];
-      let cursor = fraction(0, 1);
-      const parsed = parseNotes(segment, defaultLength, diagnostics);
-      for (const [eventIndex, note] of parsed.entries()) {
-        const id = `abc-m${measureIndex + 1}-e${eventIndex + 1}`;
-        const writtenDuration = writtenDurationFromLength(note.length);
-        const tie = note.tie || note.tieStop ? { ...note.tie ? { start: true } : {}, ...note.tieStop ? { stop: true } : {} } : void 0;
-        const event = note.rest ? makeRest({ id, position: cursor, writtenDuration }) : note.pitches.length > 1 ? makeChord({ id, position: cursor, writtenDuration, pitches: note.pitches, ...tie === void 0 ? {} : { toneTies: note.pitches.map(() => tie) } }) : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitches[0], ...tie === void 0 ? {} : { tie } });
-        events.push(event);
-        cursor = addFractions(cursor, note.length);
-      }
-      if (events.length === 0) events.push(makeRest({ id: `abc-m${measureIndex + 1}-e1`, position: fraction(0, 1), writtenDuration: makeWrittenDuration(1) }));
+    const measureCount = Math.max(0, ...voiceData.map((voice) => voice.measures.length));
+    for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+      const measureVoices = voiceData.map((voice, voiceIndex) => {
+        const data = voice.measures[measureIndex];
+        return makeVoice({ id: `abc-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voice.number, events: data?.events ?? [] });
+      });
+      const primary = voiceData[0].measures[measureIndex];
+      const barlines = [...primary?.barlines ?? []];
+      const chordSymbols = voiceData.flatMap((voice) => voice.measures[measureIndex]?.chordSymbols ?? []);
       measures.push(makeMeasure({
         id: `abc-m${measureIndex + 1}`,
         number: String(measureIndex + 1),
-        length: fraction(meter.beats, meter.beatUnit),
-        attributes: makeAttributes({ clef: makeClef("G", 2), key, time: meter, ...tempo === void 0 ? {} : { tempo: makeTempo(tempo.beatsPerMinute, tempo.beatUnit) } }),
-        voices: [makeVoice({ id: `abc-m${measureIndex + 1}-v1`, number: 1, events })]
+        length: fraction(first.meter.beats, first.meter.beatUnit),
+        attributes: makeAttributes({ clef: makeClef("G", 2), key: first.key, time: first.meter, ...first.tempo === void 0 ? {} : { tempo: makeTempo(first.tempo.beatsPerMinute, first.tempo.beatUnit) } }),
+        voices: measureVoices,
+        ...barlines.length === 0 ? {} : { barlines },
+        ...chordSymbols.length === 0 ? {} : { chordSymbols }
       }));
     }
-    if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(meter.beats, meter.beatUnit), attributes: makeAttributes({ clef: makeClef("G", 2), key, time: meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
-    const stringSetup = abcStringSetup(source);
-    const part = makePart({ id: "abc-part", name: "Melody", instrumentId: "instrument-abc", ...stringSetup === void 0 ? {} : { stringSetup }, staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
-    const composer = headers.get("C");
+    if (measures.length === 0) measures.push(makeMeasure({ id: "abc-m1", number: "1", length: fraction(first.meter.beats, first.meter.beatUnit), attributes: makeAttributes({ clef: makeClef("G", 2), key: first.key, time: first.meter }), voices: [makeVoice({ id: "abc-m1-v1", number: 1, events: [] })] }));
+    const part = makePart({ id: "abc-part", name: first.name ?? "Melody", instrumentId: "instrument-abc", ...stringSetup === void 0 ? {} : { stringSetup }, staves: [makeStaff({ id: "abc-staff", number: 1, measures })] });
     const score = makeScore({
       id: "abc-score",
       title,
       ...composer === void 0 ? {} : { composer },
-      instruments: [makeInstrument({ id: "instrument-abc", name: "Melody" })],
+      instruments: [makeInstrument({ id: "instrument-abc", name: first.name ?? "Melody" })],
       parts: [part]
     });
     diagnostics.push(...validateScore(score));
@@ -22120,6 +22279,8 @@ var MSharingNotationEngine = (() => {
     const lyrics = [...parseLyrics2(element2), ...notes.flatMap(parseLyrics2)];
     const articulationData = [...parseArticulations(element2), ...notes.flatMap(parseArticulations)];
     const guitarTechniques = [...parseGuitarTechniques(element2), ...notes.flatMap(parseGuitarTechniques)];
+    const trillSpanner = children(element2, "Spanner").some((spanner) => attribute(spanner, "type") === "Trill" && (child(spanner, "next") !== void 0 || child(spanner, "prev") !== void 0));
+    const ornaments = [...parseOrnaments(element2), ...notes.flatMap(parseOrnaments), ...trillSpanner ? ["trill"] : []].filter((name, index, values) => values.indexOf(name) === index);
     const articulations = articulationData.map((articulation) => articulation.name);
     const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === void 0 ? [] : [[articulation.name, articulation.placement]]));
     const toneTies = notes.map((note) => parseTie2(note, tieIds));
@@ -22180,6 +22341,7 @@ var MSharingNotationEngine = (() => {
         ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
+        ...ornaments.length === 0 ? {} : { ornaments },
         ...beam.length === 0 ? {} : { beam: `1:${beam}` },
         ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
         ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
@@ -22198,6 +22360,7 @@ var MSharingNotationEngine = (() => {
       ...lyrics.length === 0 ? {} : { lyrics },
       ...articulations.length === 0 ? {} : { articulations },
       ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
+      ...ornaments.length === 0 ? {} : { ornaments },
       ...beam.length === 0 ? {} : { beam: `1:${beam}` },
       ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
       ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
@@ -22208,10 +22371,18 @@ var MSharingNotationEngine = (() => {
   }
   function parseSpannerDirection(node, position, id) {
     const kind = attribute(node, "type");
-    if (kind !== "Ottava" && kind !== "Pedal" && kind !== "HairPin") return void 0;
+    if (kind !== "Ottava" && kind !== "Pedal" && kind !== "HairPin" && kind !== "TextLine") return void 0;
     const starts = child(node, "next") !== void 0;
     const stops = child(node, "prev") !== void 0;
     if (!starts && !stops) return void 0;
+    if (kind === "TextLine") {
+      if (stops) return void 0;
+      const detail = child(node, "TextLine");
+      const value = (textOf(child(detail, "beginText")) || textOf(child(detail, "text"))).trim();
+      if (value.length === 0) return void 0;
+      const placement = textOf(child(detail, "placement"));
+      return { id, position, kind: "text", value, ...placement === "above" || placement === "below" ? { placement } : {} };
+    }
     if (kind === "HairPin") {
       if (stops) return { id, position, kind: "hairpin", value: "stop" };
       const detail = child(node, "HairPin");
@@ -22235,6 +22406,59 @@ var MSharingNotationEngine = (() => {
     }
     if (stops) return { id, position, kind: "pedal", value: "*", pedal: { type: "stop" } };
     return { id, position, kind: "pedal", value: "Ped.", pedal: { type: "start" } };
+  }
+  var ORNAMENT_NAMES = {
+    trill: "trill",
+    turn: "turn",
+    "turn-inverted": "inverted-turn",
+    turninverted: "inverted-turn",
+    mordent: "mordent",
+    "mordent-inverted": "inverted-mordent",
+    mordentinverted: "inverted-mordent",
+    "turn-slash": "turn-slash",
+    "mordent-slash": "mordent-slash"
+  };
+  function parseOrnaments(element2) {
+    return children(element2, "Ornament").flatMap((ornament) => {
+      const subtype = textOf(child(ornament, "subtype")).replace(/[^a-z-]/gi, "").toLowerCase();
+      const name = ORNAMENT_NAMES[subtype];
+      return name === void 0 ? [] : [name];
+    });
+  }
+  function barlineStyle(subtype) {
+    if (subtype === "double") return "light-light";
+    if (subtype === "final") return "light-heavy";
+    if (subtype === "dashed") return "dashed";
+    if (subtype === "dotted") return "dotted";
+    if (subtype === "heavy") return "heavy";
+    return void 0;
+  }
+  function barlineFromElement(element2) {
+    const subtype = textOf(child(element2, "subtype")).trim().toLowerCase();
+    if (subtype.length === 0) return [];
+    const repeatCount = Number(textOf(child(element2, "repeatCount")));
+    const times = Number.isInteger(repeatCount) && repeatCount >= 2 ? repeatCount : void 0;
+    const style = barlineStyle(subtype);
+    if (subtype === "start-repeat" || subtype === "startrepeat") return [makeBarline({ location: "left", repeat: { direction: "forward", ...times === void 0 ? {} : { times } }, ...style === void 0 ? {} : { style } })];
+    if (subtype === "end-repeat" || subtype === "endrepeat") return [makeBarline({ location: "right", repeat: { direction: "backward", ...times === void 0 ? {} : { times } }, ...style === void 0 ? {} : { style } })];
+    if (subtype === "end-start-repeat" || subtype === "endstartrepeat") {
+      return [
+        makeBarline({ location: "left", repeat: { direction: "forward" }, ...style === void 0 ? {} : { style } }),
+        makeBarline({ location: "right", repeat: { direction: "backward", ...times === void 0 ? {} : { times } }, ...style === void 0 ? {} : { style } })
+      ];
+    }
+    return [makeBarline({ location: "right", ...style === void 0 ? {} : { style } })];
+  }
+  function voltaBarlines(node) {
+    if (attribute(node, "type") !== "Volta") return [];
+    const starts = child(node, "next") !== void 0;
+    const stops = child(node, "prev") !== void 0;
+    const detail = child(node, "Volta");
+    const text = (textOf(child(detail, "beginText")) || textOf(child(detail, "text")) || textOf(child(detail, "ending"))).trim();
+    const number3 = text.replace(/[^0-9,]/g, "") || "1";
+    const type = starts ? "start" : stops ? "stop" : void 0;
+    if (type === void 0) return [];
+    return [makeBarline({ location: type === "start" ? "left" : "right", endings: [{ number: number3, type }] })];
   }
   function parseStaff(staff, staffNumber, division, diagnostics) {
     const measures = [];
@@ -22262,10 +22486,17 @@ var MSharingNotationEngine = (() => {
       const multiMeasureRest = multiRestCount !== void 0 && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : void 0;
       const voices = [];
       const directions = [];
+      const chordSymbols = [];
+      const figuredBass = [];
+      const barlines = [];
       let measureTempo;
       const voiceElements = children(measureElement, "voice");
       const tracked = voiceElements.length === 0;
       const voiceContainers = tracked ? [measureElement] : voiceElements;
+      for (const container of [measureElement, ...voiceElements]) {
+        for (const barlineElement of [...children(container, "BarLine"), ...children(container, "Barline")]) barlines.push(...barlineFromElement(barlineElement));
+        for (const spanner of children(container, "Spanner")) barlines.push(...voltaBarlines(spanner));
+      }
       const buckets = /* @__PURE__ */ new Map();
       const cursors = /* @__PURE__ */ new Map();
       let currentTrack = 0;
@@ -22316,6 +22547,24 @@ var MSharingNotationEngine = (() => {
             if (name === "Tempo") {
               const value = Number(textOf(child(node, "tempo")));
               if (Number.isFinite(value) && value > 0) measureTempo = makeTempo(value * 60, 4);
+              continue;
+            }
+            if (name === "Harmony") {
+              const value = textOf(child(node, "name")) || textOf(child(node, "text")) || textOf(node);
+              if (value.length > 0) {
+                const track = tracked ? currentTrack : voiceIndex;
+                const position = tracked ? cursors.get(track) ?? fraction(0, 1) : cursor;
+                chordSymbols.push({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-h${chordSymbols.length + 1}`, position, value: value.trim() });
+              }
+              continue;
+            }
+            if (name === "FiguredBass") {
+              const value = textOf(child(node, "text")) || textOf(node);
+              if (value.length > 0) {
+                const track = tracked ? currentTrack : voiceIndex;
+                const position = tracked ? cursors.get(track) ?? fraction(0, 1) : cursor;
+                figuredBass.push({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-fb${figuredBass.length + 1}`, position, value: value.trim(), placement: "below" });
+              }
               continue;
             }
             if (name === "StaffText" || name === "SystemText" || name === "RehearsalMark") {
@@ -22401,7 +22650,10 @@ var MSharingNotationEngine = (() => {
         ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
         attributes: makeAttributes({ clef, key, time, ...measureTempo === void 0 ? {} : { tempo: measureTempo } }),
         voices,
-        ...directions.length === 0 ? {} : { directions }
+        ...directions.length === 0 ? {} : { directions },
+        ...chordSymbols.length === 0 ? {} : { chordSymbols },
+        ...figuredBass.length === 0 ? {} : { figuredBass },
+        ...barlines.length === 0 ? {} : { barlines }
       }));
       absoluteTick += Math.round(time.beats / time.beatUnit * division * 4);
     }
@@ -22431,11 +22683,86 @@ var MSharingNotationEngine = (() => {
     }
     const divisionText = Number(textOf(child(scoreElement, "Division")));
     const division = Number.isFinite(divisionText) && divisionText > 0 ? divisionText : 480;
-    const staves = staffElements.map((staff, index) => {
+    const stavesById = /* @__PURE__ */ new Map();
+    for (const [index, staff] of staffElements.entries()) {
       const number3 = Number(attribute(staff, "id") ?? index + 1);
-      return makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, division, diagnostics) });
-    });
-    const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
+      if (!Number.isInteger(number3) || number3 < 1 || stavesById.has(number3)) {
+        diagnostics.push({ code: "INVALID_MUSESCORE_STAFF_ID", severity: "warning", message: `MuseScore Staff id ${attribute(staff, "id") ?? "(missing)"} is invalid or repeated` });
+        continue;
+      }
+      stavesById.set(number3, makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, division, diagnostics) }));
+    }
+    if (stavesById.size === 0) {
+      diagnostics.push({ code: "MUSESCORE_NO_READABLE_STAVES", severity: "error", message: "MuseScore has no readable Staff element" });
+      return { format: "mscx", diagnostics };
+    }
+    const partElements = children(scoreElement, "Part");
+    const assigned = /* @__PURE__ */ new Set();
+    const partInfos = [];
+    const instrumentNameOf = (partElement) => {
+      const direct = textOf(child(partElement, "trackName")).trim();
+      if (direct.length > 0) return direct;
+      const instrument = child(partElement, "Instrument");
+      return (textOf(child(instrument, "trackName")) || textOf(child(instrument, "longName")) || textOf(child(instrument, "shortName")) || textOf(child(instrument, "instrumentId"))).trim();
+    };
+    const programOf = (partElement) => {
+      const instrument = child(partElement, "Instrument");
+      const channel = child(instrument, "Channel");
+      const value = attribute(child(instrument, "program"), "value") ?? attribute(child(channel, "program"), "value");
+      const program = value === void 0 ? Number.NaN : Number(value);
+      return Number.isInteger(program) && program >= 0 && program <= 127 ? program : void 0;
+    };
+    const channelOf = (partElement) => {
+      const channelElement = child(child(partElement, "Instrument"), "Channel");
+      const channelText = textOf(child(channelElement, "channel")).trim();
+      const channel = channelText === "" ? Number.NaN : Number(channelText);
+      return Number.isInteger(channel) && channel >= 0 && channel <= 15 ? channel : void 0;
+    };
+    const percussionOf = (name, channel) => /drum|percussion|kit|snare|cymbal/i.test(name) || channel === 9;
+    for (const [index, partElement] of partElements.entries()) {
+      const ids = children(partElement, "Staff").flatMap((staff) => {
+        const id = Number(attribute(staff, "id"));
+        return Number.isInteger(id) ? [id] : [];
+      });
+      const staves = ids.flatMap((id) => {
+        const staff = stavesById.get(id);
+        if (staff === void 0 || assigned.has(id)) return [];
+        assigned.add(id);
+        return [staff];
+      });
+      if (staves.length === 0) {
+        diagnostics.push({ code: "MUSESCORE_PART_WITHOUT_STAVES", severity: "warning", message: `MuseScore Part ${index + 1} does not name a readable staff` });
+        continue;
+      }
+      const name = instrumentNameOf(partElement) || `MuseScore part ${index + 1}`;
+      const program = programOf(partElement);
+      const channel = channelOf(partElement);
+      partInfos.push({
+        name,
+        instrumentId: `mscx-instrument-${partInfos.length + 1}`,
+        ...program === void 0 ? {} : { program },
+        ...channel === void 0 ? {} : { channel },
+        ...percussionOf(name, channel) ? { percussion: true } : {},
+        staves
+      });
+    }
+    for (const [number3, staff] of stavesById) {
+      if (assigned.has(number3)) continue;
+      partInfos.push({
+        name: `MuseScore staff ${number3}`,
+        instrumentId: `mscx-instrument-${partInfos.length + 1}`,
+        staves: [staff]
+      });
+    }
+    if (partInfos.length === 0) {
+      partInfos.push({ name: "MuseScore part", instrumentId: "mscx-instrument-1", staves: [...stavesById.values()] });
+    }
+    const parts = partInfos.map((info, index) => makePart({
+      id: `mscx-part-${index + 1}`,
+      name: info.name,
+      instrumentId: info.instrumentId,
+      staves: info.staves
+    }));
     const metaTags = children(scoreElement, "metaTag");
     const meta2 = (name) => {
       const value = textOf(metaTags.find((tag) => attribute(tag, "name") === name));
@@ -22453,8 +22780,14 @@ var MSharingNotationEngine = (() => {
       ...composer === void 0 ? {} : { composer },
       ...lyricist === void 0 ? {} : { lyricist },
       ...copyright === void 0 ? {} : { copyright },
-      instruments: [makeInstrument({ id: "instrument-mscx", name: "MuseScore part" })],
-      parts: [part]
+      instruments: partInfos.map((info) => makeInstrument({
+        id: info.instrumentId,
+        name: info.name,
+        ...info.percussion === true ? { percussion: true } : {},
+        ...info.program === void 0 ? {} : { midiProgram: info.program },
+        ...info.channel === void 0 ? {} : { midiChannel: info.channel }
+      })),
+      parts
     });
     diagnostics.push(...validateScore(score));
     return { format: "mscx", score, diagnostics };
@@ -24968,6 +25301,14 @@ var MSharingNotationEngine = (() => {
     }
     return best?.duration;
   }
+  function controllerAt(midi, track, channel, controller, tick) {
+    let latest;
+    for (const change of midi.controllerChanges ?? []) {
+      if (change.track !== track || change.channel !== channel || change.controller !== controller) continue;
+      if (change.tick <= tick) latest = change.value;
+    }
+    return latest;
+  }
   function programStateAt(midi, track, channel, tick) {
     const changes = (midi.programChanges ?? []).filter((change) => change.track === track && change.channel === channel).sort((left, right) => left.tick - right.tick);
     let state;
@@ -25014,6 +25355,8 @@ var MSharingNotationEngine = (() => {
           const programSuffix = programGroups.size > 1 ? ` \xB7 Prog ${(program ?? 0) + 1}` : "";
           const name = percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`;
           const stringSetup = percussion ? void 0 : resolveStringSetup(name, effectiveProgram);
+          const volume = percussion ? void 0 : controllerAt(midi, trackIndex, channel, 7, firstTick);
+          const pan = percussion ? void 0 : controllerAt(midi, trackIndex, channel, 10, firstTick);
           groups.push({
             track: trackIndex,
             channel,
@@ -25022,6 +25365,8 @@ var MSharingNotationEngine = (() => {
             profile,
             ...percussion || effectiveProgram === void 0 ? {} : { program: effectiveProgram },
             ...percussion || bank === void 0 ? {} : { bank },
+            ...volume === void 0 ? {} : { volume: volume / 127 },
+            ...pan === void 0 ? {} : { pan: Math.max(-1, Math.min(1, (pan - 64) / 64)) },
             ...stringSetup === void 0 ? {} : { stringSetup },
             notes: notes2
           });
@@ -25337,6 +25682,8 @@ var MSharingNotationEngine = (() => {
           percussion: group?.percussion ?? false,
           ...group?.program === void 0 ? {} : { midiProgram: group.program },
           ...group?.bank === void 0 ? {} : { midiBank: group.bank },
+          ...group?.volume === void 0 ? {} : { midiVolume: group.volume },
+          ...group?.pan === void 0 ? {} : { midiPan: group.pan },
           ...group === void 0 ? {} : { midiChannel: group.percussion ? 9 : group.channel }
         });
       }),
@@ -25344,7 +25691,12 @@ var MSharingNotationEngine = (() => {
       ...performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }
     });
     const finalized = finalizeStringFrets(score, new Map(groups.map((group, index) => [`midi-p${index}`, group.program ?? 0])));
-    return { score: finalized.score, diagnostics: finalized.diagnostics };
+    const diagnostics = [];
+    if (midi.notes.length === 0) diagnostics.push({ code: "MIDI_EMPTY", severity: "warning", message: "MIDI has no note events; the preview contains empty measures" });
+    if (measureCount >= maxMeasures && maxEnd > measureBounds[measureBounds.length - 1]) {
+      diagnostics.push({ code: "MIDI_PREVIEW_LIMIT_REACHED", severity: "warning", message: `MIDI preview stopped after ${measureCount} measures` });
+    }
+    return { score: finalized.score, diagnostics: [...diagnostics, ...finalized.diagnostics] };
   }
   function midiToScore(midi, options = {}) {
     return midiToScoreWithDiagnostics(midi, options).score;

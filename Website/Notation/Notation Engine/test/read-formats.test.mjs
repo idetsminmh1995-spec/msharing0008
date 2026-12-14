@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { layoutScore, midiToScore, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
+import { layoutScore, midiToScore, midiToScoreWithDiagnostics, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
 
 const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
 const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
@@ -520,4 +520,89 @@ test("MuseScore staff text and rehearsal marks become directions", () => {
   const layout = layoutScore(result.score);
   assert.equal(layout.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"), true);
   assert.equal(layout.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "A"), true);
+});
+
+
+test("MuseScore groups staves into the Part elements that name them", () => {
+  const source = `<museScore version="4.0"><Score>
+    <Part><Staff id="1"/><Staff id="2"/><trackName>Piano</trackName><Instrument><trackName>Piano</trackName><Channel><program value="0"/><channel>0</channel></Channel></Instrument></Part>
+    <Part><Staff id="3"/><trackName>Flute</trackName><Instrument><longName>Flute</longName><Channel><program value="73"/><channel>2</channel></Channel></Instrument></Part>
+    <Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+    <Staff id="2"><Measure number="1"><voice><Chord><durationType>whole</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+    <Staff id="3"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+  </Score></museScore>`;
+  const score = readMuseScore(source).score;
+  assert.deepEqual(score.parts.map((part) => [part.name, part.staves.length]), [["Piano", 2], ["Flute", 1]]);
+  assert.deepEqual(score.instruments.map((instrument) => [instrument.name, instrument.midiProgram, instrument.midiChannel]), [
+    ["Piano", 0, 0], ["Flute", 73, 2],
+  ]);
+  assert.equal(score.parts[0].staves[1].measures[0].voices[0].events[0].pitch.octave, 3);
+});
+
+test("MuseScore reads repeat barlines, voltas, chord symbols and ornaments", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1">
+    <Measure number="1"><BarLine><subtype>start-repeat</subtype></BarLine><voice>
+      <Chord><durationType>quarter</durationType><Ornament><subtype>trill</subtype></Ornament><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Harmony><name>Cmaj7</name></Harmony><Rest><durationType>half</durationType></Rest>
+      <Spanner type="Volta"><Volta><beginText>1.</beginText></Volta><next><location><measures>1</measures></location></next></Spanner>
+    </voice></Measure>
+    <Measure number="2"><BarLine><subtype>end-repeat</subtype></BarLine><voice>
+      <Spanner type="Volta"><prev><location><measures>-1</measures></location></prev></Spanner><Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    </voice></Measure>
+  </Staff></Score></museScore>`;
+  const measures = readMuseScore(source).score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].barlines?.[0].repeat, { direction: "forward" });
+  assert.deepEqual(measures[1].barlines?.find((barline) => barline.repeat !== undefined)?.repeat, { direction: "backward" });
+  assert.deepEqual(measures[0].barlines?.find((barline) => barline.endings !== undefined)?.endings, [{ number: "1", type: "start" }]);
+  assert.deepEqual(measures[1].barlines?.find((barline) => barline.endings !== undefined)?.endings, [{ number: "1", type: "stop" }]);
+  assert.equal(measures[0].chordSymbols?.[0].value, "Cmaj7");
+  assert.deepEqual(measures[0].voices[0].events[0].ornaments, ["trill"]);
+});
+
+test("MuseScore reads text-line and trill spanners", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1"><Measure number="1"><voice>
+    <Spanner type="TextLine"><TextLine><beginText>rit.</beginText></TextLine><next><location><fractions>1/2</fractions></location></next></Spanner>
+    <Chord><durationType>quarter</durationType><Spanner type="Trill"><Trill/><next><location><fractions>1/4</fractions></location></next></Spanner><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure></Staff></Score></museScore>`;
+  const measure = readMuseScore(source).score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.directions?.map((direction) => [direction.kind, direction.value]), [["text", "rit."]]);
+  assert.deepEqual(measure.voices[0].events[0].ornaments, ["trill"]);
+});
+
+test("ABC reads voices, alternate endings, repeats, chord symbols and broken rhythm", () => {
+  const source = `X:1\nT:Voices\nM:4/4\nL:1/8\nK:G\nV:1 name=Flute\n|: "G" D>E F G |[1 c2 B2 A2 G2 :|[2 [CEG] z6 |]\nV:2 name=Bass\n|: G,2 G,2 G,2 G,2 |[1 C,4 z4 :|[2 C,8 |]\n`;
+  const result = readAbc(source);
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.equal(measures.length, 3);
+  assert.equal(measures[0].voices.length, 2);
+  assert.equal(measures[0].voices[0].events[0].writtenDuration.base, 16);
+  assert.equal(measures[0].voices[0].events[1].writtenDuration.base, 4);
+  assert.equal(measures[0].chordSymbols?.[0].value, "G");
+  assert.deepEqual(measures[0].barlines?.[0].repeat, { direction: "forward" });
+  assert.deepEqual(measures[1].barlines?.find((barline) => barline.repeat !== undefined)?.repeat, { direction: "backward" });
+  assert.deepEqual(measures[1].barlines?.filter((barline) => barline.endings !== undefined).at(-1)?.endings, [{ number: "1", type: "stop" }]);
+  assert.deepEqual(measures[2].barlines?.find((barline) => barline.endings !== undefined)?.endings, [{ number: "2", type: "start" }]);
+  assert.equal(measures[2].barlines?.some((barline) => barline.style === "light-heavy"), true);
+  assert.equal(measures[2].voices[0].events[0].kind, "chord");
+});
+
+test("MIDI reports its generated preview and keeps mixer volume and pan", () => {
+  const midi = {
+    format: 0, ticksPerQuarter: 96, tracks: [{ index: 0, eventCount: 1 }],
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 768 }],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [{ tick: 0, fifths: 0, mode: "major" }],
+    controllerChanges: [
+      { track: 0, channel: 0, controller: 7, tick: 0, value: 100 },
+      { track: 0, channel: 0, controller: 10, tick: 0, value: 32 },
+    ],
+  };
+  const result = midiToScoreWithDiagnostics(midi);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "MIDI_PREVIEW_GENERATED"), false);
+  assert.equal(result.score.instruments[0].midiVolume, 100 / 127);
+  assert.equal(result.score.instruments[0].midiPan, -0.5);
+  const limited = midiToScoreWithDiagnostics(midi, { maxMeasures: 1 });
+  assert.equal(limited.diagnostics.some((diagnostic) => diagnostic.code === "MIDI_PREVIEW_LIMIT_REACHED"), true);
 });

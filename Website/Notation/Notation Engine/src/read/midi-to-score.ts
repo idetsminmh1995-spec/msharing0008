@@ -24,6 +24,8 @@ interface NoteGroup {
   readonly profile: InstrumentProfile;
   readonly program?: number;
   readonly bank?: number;
+  readonly volume?: number;
+  readonly pan?: number;
   readonly stringSetup?: StringSetup;
   readonly notes: readonly MidiNote[];
 }
@@ -65,6 +67,15 @@ function durationForTicks(ticks: number, ticksPerQuarter: number): WrittenDurati
     }
   }
   return best?.duration;
+}
+
+function controllerAt(midi: MidiFile, track: number, channel: number, controller: number, tick: number): number | undefined {
+  let latest: number | undefined;
+  for (const change of midi.controllerChanges ?? []) {
+    if (change.track !== track || change.channel !== channel || change.controller !== controller) continue;
+    if (change.tick <= tick) latest = change.value;
+  }
+  return latest;
 }
 
 function programStateAt(midi: MidiFile, track: number, channel: number, tick: number): { program: number; bank?: number } | undefined {
@@ -120,6 +131,8 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
         const programSuffix = programGroups.size > 1 ? ` · Prog ${(program ?? 0) + 1}` : "";
         const name = percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`;
         const stringSetup = percussion ? undefined : resolveStringSetup(name, effectiveProgram);
+        const volume = percussion ? undefined : controllerAt(midi, trackIndex, channel, 7, firstTick);
+        const pan = percussion ? undefined : controllerAt(midi, trackIndex, channel, 10, firstTick);
         groups.push({
           track: trackIndex,
           channel,
@@ -128,6 +141,8 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
           profile,
           ...(percussion || effectiveProgram === undefined ? {} : { program: effectiveProgram }),
           ...(percussion || bank === undefined ? {} : { bank }),
+          ...(volume === undefined ? {} : { volume: volume / 127 }),
+          ...(pan === undefined ? {} : { pan: Math.max(-1, Math.min(1, (pan - 64) / 64)) }),
           ...(stringSetup === undefined ? {} : { stringSetup }),
           notes,
         });
@@ -468,6 +483,8 @@ export function midiToScoreWithDiagnostics(midi: MidiFile, options: MidiScoreOpt
         percussion: group?.percussion ?? false,
         ...(group?.program === undefined ? {} : { midiProgram: group.program }),
         ...(group?.bank === undefined ? {} : { midiBank: group.bank }),
+        ...(group?.volume === undefined ? {} : { midiVolume: group.volume }),
+        ...(group?.pan === undefined ? {} : { midiPan: group.pan }),
         ...(group === undefined ? {} : { midiChannel: group.percussion ? 9 : group.channel }),
       });
     }),
@@ -475,7 +492,12 @@ export function midiToScoreWithDiagnostics(midi: MidiFile, options: MidiScoreOpt
     ...(performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }),
   });
   const finalized = finalizeStringFrets(score, new Map(groups.map((group, index) => [`midi-p${index}`, group.program ?? 0])));
-  return { score: finalized.score, diagnostics: finalized.diagnostics };
+  const diagnostics: Diagnostic[] = [];
+  if (midi.notes.length === 0) diagnostics.push({ code: "MIDI_EMPTY", severity: "warning", message: "MIDI has no note events; the preview contains empty measures" });
+  if (measureCount >= maxMeasures && maxEnd > measureBounds[measureBounds.length - 1]!) {
+    diagnostics.push({ code: "MIDI_PREVIEW_LIMIT_REACHED", severity: "warning", message: `MIDI preview stopped after ${measureCount} measures` });
+  }
+  return { score: finalized.score, diagnostics: [...diagnostics, ...finalized.diagnostics] };
 }
 
 /** Convert a bounded MIDI timeline into a notation preview. */
