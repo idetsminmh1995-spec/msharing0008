@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **466/466** Engine
-tests; published browser bundle `notation-engine-public.js?v=e676be13f0af`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **492/492** Engine
+tests; published browser bundle `notation-engine-public.js?v=6aaf811f68fd`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 465 tests
+npm run verify       # typecheck + build + browser bundle + 492 tests
 npm run release:check
 ```
 
@@ -449,3 +449,27 @@ and the exported MusicXML. Six of the eight MuseScore corpus files changed
 boundary. Their SVG/page hashes were regenerated with `npm run corpus:update`
 after the semantic gate passed. Published bundle key:
 `notation-engine-public.js?v=e676be13f0af`.
+
+## 2026-12-06 — Source-vs-model oracle and Guitar Pro GPIF strings
+
+`test/source-oracle.mjs` reads each corpus file with a parser independent of
+the Engine — `@xmldom/xmldom` for MusicXML and MuseScore XML, `fflate` for
+`.mxl`, and `@coderline/alphatab` for Guitar Pro — and compares four facts
+against `readMusicFile()`: measure count, written-pitch multiset, written note
+duration per measure, and the effective key/time sequence. The comparison runs
+for all 26 corpus files in `test/source-oracle.test.mjs` (8 MuseScore, 8
+MusicXML, 10 Guitar Pro).
+
+The oracle found a Guitar Pro 6/7/8 (`GPIF`) string-mapping defect. GPIF
+`<String>` is 0-based from the lowest string, but the Engine's internal index
+is 0-based from the highest; `gpifNote()` used the GPIF value directly.
+`parseTuning()` also never read `<Property name="Tuning"><Pitches>`, so every
+GPIF file fell back to standard tuning. `gpifNote()` now takes the track's
+string count and uses `stringCount - 1 - stringValue`; `parseTuning()` reads
+`<Pitches>` and reverses it into the Engine's high-to-low order;
+`parseGpifTrack()` finds the `Property` named `Tuning`. Three corpus files
+changed: `guitarpro/bach-prelude.gp`, `guitarpro/chords.gpx` and
+`guitarpro/serenade.gp` (the last is D standard, so the old fallback shifted
+every pitch by two semitones). Their hashes were regenerated with
+`npm run corpus:update` after the semantic gate passed. Published bundle key:
+`notation-engine-public.js?v=6aaf811f68fd`.

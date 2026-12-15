@@ -705,13 +705,16 @@ function parseNoteName(value: string): number | undefined {
 function parseTuning(element: XmlElement | undefined): number[] {
   if (element === undefined) return [];
   const values: number[] = [];
+  const pitches = descendants(element, "Pitches")[0];
   const nodes = descendants(element, "String");
-  const texts = nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element).split(/[\s,]+/);
+  const texts = pitches !== undefined
+    ? textOf(pitches).split(/[\s,]+/)
+    : nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element).split(/[\s,]+/);
   for (const text of texts) {
     const number = numberFromText(text) ?? parseNoteName(text);
     if (number !== undefined && number >= 0 && number <= 127) values.push(number);
   }
-  return values;
+  return pitches === undefined ? values : values.reverse();
 }
 
 function parseGpifMasterBars(score: XmlElement): GpMasterBar[] {
@@ -825,7 +828,7 @@ function gpifTuplet(element: XmlElement | undefined): { actual: number; normal: 
   return Number.isFinite(a) && Number.isFinite(n) ? { actual: a!, normal: n! } : undefined;
 }
 
-function gpifNote(note: XmlElement): GpNote {
+function gpifNote(note: XmlElement, stringCount: number): GpNote {
   const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
   const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
   const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
@@ -859,7 +862,8 @@ function gpifNote(note: XmlElement): GpNote {
   if (ghost) addTechnique(techniques, { kind: "ghost-note" });
   const tie = child(note, "Tie");
   return {
-    stringIndex: Math.max(0, Math.min(6, stringValue)), fret, velocity: Math.max(1, Math.min(127, velocity)),
+    // GPIF <String> is 0-based from the lowest string; the internal index is 0-based from the highest.
+    stringIndex: Math.max(0, Math.min(stringCount - 1, stringCount - 1 - stringValue)), fret, velocity: Math.max(1, Math.min(127, velocity)),
     tieStop: attribute(tie, "destination") === "true" || has("TieDestination") || has("TieStop"), dead, ghost,
     ...(dead ? { notehead: "x" } : {}), ...(ghost ? { noteheadParentheses: true } : {}),
     articulations: has("Staccato") ? ["staccato"] : [],
@@ -868,7 +872,7 @@ function gpifNote(note: XmlElement): GpNote {
   };
 }
 
-function parseGpifBeat(beat: XmlElement, lookup: GpifLookup): GpBeat {
+function parseGpifBeat(beat: XmlElement, lookup: GpifLookup, stringCount: number): GpBeat {
   const rhythmRef = attribute(child(beat, "Rhythm"), "ref");
   const rhythm = rhythmRef === undefined ? undefined : lookup.rhythms.get(rhythmRef);
   const noteValue = rhythm === undefined ? undefined : textAtAny(rhythm, ["NoteValue", "Value"]);
@@ -881,7 +885,7 @@ function parseGpifBeat(beat: XmlElement, lookup: GpifLookup): GpBeat {
   const noteElements = noteRefs.length > 0
     ? noteRefs.flatMap((id) => { const note = lookup.notes.get(String(id)); return note === undefined ? [] : [note]; })
     : descendants(beat, "Note");
-  const notes = noteElements.map(gpifNote);
+  const notes = noteElements.map((note) => gpifNote(note, stringCount));
   const text = textAtAny(beat, ["Text", "Lyrics"]);
   const chordRef = textAtAny(beat, ["Chord"]);
   const chord = chordRef === undefined ? undefined : lookup.chords.get(chordRef.trim());
@@ -906,7 +910,7 @@ function positionBeats(beats: readonly GpBeat[]): GpBeat[] {
   });
 }
 
-function parseGpifBar(bar: XmlElement, lookup: GpifLookup): GpBar {
+function parseGpifBar(bar: XmlElement, lookup: GpifLookup, stringCount: number): GpBar {
   const voiceRefs = referenceIds(bar, "Voices");
   if (voiceRefs.length > 0) {
     const voices = voiceRefs.flatMap((id) => {
@@ -915,7 +919,7 @@ function parseGpifBar(bar: XmlElement, lookup: GpifLookup): GpBar {
       const beatRefs = referenceIds(voice, "Beats");
       const beats = beatRefs.flatMap((beatId) => {
         const beat = lookup.beats.get(String(beatId));
-        return beat === undefined ? [] : [parseGpifBeat(beat, lookup)];
+        return beat === undefined ? [] : [parseGpifBeat(beat, lookup, stringCount)];
       });
       return [positionBeats(beats)];
     });
@@ -923,8 +927,8 @@ function parseGpifBar(bar: XmlElement, lookup: GpifLookup): GpBar {
   }
   const voiceEls = descendants(bar, "Voice");
   const voices = voiceEls.length === 0
-    ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup)))]
-    : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup))));
+    ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount)))]
+    : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount))));
   return { voices };
 }
 
@@ -935,7 +939,8 @@ interface GpifTrackResult {
 
 function parseGpifTrack(track: XmlElement): GpifTrackResult {
   const name = textAtAny(track, ["Name", "Title"]) ?? "Guitar";
-  const tuning = parseTuning(descendants(track, "Tuning")[0]);
+  const tuningProperty = descendants(track, "Property").find((property) => attribute(property, "name") === "Tuning");
+  const tuning = parseTuning(tuningProperty ?? descendants(track, "Tuning")[0]);
   const stringCount = Math.max(0, Math.min(7, tuning.length > 0 ? tuning.length : (numberFromText(textAtAny(track, ["StringCount"])) ?? 6)));
   const capo = numberFromText(textAtAny(track, ["Capo"])) ?? 0;
   const program = numberFromText(textAtAny(track, ["Program", "MidiProgram"]));
@@ -946,7 +951,7 @@ function parseGpifTrack(track: XmlElement): GpifTrackResult {
   const primaryChannel = numberFromText(textAtAny(track, ["PrimaryChannel", "MidiChannel", "Channel"]));
   const percussion = /perc|drum/i.test(instrumentRef) || /perc|drum/i.test(name) || /^(true|yes|1)$/i.test(textAtAny(track, ["Percussion", "IsPercussion"]) ?? "") || primaryChannel === 9;
   const localLookup = gpifLookup(track);
-  const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup));
+  const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup, stringCount));
   return {
     track: {
       name, stringCount, tunings: tuning.length > 0 ? tuning : DEFAULT_TUNING,
@@ -994,7 +999,7 @@ function parseGpif(source: string, options: ReadOptions): ReadResult {
       const barId = barIds[trackIndex];
       if (barId !== undefined) {
         const globalBar = lookup.bars.get(String(barId));
-        if (globalBar !== undefined) return parseGpifBar(globalBar, lookup);
+        if (globalBar !== undefined) return parseGpifBar(globalBar, lookup, parsedTracks[trackIndex]?.track.stringCount ?? 6);
       }
       return entry.bars[barIndex] ?? { voices: [[]] };
     })),

@@ -24556,13 +24556,14 @@ var MSharingNotationEngine = (() => {
   function parseTuning(element2) {
     if (element2 === void 0) return [];
     const values = [];
+    const pitches = descendants(element2, "Pitches")[0];
     const nodes = descendants(element2, "String");
-    const texts = nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element2).split(/[\s,]+/);
+    const texts = pitches !== void 0 ? textOf(pitches).split(/[\s,]+/) : nodes.length > 0 ? nodes.map((node) => textOf(node)) : textOf(element2).split(/[\s,]+/);
     for (const text of texts) {
       const number3 = numberFromText(text) ?? parseNoteName(text);
       if (number3 !== void 0 && number3 >= 0 && number3 <= 127) values.push(number3);
     }
-    return values;
+    return pitches === void 0 ? values : values.reverse();
   }
   function parseGpifMasterBars(score) {
     return descendants(score, "MasterBar").map((bar) => {
@@ -24659,7 +24660,7 @@ var MSharingNotationEngine = (() => {
     const [a, n] = textOf(element2).split(":").map((part) => Number(part.trim()));
     return Number.isFinite(a) && Number.isFinite(n) ? { actual: a, normal: n } : void 0;
   }
-  function gpifNote(note) {
+  function gpifNote(note, stringCount) {
     const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
     const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
     const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
@@ -24693,7 +24694,8 @@ var MSharingNotationEngine = (() => {
     if (ghost) addTechnique(techniques, { kind: "ghost-note" });
     const tie = child(note, "Tie");
     return {
-      stringIndex: Math.max(0, Math.min(6, stringValue)),
+      // GPIF <String> is 0-based from the lowest string; the internal index is 0-based from the highest.
+      stringIndex: Math.max(0, Math.min(stringCount - 1, stringCount - 1 - stringValue)),
       fret,
       velocity: Math.max(1, Math.min(127, velocity)),
       tieStop: attribute(tie, "destination") === "true" || has("TieDestination") || has("TieStop"),
@@ -24706,7 +24708,7 @@ var MSharingNotationEngine = (() => {
       guitarTechniques: techniques
     };
   }
-  function parseGpifBeat(beat, lookup) {
+  function parseGpifBeat(beat, lookup, stringCount) {
     const rhythmRef = attribute(child(beat, "Rhythm"), "ref");
     const rhythm = rhythmRef === void 0 ? void 0 : lookup.rhythms.get(rhythmRef);
     const noteValue = rhythm === void 0 ? void 0 : textAtAny(rhythm, ["NoteValue", "Value"]);
@@ -24720,7 +24722,7 @@ var MSharingNotationEngine = (() => {
       const note = lookup.notes.get(String(id));
       return note === void 0 ? [] : [note];
     }) : descendants(beat, "Note");
-    const notes = noteElements.map(gpifNote);
+    const notes = noteElements.map((note) => gpifNote(note, stringCount));
     const text = textAtAny(beat, ["Text", "Lyrics"]);
     const chordRef = textAtAny(beat, ["Chord"]);
     const chord = chordRef === void 0 ? void 0 : lookup.chords.get(chordRef.trim());
@@ -24741,7 +24743,7 @@ var MSharingNotationEngine = (() => {
       return positioned;
     });
   }
-  function parseGpifBar(bar, lookup) {
+  function parseGpifBar(bar, lookup, stringCount) {
     const voiceRefs = referenceIds(bar, "Voices");
     if (voiceRefs.length > 0) {
       const voices2 = voiceRefs.flatMap((id) => {
@@ -24750,19 +24752,20 @@ var MSharingNotationEngine = (() => {
         const beatRefs = referenceIds(voice, "Beats");
         const beats = beatRefs.flatMap((beatId) => {
           const beat = lookup.beats.get(String(beatId));
-          return beat === void 0 ? [] : [parseGpifBeat(beat, lookup)];
+          return beat === void 0 ? [] : [parseGpifBeat(beat, lookup, stringCount)];
         });
         return [positionBeats(beats)];
       });
       if (voices2.length > 0) return { voices: voices2 };
     }
     const voiceEls = descendants(bar, "Voice");
-    const voices = voiceEls.length === 0 ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup)))] : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup))));
+    const voices = voiceEls.length === 0 ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount)))] : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount))));
     return { voices };
   }
   function parseGpifTrack(track) {
     const name = textAtAny(track, ["Name", "Title"]) ?? "Guitar";
-    const tuning = parseTuning(descendants(track, "Tuning")[0]);
+    const tuningProperty = descendants(track, "Property").find((property) => attribute(property, "name") === "Tuning");
+    const tuning = parseTuning(tuningProperty ?? descendants(track, "Tuning")[0]);
     const stringCount = Math.max(0, Math.min(7, tuning.length > 0 ? tuning.length : numberFromText(textAtAny(track, ["StringCount"])) ?? 6));
     const capo = numberFromText(textAtAny(track, ["Capo"])) ?? 0;
     const program = numberFromText(textAtAny(track, ["Program", "MidiProgram"]));
@@ -24773,7 +24776,7 @@ var MSharingNotationEngine = (() => {
     const primaryChannel = numberFromText(textAtAny(track, ["PrimaryChannel", "MidiChannel", "Channel"]));
     const percussion = /perc|drum/i.test(instrumentRef) || /perc|drum/i.test(name) || /^(true|yes|1)$/i.test(textAtAny(track, ["Percussion", "IsPercussion"]) ?? "") || primaryChannel === 9;
     const localLookup = gpifLookup(track);
-    const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup));
+    const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup, stringCount));
     return {
       track: {
         name,
@@ -24828,7 +24831,7 @@ var MSharingNotationEngine = (() => {
         const barId = barIds[trackIndex];
         if (barId !== void 0) {
           const globalBar = lookup.bars.get(String(barId));
-          if (globalBar !== void 0) return parseGpifBar(globalBar, lookup);
+          if (globalBar !== void 0) return parseGpifBar(globalBar, lookup, parsedTracks[trackIndex]?.track.stringCount ?? 6);
         }
         return entry.bars[barIndex] ?? { voices: [[]] };
       }))
