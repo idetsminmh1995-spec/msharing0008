@@ -22704,7 +22704,7 @@ var MSharingNotationEngine = (() => {
     const step = STEP_BY_TPC[((tpc - 7) % 7 + 7) % 7];
     const alter = (tpc - NATURAL_TPC[step]) / 7;
     if (!Number.isInteger(alter) || alter < -2 || alter > 2) return void 0;
-    const octave = Math.floor(midi / 12) - 1;
+    const octave = Math.floor((midi - alter) / 12) - 1;
     return makePitch(step, alter, octave);
   }
   function durationOf(element2, tuplet) {

@@ -28,7 +28,9 @@ function tpcToPitch(tpc: number, midi: number): Pitch | undefined {
   const step = STEP_BY_TPC[(((tpc - 7) % 7) + 7) % 7]!;
   const alter = (tpc - NATURAL_TPC[step]) / 7;
   if (!Number.isInteger(alter) || alter < -2 || alter > 2) return undefined;
-  const octave = Math.floor(midi / 12) - 1;
+  // tpc names the written pitch; midi is its sounding pitch. Removing the
+  // alteration first keeps Cb4 (midi 59) at octave 4 instead of Cb3.
+  const octave = Math.floor((midi - alter) / 12) - 1;
   return makePitch(step, alter, octave);
 }
 

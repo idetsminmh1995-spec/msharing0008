@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-14 — `npm run verify` passes **465/465** Engine
-tests; published browser bundle `notation-engine-public.js?v=0ce4001dd923`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **466/466** Engine
+tests; published browser bundle `notation-engine-public.js?v=e676be13f0af`.
 
 ## Responsibilities and boundary
 
@@ -424,3 +424,28 @@ spaces per character plus a 2-space gap; the measured width of that name is
 13.55 spaces. Pages for the Beethoven, Beach and Bantock corpus files were
 rendered and inspected before the 17 affected corpus entries were regenerated.
 Engine verification passes 465/465 tests.
+
+
+## 2026-12-06 — MuseScore tpc octave accounts for the alteration
+
+`tpcToPitch()` in `src/read/musescore.ts` now computes
+`octave = floor((midi - alter) / 12) - 1`. The tpc names the written pitch
+while `<pitch>` carries the sounding MIDI number, so the alteration has to be
+removed before the octave is taken. The old `floor(midi / 12) - 1` put every
+altered note one octave out when the alteration crossed a C boundary:
+
+- `Cb4` (`midi 59`, `tpc 7`) now reads `C4 flat`, octave 4, not `Cb3`.
+- `B#3` (`midi 60`, `tpc 26`) now reads `B3 sharp`, octave 3, not `B#4`.
+
+Playback uses the written pitch, so `buildPlaybackTimeline()` now emits 59 and
+60 for those notes instead of 47 and 72. `exportMusicXml()` writes the same
+corrected `<step>/<alter>/<octave>`.
+
+`test/read-formats.test.mjs` pins both spellings, their playback MIDI numbers
+and the exported MusicXML. Six of the eight MuseScore corpus files changed
+(`beethoven-bitten`, `beethoven-die-liebe-des-naechsten`,
+`beethoven-vom-tode`, `wolf-der-musikant`, `wolf-der-soldat-ii`,
+`wolf-verschwiegene-liebe`); the other two had no altered note crossing a C
+boundary. Their SVG/page hashes were regenerated with `npm run corpus:update`
+after the semantic gate passed. Published bundle key:
+`notation-engine-public.js?v=e676be13f0af`.

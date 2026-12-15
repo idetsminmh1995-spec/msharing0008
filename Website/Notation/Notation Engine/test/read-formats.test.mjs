@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { buildPlaybackTimeline, layoutScore, midiToScore, midiToScoreWithDiagnostics, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
+import { buildPlaybackTimeline, exportMusicXml, layoutScore, midiToScore, midiToScoreWithDiagnostics, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile, readMusicXml } from "../dist/index.js";
 
 const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
 const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
@@ -71,6 +71,19 @@ test("MuseScore MSCX/MSCZ reads chords, rests, lyrics, and tpc spelling", () => 
   const zipped = readMscz(zip);
   assert.equal(zipped.format, "mscz");
   assert.equal(zipped.score.title, "MuseScore Tune");
+});
+
+test("MuseScore tpc accidentals keep the written octave and sounding pitch", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>59</pitch><tpc>7</tpc></Note></Chord><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>26</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].pitch, { step: "C", alter: -1, octave: 4 });
+  assert.deepEqual(events[1].pitch, { step: "B", alter: 1, octave: 3 });
+  const notes = buildPlaybackTimeline(result.score).notes.map((note) => note.midiNote).sort((left, right) => left - right);
+  assert.deepEqual(notes, [59, 60]);
+  const exported = exportMusicXml(result.score).text;
+  assert.match(exported, /<step>C<\/step><alter>-1<\/alter><octave>4<\/octave>/);
+  assert.match(exported, /<step>B<\/step><alter>1<\/alter><octave>3<\/octave>/);
 });
 
 test("MIDI reads tempo, time, key, and note on/off pairs", () => {
