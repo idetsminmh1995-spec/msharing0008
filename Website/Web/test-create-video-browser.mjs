@@ -231,6 +231,7 @@ try {
     const context = canvas.getContext("2d");
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
     const bandTop = Math.round(canvas.height * 0.163 + canvas.width * 0.012 * 2);
+    const rowCounts = new Array(canvas.height).fill(0);
     let ink = 0;
     let bandInk = 0;
     let bandMinY = canvas.height;
@@ -246,6 +247,7 @@ try {
         const index = (y * canvas.width + x) * 4;
         if (data[index] > 80 || data[index + 1] > 80 || data[index + 2] > 80) {
           ink += 1;
+          if (y >= bandTop && y < canvas.height * 0.55 && data[index] > 120 && data[index + 1] > 120 && data[index + 2] > 120) rowCounts[y] += 1;
           if (y >= bandTop) {
             bandInk += 1;
             bandMinY = Math.min(bandMinY, y);
@@ -262,7 +264,18 @@ try {
         }
       }
     }
-    return { ink, bandInk, bandHeight: bandMaxY - bandMinY, cursorRed, cursorWidth: cursorMaxX - cursorMinX, cursorHeight: cursorMaxY - cursorMinY, bottomInk };
+    const lineRows = [];
+    for (let y = bandTop; y < canvas.height * 0.55; y += 1) if (rowCounts[y] > canvas.width * 0.25) lineRows.push(y);
+    const centers = [];
+    for (let index = 0; index < lineRows.length; index += 1) {
+      const start = lineRows[index];
+      let end = start;
+      while (index + 1 < lineRows.length && lineRows[index + 1] === end + 1) { index += 1; end = lineRows[index]; }
+      centers.push((start + end) / 2);
+    }
+    const gaps = centers.slice(1).map((center, index) => center - centers[index]).filter((gap) => gap >= 4 && gap <= 40).sort((left, right) => left - right);
+    const staffSpacing = gaps.length === 0 ? 0 : gaps[Math.floor(gaps.length / 2)];
+    return { ink, bandInk, bandHeight: bandMaxY - bandMinY, cursorRed, cursorWidth: cursorMaxX - cursorMinX, cursorHeight: cursorMaxY - cursorMinY, bottomInk, staffSpacing };
   })()`);
   assert.ok(previewInk.ink > 30000, `the canvas preview should show a large notation band, got ${previewInk.ink} ink pixels`);
   assert.ok(previewInk.bandInk > 20000, `the notation band should carry the notation ink, got ${previewInk.bandInk}`);
@@ -304,6 +317,33 @@ try {
   pages = Number(await evaluate('document.querySelector("[data-preview-canvas]").dataset.pageCount'));
   const pageStatus = await evaluate('document.querySelector("[data-studio-status]").textContent');
   assert.equal(pages, 2, pageStatus);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const pageStaff = await evaluate(`(() => {
+    const canvas = document.querySelector('[data-preview-canvas]');
+    const context = canvas.getContext('2d');
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bandTop = Math.round(canvas.height * 0.163 + canvas.width * 0.012 * 2);
+    const rowCounts = new Array(canvas.height).fill(0);
+    for (let y = bandTop; y < canvas.height * 0.55; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const index = (y * canvas.width + x) * 4;
+        if (data[index] > 120 && data[index + 1] > 120 && data[index + 2] > 120) rowCounts[y] += 1;
+      }
+    }
+    const lineRows = [];
+    for (let y = bandTop; y < canvas.height * 0.55; y += 1) if (rowCounts[y] > canvas.width * 0.25) lineRows.push(y);
+    const centers = [];
+    for (let index = 0; index < lineRows.length; index += 1) {
+      const start = lineRows[index];
+      let end = start;
+      while (index + 1 < lineRows.length && lineRows[index + 1] === end + 1) { index += 1; end = lineRows[index]; }
+      centers.push((start + end) / 2);
+    }
+    const gaps = centers.slice(1).map((center, index) => center - centers[index]).filter((gap) => gap >= 4 && gap <= 40).sort((left, right) => left - right);
+    return { staffSpacing: gaps.length === 0 ? 0 : gaps[Math.floor(gaps.length / 2)] };
+  })()`);
+  assert.ok(pageStaff.staffSpacing > 0, 'Page view must draw visible staff lines');
+  assert.ok(Math.abs(pageStaff.staffSpacing - previewInk.staffSpacing) <= 2, `Page staff spacing ${pageStaff.staffSpacing}px must match Horizontal ${previewInk.staffSpacing}px`);
   await evaluate(`(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 32;

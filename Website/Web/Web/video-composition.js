@@ -206,6 +206,7 @@ export function composeVideoFrame(context, options) {
     bpm,
     countLabel,
     notationImage = null,
+    notationFit = "fit",
     cursor = null,
     cursorColor,
     logoImage = null,
@@ -244,12 +245,35 @@ export function composeVideoFrame(context, options) {
       width: width - margin * 2,
       height: Math.max(1, bottom - top),
     };
-    const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
+    const fitWidth = notationFit === "width";
+    const scale = fitWidth
+      ? box.width / notationImage.width
+      : Math.min(box.width / notationImage.width, box.height / notationImage.height);
     const drawWidth = notationImage.width * scale;
     const drawHeight = notationImage.height * scale;
     const drawX = box.x + (box.width - drawWidth) / 2;
-    const drawY = box.y + (box.height - drawHeight) / 2;
-    context.drawImage(notationImage, drawX, drawY, drawWidth, drawHeight);
+    let drawY = box.y + (box.height - drawHeight) / 2;
+    if (fitWidth && drawHeight > box.height) {
+      const pageScale = cursor && Number(cursor.pageWidth) > 0 ? notationImage.width / Number(cursor.pageWidth) : 1;
+      const focusY = cursor
+        ? ((Number(cursor.top) || 0) + (Number(cursor.bottom) || 0)) / 2 * pageScale * scale
+        : drawHeight / 2;
+      const sourceY = Math.max(0, Math.min(drawHeight - box.height, focusY - box.height / 2));
+      context.drawImage(
+        notationImage,
+        0,
+        sourceY / scale,
+        notationImage.width,
+        box.height / scale,
+        drawX,
+        box.y,
+        drawWidth,
+        box.height,
+      );
+      drawY = box.y - sourceY;
+    } else {
+      context.drawImage(notationImage, drawX, drawY, drawWidth, drawHeight);
+    }
     if (cursor) {
       const pageScale = Number(cursor.pageWidth) > 0 ? notationImage.width / Number(cursor.pageWidth) : 1;
       const unit = scale * pageScale;

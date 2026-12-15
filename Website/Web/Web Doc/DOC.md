@@ -2581,3 +2581,19 @@ VP9 WebM with Opus audio, 20,893,663 bytes, `1080p60`, progress 100%, and a
 separate MP4 smoke export at `video/mp4;codecs=avc1` with audio.
 Cache keys: `video-encoder.js?v=2e9248399a25` (re-derived after this record),
 `drum-studio.js` hash in `create-video.html`, `styles.css?v=2026-12-06a`.
+
+## 2026-12-06 — Page notation matches Horizontal size
+
+Drum Studio's Notation View now uses one scale for both choices. Horizontal
+and Page render on a 160-unit page with `staffHeight: 5`; Page uses at most two
+systems per page and trims the page to its content. `video-composition.js`
+takes `notationFit: "width"` for Page, so the page fills the notation band's
+width and crops around the cursor's system when it is taller than the band.
+Horizontal keeps the original fit-both-dimensions path.
+
+Measured in `test-create-video-browser.mjs`: staff-line spacing is 14 px in
+Horizontal and 15 px in Page at 1920×1080, within the test's 2 px tolerance.
+Cache keys: `drum-studio.js?v=6033f0ef037d`,
+`notation-preview.js?v=7a314fd99a48`,
+`video-composition.js?v=c63286063b98`,
+`video-session.js?v=784163d49c41`.

@@ -138,3 +138,19 @@ Measured Play feedback is 6 ms and the first count click reaches the output at
 the same 1600 × 250 page shape and 5-unit staff. Cache keys:
 `drum-studio.js?v=0f65160af75e`, `notation-preview.js?v=1ca132851a2d`,
 `count-voice.js?v=f2053d724250`.
+
+## 2026-12-06 — Page notation uses the Horizontal size
+
+Page view no longer shrinks the score to fit a whole A4 page. Both views now
+render on the same 160-unit page with `staffHeight: 5`; Page puts at most two
+systems on a page, trims unused page height, and the video fits that image to
+the band's width. When a page is taller than the band, the composition crops
+vertically around the cursor's system instead of shrinking it.
+
+Measured in `test-create-video-browser.mjs` at 1920×1080 on
+`drum-44-30.musicxml`: Horizontal staff-line spacing **14 px**, Page **15 px**
+(one antialiased pixel apart; the test allows 2 px). Horizontal has 4 pages,
+Page has 2. The same run exports a 62-second VP9/Opus WebM at 1080p60.
+
+This replaces the earlier note that Page view rendered a full page: it still
+renders a page of two systems, but at the same readable size as Horizontal.

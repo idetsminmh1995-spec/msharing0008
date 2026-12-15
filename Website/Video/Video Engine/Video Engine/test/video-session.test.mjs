@@ -42,6 +42,26 @@ test("export snapshot is immutable and ignores later form changes", () => {
   assert.throws(() => { snapshot.titleOne = "Changed"; }, TypeError);
 });
 
+test("page notation can fit to width and crop around the cursor", () => {
+  const image = { width: 800, height: 500 };
+  const snapshot = createExportSnapshot({
+    width: 1920,
+    height: 1080,
+    durationSeconds: 10,
+    notationImages: [image],
+    notationFit: "width",
+    cursorEvents: [{ time: 0, pageIndex: 0, pageWidth: 800, x: 100, top: 200, bottom: 240 }],
+  });
+  assert.equal(snapshot.notationFit, "width");
+  const { context, calls } = fakeContext();
+  composeSnapshotFrame(context, snapshot, 0);
+  const draw = calls.find((call) => call[0] === "drawImage");
+  assert.equal(draw.length, 10, "a width fit must draw a cropped source rectangle");
+  assert.ok(draw[3] > 0, "the crop must follow the cursor instead of always showing the page top");
+  assert.equal(draw[4], image.width);
+  assert.ok(draw[5] < image.height);
+});
+
 test("snapshot frame selection follows score timing, cursor page and count label", () => {
   const images = [{ width: 800, height: 300, name: "first" }, { width: 800, height: 300, name: "second" }];
   const snapshot = createExportSnapshot({

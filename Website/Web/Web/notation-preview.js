@@ -63,10 +63,19 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
   const margin = 4;
   const measuresPerSystem = Math.min(measureCount, options.maxMeasuresPerSystem ?? 8);
   const pageWidth = options.pageWidth ?? 80;
-  const pageHeight = options.pageHeight ?? (view === "page" ? (80 * 297) / 210 : 1200);
+  const pageHeight = options.pageHeight ?? (view === "page" ? (pageWidth * 297) / 210 : 1200);
   const staffHeight = options.staffHeight ?? 4;
   const layoutOptions = view === "page"
-    ? { pageWidth, pageHeight, margin, staffHeight, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
+    ? {
+        pageWidth,
+        pageHeight,
+        margin,
+        staffHeight,
+        maxMeasuresPerSystem: measuresPerSystem,
+        maxSystemsPerPage: options.maxSystemsPerPage,
+        systemGap: options.systemGap,
+        includeHeader,
+      }
     : {
         pageWidth,
         pageHeight,
@@ -80,7 +89,7 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
   const layoutSource = options.ignoreFileLayout === true ? withoutFileLayout(read.score) : read.score;
   const layout = engine.layoutScore(layoutSource, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
   const trimmedPages = layout.pages.map((page) => {
-    if (view === "page" || options.trimPage !== true) return page;
+    if (options.trimPage !== true) return page;
     const systems = layout.systems.filter((system) => system.pageIndex === page.index);
     if (systems.length === 0) return page;
     const contentBottom = Math.max(...systems.map((system) => system.y + system.height));

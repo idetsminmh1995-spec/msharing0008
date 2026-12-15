@@ -299,3 +299,17 @@ Measured in headless Chromium on `drum-44-30.musicxml` with the default
 - A 1-second MP4 smoke export through the same encoder produced
   `video/mp4;codecs=avc1` with audio (18,233 bytes).
 - Video Engine **31/31**; `test-create-video-browser.mjs` pass.
+
+## 2026-12-06 — `notationFit: "width"` in the composition contract
+
+`composeVideoFrame()` accepts `notationFit`. The default `"fit"` keeps the
+existing behaviour: scale the notation image so both its width and height fit
+the band. `"width"` scales by width only and, when the image is taller than the
+band, draws a source crop centred on the cursor's system. `createExportSnapshot()`
+stores the value as `notationFit` and `composeSnapshotFrame()` forwards it, so
+Preview and export place the page identically.
+
+This is used by Drum Studio's Page notation view: the page stays at the same
+staff size as Horizontal instead of being shrunk to fit a full A4 page.
+
+Video Engine **32/32**; `test-create-video-browser.mjs` pass.

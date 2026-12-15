@@ -1,9 +1,9 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=d93dc9dc91e6";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=8eb004f34951";
-import { composeVideoFrame } from "./video-composition.js?v=9fb42e07e74e";
+import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo } from "./video-encoder.js?v=2e9248399a25";
-import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=fc13a85b8beb";
+import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=784163d49c41";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
 import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./count-voice.js?v=f2053d724250";
 
@@ -238,7 +238,16 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, ignoreFileLayout: true, pageWidth: view === "horizontal" ? 160 : undefined, staffHeight: view === "horizontal" ? 5 : undefined });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, {
+        filename: currentMusicFileName,
+        ink,
+        trimPage: true,
+        includeHeader: false,
+        ignoreFileLayout: true,
+        pageWidth: 160,
+        staffHeight: 5,
+        ...(view === "page" ? { maxSystemsPerPage: 2, systemGap: 2 } : {}),
+      });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
@@ -363,6 +372,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
       bpm: currentBpm,
       countLabel: currentCountLabel(countSeconds),
       notationImage,
+      notationFit: fields.notationView?.value === "page" ? "width" : "fit",
       cursor,
       logoImage: currentLogoImage,
       drumKit: currentDrumKit,
@@ -446,6 +456,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
         audioMode: "required",
         pages: sources,
         notationImages: images,
+        notationFit: fields.notationView?.value === "page" ? "width" : "fit",
         logoImage: currentLogoImage,
         drumKit,
         drumHits: currentPlaybackEvents,
