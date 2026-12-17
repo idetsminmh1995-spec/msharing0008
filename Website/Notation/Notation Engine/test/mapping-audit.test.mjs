@@ -13,12 +13,13 @@ import {
 
 const cataloguePath = fileURLToPath(new URL("../../Notation Doc/MAPPING.md", import.meta.url));
 const STEPS = new Set(["A", "B", "C", "D", "E", "F", "G"]);
-const NOTEHEADS = new Set(["normal", "x", "x-open"]);
+const NOTEHEADS = new Set(["normal", "x", "x-open", "diamond", "triangle", "cross", "circle-x", "square"]);
 const expectedKeys = [
   ...Array.from({ length: 8 }, (_, index) => 27 + index),
   ...Array.from({ length: 47 }, (_, index) => 35 + index),
   ...Array.from({ length: 6 }, (_, index) => 82 + index),
 ];
+const lane = (mapping) => `${mapping.step}${mapping.octave}:${mapping.notehead}`;
 
 test("mapping audit: every GM percussion key names one complete instrument mapping", () => {
   assert.deepEqual(Object.keys(DRUM_INSTRUMENTS).map(Number).sort((left, right) => left - right), expectedKeys);
@@ -31,9 +32,13 @@ test("mapping audit: every GM percussion key names one complete instrument mappi
     assert.ok(!names.has(mapping.name), `instrument name ${mapping.name} is duplicated`);
     names.add(mapping.name);
     assert.ok(STEPS.has(mapping.step), `GM key ${key} has step ${mapping.step}`);
-    assert.ok(Number.isInteger(mapping.octave) && mapping.octave >= 4 && mapping.octave <= 7, `GM key ${key} has octave ${mapping.octave}`);
+    assert.ok(Number.isInteger(mapping.octave) && mapping.octave >= 3 && mapping.octave <= 7, `GM key ${key} has octave ${mapping.octave}`);
     assert.ok(NOTEHEADS.has(mapping.notehead), `GM key ${key} has notehead ${mapping.notehead}`);
     assert.ok(mapping.stem === "up" || mapping.stem === "down", `GM key ${key} has stem ${mapping.stem}`);
+    if (mapping.aliasOf !== undefined) {
+      assert.ok(DRUM_INSTRUMENTS[mapping.aliasOf] !== undefined, `GM key ${key} aliases missing key ${mapping.aliasOf}`);
+      assert.equal(DRUM_INSTRUMENTS[mapping.aliasOf].aliasOf, undefined, `GM key ${key} aliases another alias`);
+    }
   }
 });
 
@@ -69,31 +74,68 @@ test("mapping audit: the display is derived from the instrument entry, not edite
   assert.equal(drumInstrumentFor(46)?.name, "Open Hi-Hat");
 });
 
-test("mapping audit: every written drum position resolves to a matching instrument entry", () => {
+test("mapping audit: every written drum lane resolves back to its own instrument", () => {
   for (const key of expectedKeys) {
     const mapping = DRUM_INSTRUMENTS[key];
-    const resolved = drumKeyForPitch({ step: mapping.step, octave: mapping.octave }, mapping.notehead === "normal" ? "normal" : mapping.notehead);
-    assert.ok(resolved !== undefined, `GM key ${key} position ${mapping.step}${mapping.octave} does not resolve`);
+    const resolved = drumKeyForPitch({ step: mapping.step, octave: mapping.octave }, mapping.notehead);
+    assert.ok(resolved !== undefined, `GM key ${key} lane ${lane(mapping)} does not resolve`);
     const target = DRUM_INSTRUMENTS[resolved];
     assert.ok(target !== undefined);
-    assert.equal(target.step, mapping.step, `GM key ${key} resolved to another position`);
-    assert.equal(target.octave, mapping.octave, `GM key ${key} resolved to another octave`);
+    assert.equal(lane(target), lane(mapping), `GM key ${key} resolved to another lane`);
+    assert.equal(resolved, mapping.aliasOf ?? key, `GM key ${key} resolved to ${resolved}`);
+  }
+});
+
+test("mapping audit: different instruments never share a lane", () => {
+  for (const [label, keys] of [["GM 35-81", expectedKeys.filter((key) => key >= 35 && key <= 81)], ["all GM", expectedKeys]]) {
+    const byLane = new Map();
+    for (const key of keys) {
+      const mapping = DRUM_INSTRUMENTS[key];
+      if (mapping.aliasOf !== undefined) continue;
+      const name = lane(mapping);
+      assert.ok(!byLane.has(name), `${label}: GM ${key} (${mapping.name}) shares lane ${name} with GM ${byLane.get(name)}`);
+      byLane.set(name, key);
+    }
+  }
+});
+
+test("mapping audit: the kick lane F4 holds only the two kick aliases", () => {
+  const kick = expectedKeys.filter((key) => {
+    const mapping = DRUM_INSTRUMENTS[key];
+    return mapping.step === "F" && mapping.octave === 4;
+  });
+  assert.deepEqual(kick, [35, 36]);
+  for (const key of kick) {
+    assert.equal(DRUM_INSTRUMENTS[key].notehead, "normal");
+    assert.equal(DRUM_INSTRUMENTS[key].stem, "down");
+  }
+  assert.ok([35, 36].includes(drumKeyForPitch({ step: "F", octave: 4 }, "normal")));
+});
+
+test("mapping audit: aliases declare their target and share its lane", () => {
+  const aliases = expectedKeys.filter((key) => DRUM_INSTRUMENTS[key].aliasOf !== undefined);
+  assert.deepEqual(aliases, [36, 40, 57, 59]);
+  for (const key of aliases) {
+    const mapping = DRUM_INSTRUMENTS[key];
+    const target = DRUM_INSTRUMENTS[mapping.aliasOf];
+    assert.equal(lane(mapping), lane(target), `GM key ${key} does not share its target lane`);
   }
 });
 
 test("mapping audit: MAPPING.md lists the canonical table exactly", () => {
   const text = readFileSync(cataloguePath, "utf8");
-  const rows = [...text.matchAll(/^\| (\d+) \| ([^|]+) \| ([A-G])(\d) \| ([^|]+) \| (up|down) \|$/gm)].map((row) => ({
+  const rows = [...text.matchAll(/^\| (\d+) \| ([^|]+) \| ([A-G])(\d) \| ([^|]+) \| (up|down) \| ([^|]+) \|$/gm)].map((row) => ({
     key: Number(row[1]),
     name: row[2].trim(),
     step: row[3],
     octave: Number(row[4]),
     notehead: row[5].trim(),
     stem: row[6],
+    aliasOf: row[7].trim() === "—" ? undefined : Number(row[7]),
   }));
   const expected = expectedKeys.map((key) => {
     const mapping = DRUM_INSTRUMENTS[key];
-    return { key, name: mapping.name, step: mapping.step, octave: mapping.octave, notehead: mapping.notehead, stem: mapping.stem };
+    return { key, name: mapping.name, step: mapping.step, octave: mapping.octave, notehead: mapping.notehead, stem: mapping.stem, aliasOf: mapping.aliasOf };
   });
   assert.deepEqual(rows, expected, "MAPPING.md is stale; run npm run mapping:update");
 });

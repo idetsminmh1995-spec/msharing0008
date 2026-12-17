@@ -421,12 +421,18 @@ names always use the percussion profile.
 MIDI pitch spelling follows the first key signature: sharps for a sharp key,
 flats for a flat key. `DRUM_INSTRUMENTS` is the canonical percussion map for
 GM1 keys 35-81 and GM2 keys 27-34 and 82-87. Each row is one instrument with
-its GM key, name, staff step/octave, notehead (`normal`, `x` or `x-open`) and
-stem direction. The table and every row are frozen; `DRUM_DISPLAY` is derived
-from it and is frozen too, so a host cannot change one instrument's position,
-notehead or stem separately. `drumInstrumentFor(key)` returns the frozen row.
-`MAPPING.md` lists the full table. The map is used for MIDI drum notation and
-is the public table a host can inspect. A MIDI drum event keeps the display
+its GM key, name, staff step/octave, notehead (`normal`, `x`, `x-open`,
+`diamond`, `triangle`, `cross`, `circle-x` or `square`) and stem direction. A
+row may name an `aliasOf` key when it is the same instrument as that row, so
+the two keys share one lane. Different instruments never share a lane. The
+table and every row are frozen; `DRUM_DISPLAY` is derived from it and is frozen
+too, so a host cannot change one instrument's position, notehead or stem
+separately. `drumInstrumentFor(key)` returns the frozen row. `MAPPING.md`
+lists the full table. The map is used for MIDI drum notation, Guitar Pro
+percussion and MusicXML `<unpitched>` notes with `<midi-unpitched>`; for the
+MusicXML case the table supplies the written pitch, notehead and stem, while
+the GM key remains the sounding pitch. The map is the public table a host can
+inspect. A MIDI drum event keeps the display
 pitch for engraving and the original GM key as `soundingPitch`, so playback
 uses the drum sound rather than the staff position.
 

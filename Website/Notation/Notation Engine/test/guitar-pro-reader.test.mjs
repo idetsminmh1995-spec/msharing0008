@@ -182,9 +182,9 @@ test("GP5 percussion tracks read as drum notation", () => {
   assert.deepEqual(part.staves[0].measures[0].attributes.clef, { sign: "percussion", line: 3 });
   const event = part.staves[0].measures[0].voices[0].events[0];
   assert.equal(event.kind, "note");
-  assert.deepEqual(event.pitch, { step: "A", alter: 0, octave: 5 });
+  assert.deepEqual(event.pitch, { step: "A", alter: 0, octave: 3 });
   assert.equal(event.notehead, "x");
-  assert.equal(event.stem, "up");
+  assert.equal(event.stem, "down");
   assert.equal(event.string, undefined);
   assert.equal(event.fret, undefined);
   assert.deepEqual(event.soundingPitch, { step: "D", alter: 1, octave: 1 });

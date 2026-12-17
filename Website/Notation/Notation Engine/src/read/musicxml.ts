@@ -656,6 +656,7 @@ function noteToEvent(
     : midiUnpitched === undefined
       ? drumDisplayForPitch(parsedPitch, explicitNotehead)
       : drumDisplayFor(midiUnpitched - 1);
+  const writtenPitch = drumDisplay === undefined ? parsedPitch : makePitch(drumDisplay.step, 0, drumDisplay.octave);
   const stem = explicitStem ?? drumDisplay?.stem;
   const notehead = explicitNotehead ?? drumDisplay?.notehead;
   const beam = parseBeam(note);
@@ -667,7 +668,7 @@ function noteToEvent(
   if ((explicitNotehead === "x" || explicitNotehead === "x-open") && child(note, "unpitched") === undefined) addGuitarTechnique(guitarTechniques, { kind: "dead-note" });
   const accidentalDisplay = parseAccidentalDisplay(note);
   return makeNote({
-    id, position, writtenDuration, pitch: parsedPitch,
+    id, position, writtenDuration, pitch: writtenPitch,
     ...(soundingPitch === undefined ? {} : { soundingPitch }),
     ...(tie === undefined ? {} : { tie }),
     ...(slur === undefined ? {} : { slur }),

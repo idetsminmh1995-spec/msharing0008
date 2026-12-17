@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **525/525** Engine
-tests; published browser bundle `notation-engine-public.js?v=d8e3ba5624d9`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **529/529** Engine
+tests; published browser bundle `notation-engine-public.js?v=837bc48e90e2`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 525 tests
+npm run verify       # typecheck + build + browser bundle + 529 tests
 npm run release:check
 ```
 
@@ -237,6 +237,34 @@ diagnostics suite also regenerates and verifies
 [`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes. Regenerate the
 catalogue with `npm run diagnostics:update` after adding or removing a
 diagnostic.
+
+## 2026-12-06 — One drum lane per instrument
+
+`DRUM_INSTRUMENTS` now gives every General MIDI percussion key its own lane: a
+staff position, a notehead and a stem. Keys 35-81, GM2 effects 27-34 and GM2
+auxiliary keys 82-87 are all covered. Four aliases share their target's lane:
+36 -> 35 (kick), 40 -> 38 (snare), 57 -> 49 (crash) and 59 -> 51 (ride).
+
+The kit block uses the PAS/Weinberg positions: kick F4, snare C5, side stick
+C5 x, closed/open hi-hat G5, pedal hi-hat D4, ride F5, ride bell F5 diamond,
+crash A5, high tom E5, hi-mid tom D5, low-mid tom B4, low tom A4, high floor
+tom G4 and low floor tom E4. The six-tom split is a house convention: Wikipedia
+calls percussion notation less standardized, and its six-tom example is a
+possible legend. That picture uses F5, E5, D5, B4, A4 and G4; keeping the ride
+on F5 and the kick on F4 leaves E5, D5, B4, A4, G4 and E4 for the six toms.
+
+Auxiliary/Latin keys 60-85 use ledger lanes above the staff and distinct
+noteheads, 86-87 use low ledger lanes, and GM2 effect keys 27-34 also use low
+ledger lanes. A MusicXML `<unpitched>` note with `<midi-unpitched>` takes its
+written pitch, notehead and stem from this table; the GM key stays the sounding
+pitch. No non-kick instrument uses F4. `drumKeyForPitch` prefers an exact lane match, then a GM1 fallback, so
+a written lane maps back to exactly one instrument. `test/mapping-audit.test.mjs`
+checks completeness, aliases, the kick lane, reverse mapping and lane
+uniqueness; `MAPPING.md` is generated from the table.
+
+The before/after sample was rendered with toms, ride/ride bell, crash/china/
+splash, Latin and surdo keys and checked by eye before the corpus baseline was
+regenerated. Only `guitarpro/percussion-all.gp5` changed in `expected.json`.
 
 ## 2026-12-06 — Ledger lines sit on every line outside the staff
 
