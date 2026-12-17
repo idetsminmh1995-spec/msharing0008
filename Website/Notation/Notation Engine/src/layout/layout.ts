@@ -215,6 +215,7 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   "breath-mark-upbow": "breathMarkUpbow",
   "breath-mark-salzedo": "breathMarkSalzedo",
   caesura: "caesura",
+  "open-hi-hat": "brassMuteOpen",
 };
 
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
@@ -1492,8 +1493,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
             const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const safeTop = Math.min(topY, staffTop);
-            const aboveArticulations = (event.articulations ?? []).filter((articulation) => {
-              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+            const articulations = [...(event.articulations ?? [])];
+            const openHiHat = event.kind === "note"
+              ? event.notehead === "x-open"
+              : event.tones.some((tone) => tone.notehead === "x-open");
+            if (openHiHat && !articulations.includes("open-hi-hat")) articulations.push("open-hi-hat");
+            const aboveArticulations = articulations.filter((articulation) => {
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
               return (event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above")) === "above";
             }).length;
             const aboveOrnaments = (event.ornaments ?? []).filter((ornament) => (event.ornamentPlacements?.[ornament] ?? "above") === "above").length;
@@ -1535,7 +1541,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
               staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
               ...(accidentals.length === 0 ? {} : { accidental: accidentals[0]!, accidentals }), ledgerLines,
-              articulations: event.articulations ?? [], dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
+              articulations, dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,
               ...(tablature ? { tablature: true } : {}),
               ...(display === "standard" ? {} : { display }),
@@ -1549,8 +1555,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventLayouts.set(event.id, eventLayout);
             let aboveArticulationIndex = 0;
             let belowArticulationIndex = 0;
-            for (const articulation of event.articulations ?? []) {
-              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+            for (const articulation of articulations) {
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
               const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
               const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
               const stackIndex = placement === "below" ? belowArticulationIndex++ : aboveArticulationIndex++;

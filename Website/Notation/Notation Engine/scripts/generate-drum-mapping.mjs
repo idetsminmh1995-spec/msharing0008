@@ -16,6 +16,10 @@ A row with an **Alias of** key names the same instrument as that key and shares
 its lane. Different instruments never share a lane; where two families meet,
 they use different noteheads (x, diamond, triangle, cross, circle-x, square).
 
+An \`x-open\` row is the open hi-hat: it draws the same x head as \`x\` with a
+small \`o\` (\`brassMuteOpen\`) above, so open and closed hi-hat are
+distinguishable without a second x glyph.
+
 The kit positions in the first block follow the Percussive Arts Society /
 Weinberg convention and the common drum legend reproduced by Wikipedia:
 bass drum F4, snare C5, side stick C5 x, hi-hat G5, pedal hi-hat D4, ride F5,

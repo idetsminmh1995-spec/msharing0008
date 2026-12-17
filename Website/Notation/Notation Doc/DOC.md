@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **529/529** Engine
-tests; published browser bundle `notation-engine-public.js?v=837bc48e90e2`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **530/530** Engine
+tests; published browser bundle `notation-engine-public.js?v=69d1d247c1a2`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 529 tests
+npm run verify       # typecheck + build + browser bundle + 530 tests
 npm run release:check
 ```
 
@@ -257,14 +257,23 @@ Auxiliary/Latin keys 60-85 use ledger lanes above the staff and distinct
 noteheads, 86-87 use low ledger lanes, and GM2 effect keys 27-34 also use low
 ledger lanes. A MusicXML `<unpitched>` note with `<midi-unpitched>` takes its
 written pitch, notehead and stem from this table; the GM key stays the sounding
-pitch. No non-kick instrument uses F4. `drumKeyForPitch` prefers an exact lane match, then a GM1 fallback, so
-a written lane maps back to exactly one instrument. `test/mapping-audit.test.mjs`
+pitch. No non-kick instrument uses F4. `drumKeyForPitch` prefers an exact lane
+match, then a GM1 fallback, so a written lane maps back to exactly one
+instrument. `test/mapping-audit.test.mjs`
 checks completeness, aliases, the kick lane, reverse mapping and lane
 uniqueness; `MAPPING.md` is generated from the table.
 
 The before/after sample was rendered with toms, ride/ride bell, crash/china/
 splash, Latin and surdo keys and checked by eye before the corpus baseline was
 regenerated. Only `guitarpro/percussion-all.gp5` changed in `expected.json`.
+
+**Open hi-hat.** `x-open` is a semantic notehead, not a second x glyph:
+`noteheadGlyphFor()` returns `noteheadXBlack` for a filled x head, and the
+layout adds an `open-hi-hat` articulation mapped to `brassMuteOpen` above it.
+MIDI import keeps `x-open` distinct from `x` in `percussionDisplayKey()`, so
+closed and open hi-hat on the same onset stay separate. The before/after
+sample (42, 46, 42, 46) was rendered and checked: before showed a double-x
+head for open, after shows one x with a small o above.
 
 ## 2026-12-06 — Ledger lines sit on every line outside the staff
 
@@ -286,7 +295,8 @@ unchanged.
 
 `src/mapping/drums.ts` now has a canonical `DRUM_INSTRUMENTS` table. Every GM
 percussion key 27-34, 35-81 and 82-87 is one row with an instrument name, one
-staff step/octave, one notehead (`normal`, `x` or `x-open`) and one stem. The
+staff step/octave, one notehead (`normal`, `x`, `x-open`, `diamond`,
+`triangle`, `cross`, `circle-x` or `square`) and one stem. The
 table and every row are frozen, and `DRUM_DISPLAY` is derived from the row
 rather than maintained as a second table. A caller cannot change one
 instrument's position, notehead or stem separately, and the derived display

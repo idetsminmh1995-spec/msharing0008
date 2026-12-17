@@ -935,7 +935,7 @@
       "systems": 6,
       "sourceMap": 77,
       "symbols": 14,
-      "marks": 0,
+      "marks": 1,
       "lyrics": 0,
       "chordSymbols": 0,
       "spans": 0,
@@ -944,9 +944,9 @@
       "notes": 61,
       "durationTicks": 61440,
       "tracks": 1,
-      "svgSha256": "c6a9d0a53b6f613866424f40609e15ad799c7370a05aac84772175afc6159581",
+      "svgSha256": "e58e5608fdd10787c74be24506314acf4d48858cfccd4df9b449f8073001d9d3",
       "pageSha256": [
-        "d1812c9984b955636609f22eaa2805655e2b057c703f21d5b4ccf4b32ad3d3fa"
+        "0414cb2f86e8fcc03390964eda51448b00620cfec86bbe6e83054386ee7a80b7"
       ],
       "diagnostics": {
         "read": [],

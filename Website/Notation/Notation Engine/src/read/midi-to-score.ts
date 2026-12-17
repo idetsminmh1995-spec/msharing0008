@@ -229,8 +229,7 @@ function pitchedVoices(notes: readonly MidiNote[], measureStart: number, measure
 function percussionDisplayKey(note: MidiNote, mode: DrumMode): string {
   const display = drumDisplayFor(note.note, mode);
   if (display !== undefined) {
-    const notehead = display.notehead === "x-open" ? "x" : display.notehead ?? "";
-    return `${display.step}${display.octave}:${notehead}`;
+    return `${display.step}${display.octave}:${display.notehead ?? ""}`;
   }
   const value = midiPitch(note.note);
   return `${value.step}${value.alter}${value.octave}:`;

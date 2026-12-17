@@ -208,7 +208,7 @@ test("short MIDI drum note-offs follow the onset grid", () => {
   assert.deepEqual(voices.map((voice) => voice.events.map((event) => event.writtenDuration.base)), [[4, 4, 4, 4], [16, 16, 16, 16]], "short note-offs follow each drum's onset grid");
 });
 
-test("open hi-hat keeps the hollow x while closed hi-hat stays filled", () => {
+test("open hi-hat draws an x head with a small o above while closed stays filled", () => {
   const score = midiToScore({
     format: 0, ticksPerQuarter: 480,
     tracks: [{ index: 0, name: "Drums", eventCount: 2 }],
@@ -219,7 +219,14 @@ test("open hi-hat keeps the hollow x while closed hi-hat stays filled", () => {
     tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
   });
   const layout = layoutScore(score);
-  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.glyphName), ["noteheadXBlack", "noteheadXHalf"]);
+  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.glyphName), ["noteheadXBlack", "noteheadXBlack"]);
+  const open = layout.events[1];
+  assert.ok(open !== undefined);
+  const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
+  assert.ok(mark !== undefined, "open hi-hat produced no o mark");
+  assert.equal(mark.glyphName, "brassMuteOpen");
+  assert.equal(mark.placement, "above");
+  assert.ok(mark.y < open.noteheads[0].y, "o mark should sit above the x head");
 });
 
 test("32nd-note drum hits collapse onto the 16th grid", () => {
@@ -248,7 +255,7 @@ test("near-duplicate MIDI drum hits collapse to one notehead", () => {
   assert.equal(layoutScore(score).events.length, 1);
 });
 
-test("duplicate MIDI drum hits on one onset share one notehead", () => {
+test("open and closed hi-hat on one onset stay separate", () => {
   const score = midiToScore({
     format: 0, ticksPerQuarter: 480,
     tracks: [{ index: 0, name: "Drums", eventCount: 4 }],
@@ -260,8 +267,9 @@ test("duplicate MIDI drum hits on one onset share one notehead", () => {
     tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
   });
   const layout = layoutScore(score);
-  assert.equal(layout.events.length, 2);
-  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 1);
+  assert.equal(layout.events.length, 3);
+  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 2);
+  assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);
 });
 
 test("a MIDI track named Drums uses the percussion clef even off channel 10", () => {

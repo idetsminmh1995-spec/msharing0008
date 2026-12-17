@@ -17321,7 +17321,7 @@ var MSharingNotationEngine = (() => {
       case "x":
         return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
       case "x-open":
-        return whole ? "noteheadXWhole" : "noteheadXHalf";
+        return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
       case "cross":
         return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
       case "diamond":
@@ -17657,7 +17657,8 @@ var MSharingNotationEngine = (() => {
     "breath-mark-tick": "breathMarkTick",
     "breath-mark-upbow": "breathMarkUpbow",
     "breath-mark-salzedo": "breathMarkSalzedo",
-    caesura: "caesura"
+    caesura: "caesura",
+    "open-hi-hat": "brassMuteOpen"
   };
   var ARTICULATION_GLYPHS_BELOW = {
     staccato: "articStaccatoBelow",
@@ -18892,8 +18893,11 @@ var MSharingNotationEngine = (() => {
               const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
               const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
               const safeTop = Math.min(topY, staffTop);
-              const aboveArticulations = (event.articulations ?? []).filter((articulation) => {
-                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+              const articulations = [...event.articulations ?? []];
+              const openHiHat = event.kind === "note" ? event.notehead === "x-open" : event.tones.some((tone) => tone.notehead === "x-open");
+              if (openHiHat && !articulations.includes("open-hi-hat")) articulations.push("open-hi-hat");
+              const aboveArticulations = articulations.filter((articulation) => {
+                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
                 return (event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above")) === "above";
               }).length;
               const aboveOrnaments = (event.ornaments ?? []).filter((ornament) => (event.ornamentPlacements?.[ornament] ?? "above") === "above").length;
@@ -18953,7 +18957,7 @@ var MSharingNotationEngine = (() => {
                 dots,
                 ...accidentals.length === 0 ? {} : { accidental: accidentals[0], accidentals },
                 ledgerLines,
-                articulations: event.articulations ?? [],
+                articulations,
                 dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
                 lyrics: eventLyrics,
                 ...tablature ? { tablature: true } : {},
@@ -18968,8 +18972,8 @@ var MSharingNotationEngine = (() => {
               eventLayouts.set(event.id, eventLayout);
               let aboveArticulationIndex = 0;
               let belowArticulationIndex = 0;
-              for (const articulation of event.articulations ?? []) {
-                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+              for (const articulation of articulations) {
+                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
                 const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
                 const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
                 const stackIndex = placement === "below" ? belowArticulationIndex++ : aboveArticulationIndex++;
@@ -26584,8 +26588,7 @@ var MSharingNotationEngine = (() => {
   function percussionDisplayKey(note, mode) {
     const display2 = drumDisplayFor(note.note, mode);
     if (display2 !== void 0) {
-      const notehead = display2.notehead === "x-open" ? "x" : display2.notehead ?? "";
-      return `${display2.step}${display2.octave}:${notehead}`;
+      return `${display2.step}${display2.octave}:${display2.notehead ?? ""}`;
     }
     const value = midiPitch(note.note);
     return `${value.step}${value.alter}${value.octave}:`;

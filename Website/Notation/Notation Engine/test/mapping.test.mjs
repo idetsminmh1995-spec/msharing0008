@@ -293,6 +293,31 @@ test("a written drum lane resolves to the one instrument that owns it", () => {
   assert.equal(drumKeyForPitch({ step: "F", octave: 5 }, "x"), 51);
 });
 
+test("open hi-hat draws one x head with a small o above", () => {
+  const notes = [42, 46].map((note, index) => ({
+    track: 0, channel: 9, note, velocity: 100, startTick: index * 480, endTick: index * 480 + 240,
+  }));
+  const score = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Drums", eventCount: notes.length }],
+    notes,
+  }));
+  const modelEvents = score.parts[0].staves[0].measures[0].voices.flatMap((voice) => voice.events);
+  assert.deepEqual(modelEvents.map((event) => event.notehead), ["x", "x-open"]);
+  const openModel = modelEvents.find((event) => event.notehead === "x-open");
+  assert.ok(openModel !== undefined);
+  const layout = layoutScore(score);
+  const open = layout.events.find((event) => event.sourceId === openModel.id);
+  assert.ok(open !== undefined);
+  assert.equal(open.noteheads.length, 1);
+  assert.equal(open.noteheads[0]?.glyphName, "noteheadXBlack");
+  const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
+  assert.ok(mark !== undefined, "open hi-hat produced no o mark");
+  assert.equal(mark.glyphName, "brassMuteOpen");
+  assert.equal(mark.placement, "above");
+  assert.ok(mark.y < open.noteheads[0].y, "o mark should sit above the x head");
+  assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);
+});
+
 test("MIDI drum notes keep their display pitch and their sounding GM key", () => {
   const notes = [35, 42, 49, 60, 81].map((note, index) => ({
     track: 0, channel: 9, note, velocity: 100, startTick: index * 120, endTick: index * 120 + 120,
