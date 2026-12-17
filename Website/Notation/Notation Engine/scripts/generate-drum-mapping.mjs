@@ -20,6 +20,10 @@ An \`x-open\` row is the open hi-hat: it draws the same x head as \`x\` with a
 small \`o\` (\`brassMuteOpen\`) above, so open and closed hi-hat are
 distinguishable without a second x glyph.
 
+When a percussion note or chord tone arrives without a notehead or stem, the
+layout resolves both from the written step and octave in this table. A
+notehead or stem the file states still wins.
+
 The kit positions in the first block follow the Percussive Arts Society /
 Weinberg convention and the common drum legend reproduced by Wikipedia:
 bass drum F4, snare C5, side stick C5 x, hi-hat G5, pedal hi-hat D4, ride F5,

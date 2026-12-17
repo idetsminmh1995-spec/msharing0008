@@ -6,6 +6,7 @@ import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import { chordFrameHeight } from "../chord-frame.js";
+import { drumDisplayForPitch } from "../mapping/drums.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
@@ -422,6 +423,18 @@ interface EventRecord {
 
 function drumLike(record: EventRecord): boolean {
   return record.percussion || (record.event.kind === "note" && record.event.notehead === "x");
+}
+
+/** A percussion notehead the file did not state comes from its written lane. */
+function percussionNotehead(percussion: boolean, pitch: Pick<Pitch, "step" | "octave">, statedNotehead: string | undefined): string | undefined {
+  if (!percussion || statedNotehead !== undefined) return statedNotehead;
+  return drumDisplayForPitch(pitch)?.notehead;
+}
+
+/** A percussion stem the file did not state comes from the same lane table. */
+function percussionStem(percussion: boolean, pitch: Pick<Pitch, "step" | "octave">, statedNotehead: string | undefined): "up" | "down" | undefined {
+  if (!percussion) return undefined;
+  return drumDisplayForPitch(pitch, statedNotehead)?.stem;
 }
 
 function autoBeamUnit(time: TimeSignature | undefined): Fraction {
@@ -1307,8 +1320,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           if (display === "tab") return 1.6;
           if (display === "slash" || display === "numbered") return 1.2;
           const glyphs = event.kind === "note"
-            ? [noteheadGlyphFor(base, event.notehead)]
-            : event.tones.map((tone) => noteheadGlyphFor(base, tone.notehead));
+            ? [noteheadGlyphFor(base, percussionNotehead(entry.percussion, event.pitch, event.notehead))]
+            : event.tones.map((tone) => noteheadGlyphFor(base, percussionNotehead(entry.percussion, tone.pitch, tone.notehead)));
           if (glyphs.length === 0) return 1.2;
           let right = Math.max(...glyphs.map((glyph) => metrics(glyph).bBox.bBoxNE[0]));
           const dots = event.writtenDuration.dots ?? 0;
@@ -1386,7 +1399,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               continue;
             }
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
-            const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
+            const headPitch = event.kind === "note" ? event.pitch : event.tones[0]?.pitch;
+            const headStated = event.kind === "note" ? event.notehead : event.tones[0]?.notehead;
+            const headGlyph = noteheadGlyphFor(base, headPitch === undefined ? headStated : percussionNotehead(entry.percussion, headPitch, headStated));
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
             const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
             const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
@@ -1398,9 +1413,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 ? "harmonic"
                 : deadTechnique && (statedNotehead === undefined || statedNotehead === "normal") ? "x" : statedNotehead;
               const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
+              const laneNotehead = percussionNotehead(entry.percussion, pitchValue, toneNotehead);
               const toneGlyph = display === "slash"
                 ? noteheadGlyphFor(base, "slash")
-                : noteheadGlyphFor(base, display === "numbered" ? undefined : toneNotehead);
+                : noteheadGlyphFor(base, display === "numbered" ? undefined : laneNotehead);
               const toneClef = event.kind === "note" ? clefForPitchBasis(eventClef, event.pitch, event.soundingPitch) : clefForPitchBasis(eventClef, event.tones[index]!.pitch, event.tones[index]!.soundingPitch);
               const y = tablature && stringNumber !== undefined
                 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
@@ -1440,7 +1456,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const voiceDirection = voiceCollision ? (voiceRank % 2 === 0 ? "up" : "down") : undefined;
             const aboveDistance = middle - topY;
             const belowDistance = bottomY - middle;
-            const direction: "up" | "down" = tablature ? "down" : event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
+            const laneStem = entry.percussion
+              ? event.kind === "note"
+                ? percussionStem(true, event.pitch, event.notehead)
+                : event.tones.map((tone) => percussionStem(true, tone.pitch, tone.notehead)).find((stem) => stem !== undefined)
+              : undefined;
+            const direction: "up" | "down" = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
             const stemX = tablature ? x : direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing * cueScale;

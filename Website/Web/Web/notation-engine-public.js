@@ -17465,6 +17465,163 @@ var MSharingNotationEngine = (() => {
     return placement === "below" ? y + 1.4 : y - chordFrameHeight(frame);
   }
 
+  // src/mapping/drums.ts
+  function display(step, octave, notehead, stem) {
+    return Object.freeze({ step, octave, ...notehead === void 0 ? {} : { notehead }, ...stem === void 0 ? {} : { stem } });
+  }
+  var GM_DRUM_ROWS = [
+    [27, "High Q", "A", 3, "x", "down"],
+    [28, "Slap", "A", 3, "triangle", "down"],
+    [29, "Scratch Push", "A", 3, "cross", "down"],
+    [30, "Scratch Pull", "A", 3, "circle-x", "down"],
+    [31, "Sticks", "G", 3, "x", "down"],
+    [32, "Square Click", "G", 3, "triangle", "down"],
+    [33, "Metronome Click", "G", 3, "cross", "down"],
+    [34, "Metronome Bell", "G", 3, "circle-x", "down"],
+    [35, "Acoustic Bass Drum", "F", 4, "normal", "down"],
+    [36, "Bass Drum 1", "F", 4, "normal", "down", 35],
+    [37, "Side Stick", "C", 5, "x", "up"],
+    [38, "Acoustic Snare", "C", 5, "normal", "up"],
+    [39, "Hand Clap", "B", 5, "circle-x", "up"],
+    [40, "Electric Snare", "C", 5, "normal", "up", 38],
+    [41, "Low Floor Tom", "E", 4, "normal", "down"],
+    [42, "Closed Hi-Hat", "G", 5, "x", "up"],
+    [43, "High Floor Tom", "G", 4, "normal", "down"],
+    [44, "Pedal Hi-Hat", "D", 4, "x", "down"],
+    [45, "Low Tom", "A", 4, "normal", "down"],
+    [46, "Open Hi-Hat", "G", 5, "x-open", "up"],
+    [47, "Low-Mid Tom", "B", 4, "normal", "up"],
+    [48, "Hi-Mid Tom", "D", 5, "normal", "up"],
+    [49, "Crash Cymbal 1", "A", 5, "x", "up"],
+    [50, "High Tom", "E", 5, "normal", "up"],
+    [51, "Ride Cymbal 1", "F", 5, "x", "up"],
+    [52, "Chinese Cymbal", "B", 5, "triangle", "up"],
+    [53, "Ride Bell", "F", 5, "diamond", "up"],
+    [54, "Tambourine", "C", 6, "x", "up"],
+    [55, "Splash Cymbal", "C", 6, "triangle", "up"],
+    [56, "Cowbell", "B", 5, "diamond", "up"],
+    [57, "Crash Cymbal 2", "A", 5, "x", "up", 49],
+    [58, "Vibraslap", "C", 6, "circle-x", "up"],
+    [59, "Ride Cymbal 2", "F", 5, "x", "up", 51],
+    [60, "Hi Bongo", "B", 5, "normal", "up"],
+    [61, "Low Bongo", "C", 6, "normal", "up"],
+    [62, "Mute Hi Conga", "D", 6, "normal", "up"],
+    [63, "Open Hi Conga", "E", 6, "normal", "up"],
+    [64, "Low Conga", "F", 6, "normal", "up"],
+    [65, "High Timbale", "G", 6, "normal", "up"],
+    [66, "Low Timbale", "A", 6, "normal", "up"],
+    [67, "High Agogo", "B", 6, "normal", "up"],
+    [68, "Low Agogo", "B", 5, "cross", "up"],
+    [69, "Cabasa", "C", 6, "cross", "up"],
+    [70, "Maracas", "D", 6, "cross", "up"],
+    [71, "Short Whistle", "E", 6, "cross", "up"],
+    [72, "Long Whistle", "F", 6, "cross", "up"],
+    [73, "Short Guiro", "G", 6, "cross", "up"],
+    [74, "Long Guiro", "A", 6, "cross", "up"],
+    [75, "Claves", "B", 6, "cross", "up"],
+    [76, "Hi Wood Block", "C", 6, "diamond", "up"],
+    [77, "Low Wood Block", "D", 6, "diamond", "up"],
+    [78, "Mute Cuica", "E", 6, "diamond", "up"],
+    [79, "Open Cuica", "F", 6, "diamond", "up"],
+    [80, "Mute Triangle", "G", 6, "diamond", "up"],
+    [81, "Open Triangle", "A", 6, "diamond", "up"],
+    [82, "Shaker", "B", 6, "diamond", "up"],
+    [83, "Jingle Bell", "C", 6, "square", "up"],
+    [84, "Belltree", "D", 6, "circle-x", "up"],
+    [85, "Castanets", "E", 6, "circle-x", "up"],
+    [86, "Mute Surdo", "A", 3, "normal", "down"],
+    [87, "Open Surdo", "G", 3, "normal", "down"]
+  ];
+  var DRUM_INSTRUMENTS = Object.freeze(
+    Object.fromEntries(GM_DRUM_ROWS.map(([key, name, step, octave, notehead, stem, aliasOf]) => [
+      key,
+      Object.freeze({ key, name, step, octave, notehead, stem, ...aliasOf === void 0 ? {} : { aliasOf } })
+    ]))
+  );
+  var DRUM_DISPLAY = Object.freeze(
+    Object.fromEntries(Object.values(DRUM_INSTRUMENTS).map((mapping) => [
+      mapping.key,
+      display(mapping.step, mapping.octave, mapping.notehead === "normal" ? void 0 : mapping.notehead, mapping.stem)
+    ]))
+  );
+  var DRUM_KEY_PREFERENCE = Object.freeze({
+    A3: 86,
+    G3: 87,
+    F4: 36,
+    E4: 41,
+    G4: 43,
+    D4: 44,
+    A4: 45,
+    B4: 47,
+    C5: 38,
+    D5: 48,
+    E5: 50,
+    F5: 51,
+    G5: 42,
+    A5: 49,
+    B5: 60,
+    C6: 61,
+    D6: 62,
+    E6: 63,
+    F6: 64,
+    G6: 65,
+    A6: 66,
+    B6: 67
+  });
+  var XG_DRUM_ROWS = [
+    [13, "F", 4, void 0, "down"],
+    [14, "F", 4, void 0, "down"],
+    [15, "C", 6, "x", "up"],
+    [16, "D", 6, "x", "up"],
+    [17, "E", 6, "x", "up"],
+    [18, "F", 6, "x", "up"],
+    [19, "G", 6, "x", "up"],
+    [20, "A", 6, "x", "up"],
+    [21, "B", 6, "x", "up"],
+    [22, "C", 7, "x", "up"],
+    [23, "D", 6, "x", "up"],
+    [24, "E", 6, "x", "up"],
+    [25, "F", 6, "x", "up"],
+    [26, "G", 6, "x", "up"],
+    [27, "A", 6, "x", "up"],
+    [28, "B", 6, "x", "up"],
+    [29, "C", 5, "x", "up"],
+    [30, "D", 6, "x", "up"],
+    [31, "C", 5, void 0, "up"],
+    [32, "E", 6, "x", "up"],
+    [33, "F", 4, void 0, "down"],
+    [34, "C", 5, "x", "up"]
+  ];
+  var DRUM_DISPLAY_XG = Object.freeze(
+    Object.fromEntries(XG_DRUM_ROWS.map(([key, step, octave, notehead, stem]) => [key, display(step, octave, notehead, stem)]))
+  );
+  function drumDisplayFor(note, mode = "gm") {
+    if (mode === "xg" || mode === "gs") return DRUM_DISPLAY_XG[note] ?? DRUM_DISPLAY[note];
+    return DRUM_DISPLAY[note];
+  }
+  function drumInstrumentFor(note) {
+    return DRUM_INSTRUMENTS[note];
+  }
+  function drumDisplayForPitch(pitch2, notehead) {
+    const key = drumKeyForPitch(pitch2, notehead);
+    return key === void 0 ? void 0 : DRUM_DISPLAY[key];
+  }
+  function drumKeyForPitch(pitch2, notehead) {
+    const preferred = notehead === void 0 ? DRUM_KEY_PREFERENCE[`${pitch2.step}${pitch2.octave}`] : void 0;
+    if (preferred !== void 0) return preferred;
+    const entries = Object.values(DRUM_INSTRUMENTS).filter((value) => value.step === pitch2.step && value.octave === pitch2.octave);
+    const gm1 = entries.filter((value) => value.key >= 35 && value.key <= 81);
+    const candidates = gm1.length > 0 ? gm1 : entries;
+    const stated = notehead === "normal" ? "normal" : notehead;
+    const exact = notehead === void 0 ? void 0 : entries.find((value) => value.notehead === stated);
+    const match = exact ?? candidates.find((value) => value.notehead !== "normal") ?? candidates[0];
+    return match === void 0 ? void 0 : match.key;
+  }
+  function drumDisplayKey(note, mode = "gm") {
+    const value = drumDisplayFor(note, mode);
+    return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
+  }
+
   // src/layout/layout.ts
   var GUITAR_TECHNIQUE_TEXT = {
     bend: "B",
@@ -17829,6 +17986,14 @@ var MSharingNotationEngine = (() => {
   }
   function drumLike(record) {
     return record.percussion || record.event.kind === "note" && record.event.notehead === "x";
+  }
+  function percussionNotehead(percussion, pitch2, statedNotehead) {
+    if (!percussion || statedNotehead !== void 0) return statedNotehead;
+    return drumDisplayForPitch(pitch2)?.notehead;
+  }
+  function percussionStem(percussion, pitch2, statedNotehead) {
+    if (!percussion) return void 0;
+    return drumDisplayForPitch(pitch2, statedNotehead)?.stem;
   }
   function autoBeamUnit(time) {
     const beats = time?.beats ?? 4;
@@ -18713,7 +18878,7 @@ var MSharingNotationEngine = (() => {
             if (event.kind === "rest") return metrics(restGlyph(base)).bBox.bBoxNE[0];
             if (display2 === "tab") return 1.6;
             if (display2 === "slash" || display2 === "numbered") return 1.2;
-            const glyphs = event.kind === "note" ? [noteheadGlyphFor(base, event.notehead)] : event.tones.map((tone) => noteheadGlyphFor(base, tone.notehead));
+            const glyphs = event.kind === "note" ? [noteheadGlyphFor(base, percussionNotehead(entry.percussion, event.pitch, event.notehead))] : event.tones.map((tone) => noteheadGlyphFor(base, percussionNotehead(entry.percussion, tone.pitch, tone.notehead)));
             if (glyphs.length === 0) return 1.2;
             let right = Math.max(...glyphs.map((glyph2) => metrics(glyph2).bBox.bBoxNE[0]));
             const dots = event.writtenDuration.dots ?? 0;
@@ -18804,7 +18969,9 @@ var MSharingNotationEngine = (() => {
                 continue;
               }
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
-              const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
+              const headPitch = event.kind === "note" ? event.pitch : event.tones[0]?.pitch;
+              const headStated = event.kind === "note" ? event.notehead : event.tones[0]?.notehead;
+              const headGlyph = noteheadGlyphFor(base, headPitch === void 0 ? headStated : percussionNotehead(entry.percussion, headPitch, headStated));
               const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
               const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
               const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
@@ -18814,7 +18981,8 @@ var MSharingNotationEngine = (() => {
                 const statedNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
                 const toneNotehead = harmonic && (statedNotehead === void 0 || statedNotehead === "normal") ? "harmonic" : deadTechnique && (statedNotehead === void 0 || statedNotehead === "normal") ? "x" : statedNotehead;
                 const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
-                const toneGlyph = display2 === "slash" ? noteheadGlyphFor(base, "slash") : noteheadGlyphFor(base, display2 === "numbered" ? void 0 : toneNotehead);
+                const laneNotehead = percussionNotehead(entry.percussion, pitchValue, toneNotehead);
+                const toneGlyph = display2 === "slash" ? noteheadGlyphFor(base, "slash") : noteheadGlyphFor(base, display2 === "numbered" ? void 0 : laneNotehead);
                 const toneClef = event.kind === "note" ? clefForPitchBasis(eventClef, event.pitch, event.soundingPitch) : clefForPitchBasis(eventClef, event.tones[index].pitch, event.tones[index].soundingPitch);
                 const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : display2 === "slash" ? staffTop + 2 * lineSpacing : staffY(pitchValue, toneClef, staffTop, staffHeight);
                 const numbered = display2 === "numbered" ? numberedPitch(pitchValue, key?.fifths ?? 0) : void 0;
@@ -18848,7 +19016,8 @@ var MSharingNotationEngine = (() => {
               const voiceDirection = voiceCollision ? voiceRank % 2 === 0 ? "up" : "down" : void 0;
               const aboveDistance = middle - topY;
               const belowDistance = bottomY - middle;
-              const direction = tablature ? "down" : event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
+              const laneStem = entry.percussion ? event.kind === "note" ? percussionStem(true, event.pitch, event.notehead) : event.tones.map((tone) => percussionStem(true, tone.pitch, tone.notehead)).find((stem2) => stem2 !== void 0) : void 0;
+              const direction = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
               const headMetrics = metrics(headGlyph);
               const stemX = tablature ? x2 : direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
               const stemLength = 3.5 * lineSpacing * cueScale;
@@ -20875,163 +21044,6 @@ var MSharingNotationEngine = (() => {
     const named = NAMED_PROFILES.find((candidate) => candidate.pattern.test(name));
     if (named === void 0) return void 0;
     return withName(named.profile, name.trim());
-  }
-
-  // src/mapping/drums.ts
-  function display(step, octave, notehead, stem) {
-    return Object.freeze({ step, octave, ...notehead === void 0 ? {} : { notehead }, ...stem === void 0 ? {} : { stem } });
-  }
-  var GM_DRUM_ROWS = [
-    [27, "High Q", "A", 3, "x", "down"],
-    [28, "Slap", "A", 3, "triangle", "down"],
-    [29, "Scratch Push", "A", 3, "cross", "down"],
-    [30, "Scratch Pull", "A", 3, "circle-x", "down"],
-    [31, "Sticks", "G", 3, "x", "down"],
-    [32, "Square Click", "G", 3, "triangle", "down"],
-    [33, "Metronome Click", "G", 3, "cross", "down"],
-    [34, "Metronome Bell", "G", 3, "circle-x", "down"],
-    [35, "Acoustic Bass Drum", "F", 4, "normal", "down"],
-    [36, "Bass Drum 1", "F", 4, "normal", "down", 35],
-    [37, "Side Stick", "C", 5, "x", "up"],
-    [38, "Acoustic Snare", "C", 5, "normal", "up"],
-    [39, "Hand Clap", "B", 5, "circle-x", "up"],
-    [40, "Electric Snare", "C", 5, "normal", "up", 38],
-    [41, "Low Floor Tom", "E", 4, "normal", "down"],
-    [42, "Closed Hi-Hat", "G", 5, "x", "up"],
-    [43, "High Floor Tom", "G", 4, "normal", "down"],
-    [44, "Pedal Hi-Hat", "D", 4, "x", "down"],
-    [45, "Low Tom", "A", 4, "normal", "down"],
-    [46, "Open Hi-Hat", "G", 5, "x-open", "up"],
-    [47, "Low-Mid Tom", "B", 4, "normal", "up"],
-    [48, "Hi-Mid Tom", "D", 5, "normal", "up"],
-    [49, "Crash Cymbal 1", "A", 5, "x", "up"],
-    [50, "High Tom", "E", 5, "normal", "up"],
-    [51, "Ride Cymbal 1", "F", 5, "x", "up"],
-    [52, "Chinese Cymbal", "B", 5, "triangle", "up"],
-    [53, "Ride Bell", "F", 5, "diamond", "up"],
-    [54, "Tambourine", "C", 6, "x", "up"],
-    [55, "Splash Cymbal", "C", 6, "triangle", "up"],
-    [56, "Cowbell", "B", 5, "diamond", "up"],
-    [57, "Crash Cymbal 2", "A", 5, "x", "up", 49],
-    [58, "Vibraslap", "C", 6, "circle-x", "up"],
-    [59, "Ride Cymbal 2", "F", 5, "x", "up", 51],
-    [60, "Hi Bongo", "B", 5, "normal", "up"],
-    [61, "Low Bongo", "C", 6, "normal", "up"],
-    [62, "Mute Hi Conga", "D", 6, "normal", "up"],
-    [63, "Open Hi Conga", "E", 6, "normal", "up"],
-    [64, "Low Conga", "F", 6, "normal", "up"],
-    [65, "High Timbale", "G", 6, "normal", "up"],
-    [66, "Low Timbale", "A", 6, "normal", "up"],
-    [67, "High Agogo", "B", 6, "normal", "up"],
-    [68, "Low Agogo", "B", 5, "cross", "up"],
-    [69, "Cabasa", "C", 6, "cross", "up"],
-    [70, "Maracas", "D", 6, "cross", "up"],
-    [71, "Short Whistle", "E", 6, "cross", "up"],
-    [72, "Long Whistle", "F", 6, "cross", "up"],
-    [73, "Short Guiro", "G", 6, "cross", "up"],
-    [74, "Long Guiro", "A", 6, "cross", "up"],
-    [75, "Claves", "B", 6, "cross", "up"],
-    [76, "Hi Wood Block", "C", 6, "diamond", "up"],
-    [77, "Low Wood Block", "D", 6, "diamond", "up"],
-    [78, "Mute Cuica", "E", 6, "diamond", "up"],
-    [79, "Open Cuica", "F", 6, "diamond", "up"],
-    [80, "Mute Triangle", "G", 6, "diamond", "up"],
-    [81, "Open Triangle", "A", 6, "diamond", "up"],
-    [82, "Shaker", "B", 6, "diamond", "up"],
-    [83, "Jingle Bell", "C", 6, "square", "up"],
-    [84, "Belltree", "D", 6, "circle-x", "up"],
-    [85, "Castanets", "E", 6, "circle-x", "up"],
-    [86, "Mute Surdo", "A", 3, "normal", "down"],
-    [87, "Open Surdo", "G", 3, "normal", "down"]
-  ];
-  var DRUM_INSTRUMENTS = Object.freeze(
-    Object.fromEntries(GM_DRUM_ROWS.map(([key, name, step, octave, notehead, stem, aliasOf]) => [
-      key,
-      Object.freeze({ key, name, step, octave, notehead, stem, ...aliasOf === void 0 ? {} : { aliasOf } })
-    ]))
-  );
-  var DRUM_DISPLAY = Object.freeze(
-    Object.fromEntries(Object.values(DRUM_INSTRUMENTS).map((mapping) => [
-      mapping.key,
-      display(mapping.step, mapping.octave, mapping.notehead === "normal" ? void 0 : mapping.notehead, mapping.stem)
-    ]))
-  );
-  var DRUM_KEY_PREFERENCE = Object.freeze({
-    A3: 86,
-    G3: 87,
-    F4: 36,
-    E4: 41,
-    G4: 43,
-    D4: 44,
-    A4: 45,
-    B4: 47,
-    C5: 38,
-    D5: 48,
-    E5: 50,
-    F5: 51,
-    G5: 42,
-    A5: 49,
-    B5: 60,
-    C6: 61,
-    D6: 62,
-    E6: 63,
-    F6: 64,
-    G6: 65,
-    A6: 66,
-    B6: 67
-  });
-  var XG_DRUM_ROWS = [
-    [13, "F", 4, void 0, "down"],
-    [14, "F", 4, void 0, "down"],
-    [15, "C", 6, "x", "up"],
-    [16, "D", 6, "x", "up"],
-    [17, "E", 6, "x", "up"],
-    [18, "F", 6, "x", "up"],
-    [19, "G", 6, "x", "up"],
-    [20, "A", 6, "x", "up"],
-    [21, "B", 6, "x", "up"],
-    [22, "C", 7, "x", "up"],
-    [23, "D", 6, "x", "up"],
-    [24, "E", 6, "x", "up"],
-    [25, "F", 6, "x", "up"],
-    [26, "G", 6, "x", "up"],
-    [27, "A", 6, "x", "up"],
-    [28, "B", 6, "x", "up"],
-    [29, "C", 5, "x", "up"],
-    [30, "D", 6, "x", "up"],
-    [31, "C", 5, void 0, "up"],
-    [32, "E", 6, "x", "up"],
-    [33, "F", 4, void 0, "down"],
-    [34, "C", 5, "x", "up"]
-  ];
-  var DRUM_DISPLAY_XG = Object.freeze(
-    Object.fromEntries(XG_DRUM_ROWS.map(([key, step, octave, notehead, stem]) => [key, display(step, octave, notehead, stem)]))
-  );
-  function drumDisplayFor(note, mode = "gm") {
-    if (mode === "xg" || mode === "gs") return DRUM_DISPLAY_XG[note] ?? DRUM_DISPLAY[note];
-    return DRUM_DISPLAY[note];
-  }
-  function drumInstrumentFor(note) {
-    return DRUM_INSTRUMENTS[note];
-  }
-  function drumDisplayForPitch(pitch2, notehead) {
-    const key = drumKeyForPitch(pitch2, notehead);
-    return key === void 0 ? void 0 : DRUM_DISPLAY[key];
-  }
-  function drumKeyForPitch(pitch2, notehead) {
-    const preferred = notehead === void 0 ? DRUM_KEY_PREFERENCE[`${pitch2.step}${pitch2.octave}`] : void 0;
-    if (preferred !== void 0) return preferred;
-    const entries = Object.values(DRUM_INSTRUMENTS).filter((value) => value.step === pitch2.step && value.octave === pitch2.octave);
-    const gm1 = entries.filter((value) => value.key >= 35 && value.key <= 81);
-    const candidates = gm1.length > 0 ? gm1 : entries;
-    const stated = notehead === "normal" ? "normal" : notehead;
-    const exact = notehead === void 0 ? void 0 : entries.find((value) => value.notehead === stated);
-    const match = exact ?? candidates.find((value) => value.notehead !== "normal") ?? candidates[0];
-    return match === void 0 ? void 0 : match.key;
-  }
-  function drumDisplayKey(note, mode = "gm") {
-    const value = drumDisplayFor(note, mode);
-    return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
   }
 
   // src/mapping/string-setup.ts

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DRUM_INSTRUMENTS, layoutScore, midiToScore, readMusicXml } from "../dist/index.js";
+import {
+  DRUM_INSTRUMENTS, drumDisplayForPitch, fraction, layoutScore, makeChord, makeClef, makeInstrument, makeMeasure, makeNote,
+  makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, midiToScore, noteheadGlyphFor, readMusicXml,
+} from "../dist/index.js";
 
 function midiScore(key) {
   return midiToScore({
@@ -13,6 +16,80 @@ function midiScore(key) {
     keySignatures: [],
   });
 }
+
+test("a percussion event without notehead or stem takes both from its written lane", () => {
+  for (let key = 35; key <= 81; key += 1) {
+    const mapping = DRUM_INSTRUMENTS[key];
+    assert.ok(mapping !== undefined, `GM ${key} has no mapping`);
+    const score = midiScore(key);
+    for (const measure of score.parts[0].staves[0].measures) {
+      for (const voice of measure.voices) {
+        for (const event of voice.events) {
+          delete event.notehead;
+          delete event.stem;
+          if (event.kind === "chord") for (const tone of event.tones) delete tone.notehead;
+        }
+      }
+    }
+    const lane = drumDisplayForPitch({ step: mapping.step, octave: mapping.octave });
+    const event = layoutScore(score).events[0];
+    assert.equal(event.noteheads[0].glyphName, noteheadGlyphFor(4, lane?.notehead), `GM ${key} inferred the wrong notehead`);
+    assert.equal(event.stem?.direction, lane?.stem, `GM ${key} inferred the wrong stem`);
+  }
+  assert.equal(drumDisplayForPitch({ step: "G", octave: 5 })?.notehead, "x");
+  assert.equal(drumDisplayForPitch({ step: "C", octave: 5 })?.notehead, undefined);
+  assert.equal(drumDisplayForPitch({ step: "D", octave: 4 })?.notehead, "x");
+  assert.equal(drumDisplayForPitch({ step: "F", octave: 4 })?.notehead, undefined);
+});
+
+test("an explicit percussion notehead and stem win over the lane table", () => {
+  const score = midiScore(42);
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  event.notehead = "diamond";
+  event.stem = "down";
+  let layout = layoutScore(score).events[0];
+  assert.equal(layout.noteheads[0].glyphName, "noteheadDiamondBlack");
+  assert.equal(layout.stem?.direction, "down");
+  delete event.stem;
+  layout = layoutScore(score).events[0];
+  assert.equal(layout.noteheads[0].glyphName, "noteheadDiamondBlack");
+  assert.equal(layout.stem?.direction, "up");
+});
+
+test("chord tones without noteheads infer each lane and the kick stays voice 2", () => {
+  const score = makeScore({
+    id: "percussion-lane-inference",
+    instruments: [makeInstrument({ id: "d", name: "Drums", percussion: true })],
+    parts: [makePart({
+      id: "p", name: "Drums", instrumentId: "d",
+      staves: [makeStaff({
+        id: "s", number: 1,
+        measures: [makeMeasure({
+          id: "m", number: "1",
+          attributes: { clef: makeClef("percussion"), time: makeTime(4, 4) },
+          voices: [
+            makeVoice({ id: "v1", number: 1, events: [makeChord({
+              id: "c", position: fraction(0, 1), writtenDuration: { base: 4, dots: 0 },
+              pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+            })] }),
+            makeVoice({ id: "v2", number: 2, events: [makeNote({
+              id: "k", position: fraction(0, 1), writtenDuration: { base: 4, dots: 0 }, pitch: makePitch("F", 0, 4),
+            })] }),
+          ],
+        })],
+      })],
+    })],
+  });
+  const layout = layoutScore(score);
+  const chord = layout.events.find((event) => event.noteheads.length === 2);
+  assert.ok(chord !== undefined);
+  assert.deepEqual(chord.noteheads.map((head) => head.glyphName), ["noteheadXBlack", "noteheadBlack"]);
+  assert.equal(chord.stem?.direction, "up");
+  const kick = layout.events.find((event) => event.voiceNumber === 2);
+  assert.ok(kick !== undefined);
+  assert.equal(kick.noteheads[0]?.glyphName, "noteheadBlack");
+  assert.equal(kick.stem?.direction, "down");
+});
 
 test("GM drum keys 35-81 each draw one lane and keep ledger lines outside the staff", () => {
   const signatures = new Map();
