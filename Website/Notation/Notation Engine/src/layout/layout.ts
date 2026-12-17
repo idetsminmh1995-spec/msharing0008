@@ -1480,11 +1480,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const ledgerLines: LedgerLineLayout[] = [];
             for (const notehead of noteheads) {
               if (notehead.y < staffTop - 0.01) {
-                for (let lineY = staffTop - 2 * lineSpacing; lineY >= notehead.y - 0.01; lineY -= 2 * lineSpacing) {
+                for (let lineY = staffTop - lineSpacing; lineY >= notehead.y - 0.01; lineY -= lineSpacing) {
                   ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
                 }
               } else if (notehead.y > staffTop + ((entry.lines ?? 5) - 1) * lineSpacing + 0.01) {
-                for (let lineY = staffTop + ((entry.lines ?? 5) + 1) * lineSpacing; lineY <= notehead.y + 0.01; lineY += 2 * lineSpacing) {
+                for (let lineY = staffTop + (entry.lines ?? 5) * lineSpacing; lineY <= notehead.y + 0.01; lineY += lineSpacing) {
                   ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
                 }
               }

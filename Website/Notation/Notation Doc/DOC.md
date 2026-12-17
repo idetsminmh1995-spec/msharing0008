@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **523/523** Engine
-tests; published browser bundle `notation-engine-public.js?v=7a605fc8da2d`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **525/525** Engine
+tests; published browser bundle `notation-engine-public.js?v=d8e3ba5624d9`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 523 tests
+npm run verify       # typecheck + build + browser bundle + 525 tests
 npm run release:check
 ```
 
@@ -237,6 +237,22 @@ diagnostics suite also regenerates and verifies
 [`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes. Regenerate the
 catalogue with `npm run diagnostics:update` after adding or removing a
 diagnostic.
+
+## 2026-12-06 — Ledger lines sit on every line outside the staff
+
+The ledger loop stepped two `lineSpacing` units and started one line too far
+from the staff, so the first ledger line was missing. Above the staff it now
+starts at `staffTop - lineSpacing` and steps by `lineSpacing`; below the staff
+it starts at `staffTop + lines * lineSpacing` and steps by `lineSpacing`.
+Treble C4 draws one line, A3 two, A5 one and C6 two, and a note in the space
+just outside the staff still draws none. `test/ledger-lines.test.mjs` pins
+those four counts and the no-line space case.
+
+The change affects every score, not only drums. The sample page
+(`C4`, `A3`, `A5`, `C6`) was rendered before and after and checked by eye, then
+the golden layout/SVG hashes and all 31 corpus render hashes were regenerated.
+Only hash fields moved; part, measure, event, page and system counts are
+unchanged.
 
 ## 2026-12-06 — One frozen percussion mapping per instrument
 
