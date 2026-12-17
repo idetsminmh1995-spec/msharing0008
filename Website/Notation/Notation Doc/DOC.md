@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **530/530** Engine
+**Last verified:** 2026-12-06 — `npm run verify` passes **532/532** Engine
 tests; published browser bundle `notation-engine-public.js?v=69d1d247c1a2`.
 
 ## Responsibilities and boundary
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 530 tests
+npm run verify       # typecheck + build + browser bundle + 532 tests
 npm run release:check
 ```
 
@@ -274,6 +274,15 @@ MIDI import keeps `x-open` distinct from `x` in `percussionDisplayKey()`, so
 closed and open hi-hat on the same onset stay separate. The before/after
 sample (42, 46, 42, 46) was rendered and checked: before showed a double-x
 head for open, after shows one x with a small o above.
+
+**Drum render audit.** `test/drum-render-audit.test.mjs` renders GM 35-81 one
+key at a time through MIDI channel 10: each key produces one notehead, every
+distinct instrument has a different picture (43 signatures, four aliases
+share their target), and every note that reaches a ledger line has one. A
+16th-note groove with hi-hat, snare chord and kick in voice 2 produces four
+beam groups of four events with two beams each; voice 1 stems stay up and the
+voice 2 kick stems stay down. The contact sheets and groove were also rendered
+and checked by eye.
 
 ## 2026-12-06 — Ledger lines sit on every line outside the staff
 
