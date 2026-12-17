@@ -24,7 +24,8 @@
     "build:browser": "node scripts/build-browser.mjs",
     "corpus:update": "node --test test/corpus-semantics.test.mjs && node test/update-real-score-corpus.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "diagnostics:update": "node scripts/generate-diagnostics-catalogue.mjs"
+    "diagnostics:update": "node scripts/generate-diagnostics-catalogue.mjs",
+    "mapping:update": "node scripts/generate-drum-mapping.mjs"
   },
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",

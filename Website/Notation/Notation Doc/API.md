@@ -419,16 +419,16 @@ the program name for a generic `Track N` name. Channel 10 and drum-like track
 names always use the percussion profile.
 
 MIDI pitch spelling follows the first key signature: sharps for a sharp key,
-flats for a flat key. `DRUM_DISPLAY` covers GM1 percussion keys 35-81 and the
-GM2 keys 27-34 and 82-87. GM2-only effect keys use the existing staff lanes
-(High Q/Belltree A5, Slap C5, Scratch/Shaker/Jingle/Castanets B5, Sticks/
-Square Click/Metronome Click C5 with an x head, Metronome Bell F5 with an x
-head); no GM2-only key sits above B5. Each entry gives the
-staff step/octave, optional `x` notehead, and stem direction. The map is used
-for MIDI drum notation and is the public table a host can inspect. A MIDI
-drum event keeps the display pitch for engraving and the original GM key as
-`soundingPitch`, so playback uses the drum sound rather than the staff
-position.
+flats for a flat key. `DRUM_INSTRUMENTS` is the canonical percussion map for
+GM1 keys 35-81 and GM2 keys 27-34 and 82-87. Each row is one instrument with
+its GM key, name, staff step/octave, notehead (`normal`, `x` or `x-open`) and
+stem direction. The table and every row are frozen; `DRUM_DISPLAY` is derived
+from it and is frozen too, so a host cannot change one instrument's position,
+notehead or stem separately. `drumInstrumentFor(key)` returns the frozen row.
+`MAPPING.md` lists the full table. The map is used for MIDI drum notation and
+is the public table a host can inspect. A MIDI drum event keeps the display
+pitch for engraving and the original GM key as `soundingPitch`, so playback
+uses the drum sound rather than the staff position.
 
 MusicXML `<transpose>` is applied to `soundingPitch` only; the drawn `pitch`
 stays written. This also applies to every chord tone. An unpitched MusicXML

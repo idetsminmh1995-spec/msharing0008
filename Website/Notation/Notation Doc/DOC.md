@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **518/518** Engine
-tests; published browser bundle `notation-engine-public.js?v=2e77218964cb`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **523/523** Engine
+tests; published browser bundle `notation-engine-public.js?v=7a605fc8da2d`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 518 tests
+npm run verify       # typecheck + build + browser bundle + 523 tests
 npm run release:check
 ```
 
@@ -191,6 +191,7 @@ the semantic/glyph/format/diagnostics audits described in
 - [Integration contract](INTEGRATION_CONTRACT.md)
 - [Format support](FORMAT_SUPPORT.md)
 - [Diagnostic catalogue](DIAGNOSTICS.md)
+- [Percussion mapping](MAPPING.md)
 - [Audits](AUDITS.md)
 - [Release](../Notation%20Engine/RELEASE.md)
 - Full chronological work record:
@@ -226,15 +227,30 @@ format-fidelity audits check that the written pitch is exactly 12 semitones
 above the sounding pitch, and the source oracle checks the same relation
 against the display value.
 
-## 2026-12-06 — Semantic, glyph, format and diagnostics audits
+## 2026-12-06 — Semantic, glyph, format, diagnostics and mapping audits
 
-The Plan's §6.2 audit list is now partly closed by four test suites. They are
+The Plan's §6.2 audit list is now partly closed by five test suites. They are
 documented in [`AUDITS.md`](AUDITS.md): model-to-layout semantics, glyph/mark
-coverage, reader format fidelity, and the diagnostics catalogue. Each runs
-over the whole 31-file corpus, and the diagnostics suite also regenerates and
-verifies [`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes.
-Regenerate the catalogue with `npm run diagnostics:update` after adding or
-removing a diagnostic.
+coverage, reader format fidelity, the diagnostics catalogue, and the
+percussion mapping. Each runs over the whole 31-file corpus, and the
+diagnostics suite also regenerates and verifies
+[`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes. Regenerate the
+catalogue with `npm run diagnostics:update` after adding or removing a
+diagnostic.
+
+## 2026-12-06 — One frozen percussion mapping per instrument
+
+`src/mapping/drums.ts` now has a canonical `DRUM_INSTRUMENTS` table. Every GM
+percussion key 27-34, 35-81 and 82-87 is one row with an instrument name, one
+staff step/octave, one notehead (`normal`, `x` or `x-open`) and one stem. The
+table and every row are frozen, and `DRUM_DISPLAY` is derived from the row
+rather than maintained as a second table. A caller cannot change one
+instrument's position, notehead or stem separately, and the derived display
+cannot be edited either.
+
+`MAPPING.md` lists all 61 instruments. Regenerate it with
+`npm run mapping:update`; `test/mapping-audit.test.mjs` fails if the table,
+the derived display or the document drifts.
 
 ## 2026-12-06 — Real-score corpus expected renders
 

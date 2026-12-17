@@ -1,6 +1,6 @@
 # Audits
 
-The Notation Plan §6.2 lists the audits that were still open. Four of them are
+The Notation Plan §6.2 lists the audits that were still open. Five of them are
 now implemented as corpus-wide tests. They complement the source oracle and
 the pinned render hashes; they do not replace the owner-reviewed musical
 expectations the Plan still asks for.
@@ -13,6 +13,7 @@ node --test test/semantic-audit.test.mjs
 node --test test/glyph-mark-audit.test.mjs
 node --test test/format-fidelity-audit.test.mjs
 node --test test/diagnostics-audit.test.mjs
+node --test test/mapping-audit.test.mjs
 node --test test/source-oracle.test.mjs
 ```
 
@@ -73,6 +74,17 @@ and checks that every note-attached mark points at that note.
   an unsupported root, an empty XML document, an invalid Guitar Pro header, a
   missing GPIF member, an unsupported clef, an unsupported duration type, an
   invalid score and an out-of-range transpose.
+
+## Percussion mapping audit
+
+`test/mapping-audit.test.mjs` checks the canonical `DRUM_INSTRUMENTS` table:
+61 GM keys (27-34, 35-81, 82-87), one non-empty unique instrument name, one
+valid staff step/octave, one notehead (`normal`, `x` or `x-open`) and one stem
+per row. The table and every row are frozen, and an attempted mutation throws.
+`DRUM_DISPLAY` is derived from the row and is frozen too, so a display cannot
+be edited independently. Every written position resolves back to an instrument
+at the same staff position, and [`MAPPING.md`](MAPPING.md) must list the table
+exactly. Regenerate the document with `npm run mapping:update`.
 
 ## Source oracle
 
