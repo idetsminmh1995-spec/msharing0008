@@ -74,12 +74,30 @@ function pitchMidi(step, alter, octave) {
   return (octave + 1) * 12 + STEP_SEMITONES[step] + alter;
 }
 
+function accidentalSuffix(alter) {
+  if (alter === 0) return "";
+  if (Number.isInteger(alter) && alter > 0) return "#".repeat(alter);
+  if (Number.isInteger(alter) && alter < 0) return "b".repeat(-alter);
+  return `(${alter})`;
+}
+
+function spellingOf(step, alter, octave) {
+  return `${step}${accidentalSuffix(alter)}${octave}`;
+}
+
+function midiSpelling(midi) {
+  const steps = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"];
+  const alters = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+  const pitchClass = ((midi % 12) + 12) % 12;
+  return spellingOf(steps[pitchClass], alters[pitchClass], Math.floor(midi / 12) - 1);
+}
+
 function musicXmlPitch(node) {
   const step = childText(node, "step");
   const octave = Number(childText(node, "octave"));
   const alter = Number(childText(node, "alter") ?? "0");
   if (step === undefined || !(step in STEP_SEMITONES) || !Number.isFinite(octave) || !Number.isFinite(alter)) return undefined;
-  return pitchMidi(step, alter, octave);
+  return { midi: pitchMidi(step, alter, octave), spelling: spellingOf(step, alter, octave) };
 }
 
 function musicXmlStaves(part, measures) {
@@ -106,6 +124,7 @@ export function sourceMusicXml(bytes, filename) {
   const parts = descendants(doc.documentElement, "part");
   let measureCount = 0;
   const pitches = [];
+  const spellings = [];
   const durationByMeasure = {};
   const keyTimes = [];
   for (const part of parts) {
@@ -135,8 +154,11 @@ export function sourceMusicXml(bytes, filename) {
       for (const note of elementChildren(measure, "note")) {
         const pitch = firstChild(note, "pitch");
         if (pitch !== undefined) {
-          const midi = musicXmlPitch(pitch);
-          if (midi !== undefined) pitches.push(midi);
+          const parsed = musicXmlPitch(pitch);
+          if (parsed !== undefined) {
+            pitches.push(parsed.midi);
+            spellings.push(parsed.spelling);
+          }
         }
         if (firstChild(note, "chord") !== undefined || firstChild(note, "grace") !== undefined || firstChild(note, "rest") !== undefined) continue;
         const duration = Number(childText(note, "duration"));
@@ -144,7 +166,7 @@ export function sourceMusicXml(bytes, filename) {
       }
     });
   }
-  return { measureCount, pitches, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
 }
 
 function parseFraction(value) {
@@ -186,12 +208,12 @@ function musePitch(note) {
   const midi = Number(childText(note, "pitch"));
   if (!Number.isFinite(midi)) return undefined;
   const tpc = Number(childText(note, "tpc"));
-  if (!Number.isInteger(tpc) || tpc < 0 || tpc > 33) return midi;
+  if (!Number.isInteger(tpc) || tpc < 0 || tpc > 33) return { midi, spelling: midiSpelling(midi) };
   const step = TPC_STEPS[(((tpc - 7) % 7) + 7) % 7];
   const alter = (tpc - NATURAL_TPC[step]) / 7;
-  if (!Number.isInteger(alter) || alter < -2 || alter > 2) return midi;
+  if (!Number.isInteger(alter) || alter < -2 || alter > 2) return { midi, spelling: midiSpelling(midi) };
   const octave = Math.floor((midi - alter) / 12) - 1;
-  return pitchMidi(step, alter, octave);
+  return { midi: pitchMidi(step, alter, octave), spelling: spellingOf(step, alter, octave) };
 }
 
 function museScoreXmlFromBytes(bytes, filename) {
@@ -209,6 +231,7 @@ export function sourceMuseScore(bytes, filename) {
   const staves = elementChildren(score, "Staff").filter((staff) => elementChildren(staff, "Measure").length > 0);
   let measureCount = 0;
   const pitches = [];
+  const spellings = [];
   const durationByMeasure = {};
   const keyTimes = [];
   for (const staff of staves) {
@@ -244,20 +267,25 @@ export function sourceMuseScore(bytes, filename) {
           if (localName(event) !== "Chord") continue;
           if (!isGraceChord(event)) addMeasureDuration(durationByMeasure, measureIndex, museDuration(event, time, activeTuplet) * 4);
           for (const note of elementChildren(event, "Note")) {
-            const midi = musePitch(note);
-            if (midi !== undefined) pitches.push(midi);
+            const parsed = musePitch(note);
+            if (parsed !== undefined) {
+              pitches.push(parsed.midi);
+              spellings.push(parsed.spelling);
+            }
           }
         }
       }
     });
   }
-  return { measureCount, pitches, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
 }
 
 export function sourceGuitarPro(bytes) {
   const score = importer.ScoreLoader.loadScoreFromBytes(bytes);
   let measureCount = 0;
   const pitches = [];
+  const spellings = [];
+  const percussionPitches = [];
   const durationByMeasure = {};
   const keyTimes = [];
   for (const track of score.tracks) {
@@ -272,15 +300,20 @@ export function sourceGuitarPro(bytes) {
           for (const beat of voice.beats) {
             if (beat.notes.some((note) => !note.isRest)) addMeasureDuration(durationByMeasure, measureIndex, (beat.playbackDuration ?? 0) / GP_TICKS_PER_QUARTER);
             for (const note of beat.notes) {
-              if (note.isRest || note.isPercussion) continue;
-              pitches.push(note.realValue);
+              if (note.isRest) continue;
+              if (note.isPercussion) {
+                percussionPitches.push(note.realValue);
+                continue;
+              }
+              pitches.push(note.displayValue ?? note.realValue);
+              spellings.push(midiSpelling(note.displayValue ?? note.realValue));
             }
           }
         }
       });
     }
   }
-  return { measureCount, pitches, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
 }
 
 function enginePitchMidi(pitch) {
@@ -295,6 +328,8 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
   const percussion = new Set(score.instruments.filter((instrument) => instrument.percussion === true).map((instrument) => instrument.id));
   let measureCount = 0;
   const pitches = [];
+  const spellings = [];
+  const percussionPitches = [];
   const durationByMeasure = {};
   const keyTimes = [];
   for (const part of score.parts) {
@@ -310,15 +345,26 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind !== "rest") addMeasureDuration(durationByMeasure, measureIndex, fractionToNumber(event.duration) * 4);
-            if (isPercussion) continue;
-            if (event.kind === "note") pitches.push(enginePitchMidi(event.pitch));
-            else if (event.kind === "chord") for (const tone of event.tones) pitches.push(enginePitchMidi(tone.pitch));
+            if (isPercussion) {
+              if (event.kind === "note") percussionPitches.push(enginePitchMidi(event.soundingPitch));
+              else if (event.kind === "chord") for (const tone of event.tones) percussionPitches.push(enginePitchMidi(tone.soundingPitch));
+              continue;
+            }
+            if (event.kind === "note") {
+              pitches.push(enginePitchMidi(event.pitch));
+              spellings.push(spellingOf(event.pitch.step, event.pitch.alter, event.pitch.octave));
+            } else if (event.kind === "chord") {
+              for (const tone of event.tones) {
+                pitches.push(enginePitchMidi(tone.pitch));
+                spellings.push(spellingOf(tone.pitch.step, tone.pitch.alter, tone.pitch.octave));
+              }
+            }
           }
         }
       });
     }
   }
-  return { measureCount, pitches, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
 }
 
 export function sourceFacts(bytes, filename) {
@@ -334,6 +380,8 @@ export function formatFacts(facts) {
   return {
     measureCount: facts.measureCount,
     pitches: [...facts.pitches].sort((left, right) => left - right),
+    spellings: [...facts.spellings].sort(),
+    percussionPitches: [...(facts.percussionPitches ?? [])].sort((left, right) => left - right),
     durationByMeasure: durations,
     keyTimes: [...facts.keyTimes].sort(),
   };

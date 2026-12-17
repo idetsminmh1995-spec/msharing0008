@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **492/492** Engine
-tests; published browser bundle `notation-engine-public.js?v=6aaf811f68fd`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **518/518** Engine
+tests; published browser bundle `notation-engine-public.js?v=2e77218964cb`.
 
 ## Responsibilities and boundary
 
@@ -62,14 +62,15 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 492 tests
+npm run verify       # typecheck + build + browser bundle + 518 tests
 npm run release:check
 ```
 
 The suite includes golden layout/SVG hashes, seeded property checks,
 deterministic MusicXML mutation fuzzing, resource-limit tests, accessibility
-checks, performance budgets, reader corpus tests and the Writer-to-Notation
-round-trip adapter checks.
+checks, performance budgets, reader corpus tests, the source-vs-model oracle,
+the semantic/glyph/format/diagnostics audits described in
+[`AUDITS.md`](AUDITS.md), and the Writer-to-Notation round-trip adapter checks.
 
 ## Current limits
 
@@ -189,6 +190,8 @@ round-trip adapter checks.
 - [Architecture](ARCHITECTURE.md)
 - [Integration contract](INTEGRATION_CONTRACT.md)
 - [Format support](FORMAT_SUPPORT.md)
+- [Diagnostic catalogue](DIAGNOSTICS.md)
+- [Audits](AUDITS.md)
 - [Release](../Notation%20Engine/RELEASE.md)
 - Full chronological work record:
   [`Website/Doc/Archive/Notation-Engine-Worklog-archive.md`](../../Doc/Archive/Notation-Engine-Worklog-archive.md)
@@ -196,9 +199,46 @@ round-trip adapter checks.
 The archived work log is provenance only. This page and the documents above are
 the current reference.
 
+## 2026-12-06 — Source oracle checks written spelling and percussion key
+
+`test/source-oracle.mjs` now compares more than a pitch multiset. It reads the
+written spelling (`step`, `alter`, `octave`) from MusicXML `<pitch>` and from
+MuseScore `tpc`, and from the Guitar Pro display value, then compares that
+sequence with the engine's written pitches. Guitar Pro stores sounding pitches,
+so the oracle now uses `displayValue` (the written octave) while the engine
+keeps `soundingPitch` for playback. Percussion is compared separately as a GM
+key multiset through `soundingPitch`, so a drum staff is not silently skipped.
+
+The 31-file corpus passes all five facts: pitch multiset, written spelling,
+percussion key, written duration by measure, and key/time sequence. The three
+new fixtures are a MuseScore 4 ensemble archive (Flute, Clarinet, Guitar,
+Cello with tpc spellings), and Finale/Sibelius/Dorico-convention MusicXML
+files with guitar transposition and double accidentals.
+
+## 2026-12-06 — Guitar Pro written pitch is one octave above sounding
+
+A Guitar Pro track stores sounding pitches. The reader previously used that
+number for both the written `pitch` and `soundingPitch`, so a guitar staff drew
+an octave low. A pitched track now adds 12 semitones to the written pitch and
+keeps the stored value as `soundingPitch`; a TAB track keeps its TAB clef, and
+a pitched guitar/bass staff gets `G2 8vb` / `F4 8vb`. The model-to-layout and
+format-fidelity audits check that the written pitch is exactly 12 semitones
+above the sounding pitch, and the source oracle checks the same relation
+against the display value.
+
+## 2026-12-06 — Semantic, glyph, format and diagnostics audits
+
+The Plan's §6.2 audit list is now partly closed by four test suites. They are
+documented in [`AUDITS.md`](AUDITS.md): model-to-layout semantics, glyph/mark
+coverage, reader format fidelity, and the diagnostics catalogue. Each runs
+over the whole 31-file corpus, and the diagnostics suite also regenerates and
+verifies [`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes.
+Regenerate the catalogue with `npm run diagnostics:update` after adding or
+removing a diagnostic.
+
 ## 2026-12-06 — Real-score corpus expected renders
 
-`test/real-score-corpus.test.mjs` now checks all **26** corpus files against
+`test/real-score-corpus.test.mjs` now checks all **31** corpus files against
 `test/corpus/expected.json`, not just "it did not throw". Each entry records
 the format, part/staff/measure/event counts, pages, systems, source-map size,
 symbols, marks, lyrics, chord symbols, spans, beams, tuplets, playback notes,
@@ -208,8 +248,8 @@ SVG plus every page SVG.
 The test also renders every page separately and requires a finite page size,
 at least one system, a `data-page` root, real path/text ink, and no `NaN`,
 `undefined` or `Infinity`; every source-map position must be finite and on a
-real page. The corpus currently splits into 8 MuseScore, 8 MusicXML and 10
-Guitar Pro files, 26 in total, and every file has one expected entry.
+real page. The corpus currently splits into 10 MuseScore, 11 MusicXML and 10
+Guitar Pro files, 31 in total, and every file has one expected entry.
 
 `test/corpus-semantics.test.mjs` also checks the clefs, tie endpoints and
 Guitar Pro bend values directly. Regenerate intentional changes with

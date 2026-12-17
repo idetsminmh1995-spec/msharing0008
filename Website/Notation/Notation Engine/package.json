@@ -23,7 +23,8 @@
     "bravura:metadata": "node scripts/generate-bravura-metadata.mjs",
     "build:browser": "node scripts/build-browser.mjs",
     "corpus:update": "node --test test/corpus-semantics.test.mjs && node test/update-real-score-corpus.mjs",
-    "release:check": "node scripts/release-check.mjs"
+    "release:check": "node scripts/release-check.mjs",
+    "diagnostics:update": "node scripts/generate-diagnostics-catalogue.mjs"
   },
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",

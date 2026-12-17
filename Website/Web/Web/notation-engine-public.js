@@ -18473,7 +18473,8 @@ var MSharingNotationEngine = (() => {
                   pageIndex,
                   systemIndex,
                   size: shift.size,
-                  direction: shift.type
+                  direction: shift.type,
+                  sourceId: direction.id
                 });
               } else if (shift.type === "stop") {
                 const start = octaveStarts.get(key2);
@@ -18486,8 +18487,8 @@ var MSharingNotationEngine = (() => {
                     kind: "ottava",
                     text: label,
                     pageIndex: start.pageIndex,
-                    fromSourceId: `ottava-${entry.partId}-${number3}`,
-                    toSourceId: `ottava-${entry.partId}-${number3}`,
+                    fromSourceId: start.sourceId,
+                    toSourceId: direction.id,
                     x1: start.x,
                     y1: start.y,
                     x2: directionX,
@@ -18512,8 +18513,8 @@ var MSharingNotationEngine = (() => {
                     kind: "pedal",
                     text: "Ped.",
                     pageIndex: previous.pageIndex,
-                    fromSourceId: `pedal-${entry.partId}-${number3}`,
-                    toSourceId: `pedal-${entry.partId}-${number3}`,
+                    fromSourceId: previous.sourceId,
+                    toSourceId: direction.id,
                     x1: previous.x,
                     y1: previous.y,
                     x2: directionX,
@@ -18523,7 +18524,7 @@ var MSharingNotationEngine = (() => {
                     toSystemIndex: systemIndex
                   });
                 }
-                pedalStarts.set(key2, { x: directionX, y: pedalY, pageIndex, systemIndex });
+                pedalStarts.set(key2, { x: directionX, y: pedalY, pageIndex, systemIndex, sourceId: direction.id });
               } else if (pedal.type === "stop") {
                 const start = pedalStarts.get(key2);
                 if (start === void 0) {
@@ -18534,8 +18535,8 @@ var MSharingNotationEngine = (() => {
                     kind: "pedal",
                     text: "Ped.",
                     pageIndex: start.pageIndex,
-                    fromSourceId: `pedal-${entry.partId}-${number3}`,
-                    toSourceId: `pedal-${entry.partId}-${number3}`,
+                    fromSourceId: start.sourceId,
+                    toSourceId: direction.id,
                     x1: start.x,
                     y1: start.y,
                     x2: directionX,
@@ -24390,7 +24391,7 @@ var MSharingNotationEngine = (() => {
       ...track.channel === void 0 ? {} : { midiChannel: Math.max(1, Math.min(16, track.channel)) }
     }));
     const parts = tracks.map((track, trackIndex) => {
-      const clef = track.percussion ? makeClef("percussion", 3) : track.showTab && !track.showStandard ? makeClef("TAB", 5) : track.name.toLowerCase().includes("bass") ? makeClef("F", 4) : makeClef("G", 2);
+      const clef = track.percussion ? makeClef("percussion", 3) : track.showTab && !track.showStandard ? makeClef("TAB", 5) : track.name.toLowerCase().includes("bass") ? makeClef("F", 4, -1) : makeClef("G", 2, -1);
       const tuning = track.tunings.slice(0, Math.max(0, Math.min(track.stringCount, 7))).reverse();
       const tuningPitches = tuning.flatMap((midi) => {
         const pitch2 = midiToPitch3(midi);
@@ -24479,7 +24480,8 @@ var MSharingNotationEngine = (() => {
     for (const note of beat.notes) {
       const midi = track.percussion ? note.fret : (track.tunings[note.stringIndex] ?? 0) + note.fret + track.capo;
       const display2 = track.percussion ? drumDisplayFor(midi) : void 0;
-      const pitch2 = display2 === void 0 ? midiToPitch3(midi) : makePitch(display2.step, 0, display2.octave);
+      const written = track.percussion ? midi : midi + 12;
+      const pitch2 = display2 === void 0 ? midiToPitch3(written) : makePitch(display2.step, 0, display2.octave);
       const soundingPitch = midiToPitch3(midi);
       if (pitch2 === void 0 || soundingPitch === void 0) continue;
       pitches.push(pitch2);

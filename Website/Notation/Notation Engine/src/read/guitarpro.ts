@@ -549,7 +549,11 @@ function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnosti
     ...(track.channel === undefined ? {} : { midiChannel: Math.max(1, Math.min(16, track.channel)) }),
   }));
   const parts = tracks.map((track, trackIndex) => {
-    const clef = track.percussion ? makeClef("percussion", 3) : track.showTab && !track.showStandard ? makeClef("TAB", 5) : track.name.toLowerCase().includes("bass") ? makeClef("F", 4) : makeClef("G", 2);
+    const clef = track.percussion
+      ? makeClef("percussion", 3)
+      : track.showTab && !track.showStandard
+        ? makeClef("TAB", 5)
+        : track.name.toLowerCase().includes("bass") ? makeClef("F", 4, -1) : makeClef("G", 2, -1);
     const tuning = track.tunings.slice(0, Math.max(0, Math.min(track.stringCount, 7))).reverse();
     const tuningPitches = tuning.flatMap((midi) => { const pitch = midiToPitch(midi); return pitch === undefined ? [] : [pitch]; });
     const stringSetup = track.percussion || tuningPitches.length === 0
@@ -635,7 +639,9 @@ function gpBeatToEvent(beat: GpBeat, track: GpTrack, id: string): ScoreEvent | u
   for (const note of beat.notes) {
     const midi = track.percussion ? note.fret : (track.tunings[note.stringIndex] ?? 0) + note.fret + track.capo;
     const display = track.percussion ? drumDisplayFor(midi) : undefined;
-    const pitch = display === undefined ? midiToPitch(midi) : makePitch(display.step, 0, display.octave);
+    // GP stores sounding pitches; a pitched staff is written one octave higher.
+    const written = track.percussion ? midi : midi + 12;
+    const pitch = display === undefined ? midiToPitch(written) : makePitch(display.step, 0, display.octave);
     const soundingPitch = midiToPitch(midi);
     if (pitch === undefined || soundingPitch === undefined) continue;
     pitches.push(pitch); soundingPitches.push(soundingPitch);

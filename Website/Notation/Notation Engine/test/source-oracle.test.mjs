@@ -40,6 +40,9 @@ for (const entry of corpusFiles(root)) {
     const pitchDifference = firstDifference(sourcePitches, enginePitches);
     assert.equal(pitchDifference, undefined, `${entry.key} pitch multiset differs at ${pitchDifference?.index}: source ${pitchDifference?.expected}, engine ${pitchDifference?.actual}`);
 
+    assert.deepEqual([...engine.spellings].sort(), [...source.spellings].sort(), `${entry.key} written pitch spelling`);
+    assert.deepEqual([...(engine.percussionPitches ?? [])].sort((a, b) => a - b), [...(source.percussionPitches ?? [])].sort((a, b) => a - b), `${entry.key} percussion sounding key`);
+
     assert.deepEqual(roundedDurations(engine.durationByMeasure), roundedDurations(source.durationByMeasure), `${entry.key} written note duration by measure`);
 
     assert.deepEqual([...engine.keyTimes].sort(), [...source.keyTimes].sort(), `${entry.key} key/time signature sequence`);

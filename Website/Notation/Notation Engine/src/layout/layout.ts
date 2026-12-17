@@ -838,8 +838,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   });
 
   const lastTempoByStaff = new Map<string, Tempo>();
-  const octaveStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; size: number; direction: "up" | "down" }>();
-  const pedalStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number }>();
+  const octaveStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; size: number; direction: "up" | "down"; sourceId: string }>();
+  const pedalStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; sourceId: string }>();
 
   for (const [groupIndex, measureIndexes] of groups.entries()) {
     const firstMeasureIndex = measureIndexes[0];
@@ -1122,6 +1122,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 systemIndex,
                 size: shift.size,
                 direction: shift.type,
+                sourceId: direction.id,
               });
             } else if (shift.type === "stop") {
               const start = octaveStarts.get(key);
@@ -1132,7 +1133,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 const label = start.size >= 15 ? (start.direction === "up" ? "15ma" : "15mb") : (start.direction === "up" ? "8va" : "8vb");
                 spans.push({
                   kind: "ottava", text: label, pageIndex: start.pageIndex,
-                  fromSourceId: `ottava-${entry.partId}-${number}`, toSourceId: `ottava-${entry.partId}-${number}`,
+                  fromSourceId: start.sourceId, toSourceId: direction.id,
                   x1: start.x, y1: start.y, x2: directionX, y2: start.y, height: 0,
                   fromSystemIndex: start.systemIndex, toSystemIndex: systemIndex,
                 });
@@ -1150,12 +1151,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               if (pedal.type === "change" && previous !== undefined) {
                 spans.push({
                   kind: "pedal", text: "Ped.", pageIndex: previous.pageIndex,
-                  fromSourceId: `pedal-${entry.partId}-${number}`, toSourceId: `pedal-${entry.partId}-${number}`,
+                  fromSourceId: previous.sourceId, toSourceId: direction.id,
                   x1: previous.x, y1: previous.y, x2: directionX, y2: previous.y, height: 0,
                   fromSystemIndex: previous.systemIndex, toSystemIndex: systemIndex,
                 });
               }
-              pedalStarts.set(key, { x: directionX, y: pedalY, pageIndex, systemIndex });
+              pedalStarts.set(key, { x: directionX, y: pedalY, pageIndex, systemIndex, sourceId: direction.id });
             } else if (pedal.type === "stop") {
               const start = pedalStarts.get(key);
               if (start === undefined) {
@@ -1164,7 +1165,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 pedalStarts.delete(key);
                 spans.push({
                   kind: "pedal", text: "Ped.", pageIndex: start.pageIndex,
-                  fromSourceId: `pedal-${entry.partId}-${number}`, toSourceId: `pedal-${entry.partId}-${number}`,
+                  fromSourceId: start.sourceId, toSourceId: direction.id,
                   x1: start.x, y1: start.y, x2: directionX, y2: start.y, height: 0,
                   fromSystemIndex: start.systemIndex, toSystemIndex: systemIndex,
                 });

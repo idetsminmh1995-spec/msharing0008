@@ -181,6 +181,64 @@
         "playback": []
       }
     },
+    "musescore/musescore4-ensemble-enharmonics.mscx": {
+      "format": "mscx",
+      "parts": 4,
+      "staves": 4,
+      "measures": 8,
+      "events": 32,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 32,
+      "symbols": 27,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 32,
+      "durationTicks": 7680,
+      "tracks": 4,
+      "svgSha256": "5c72a1b0154ce8038fb440979bbcc1a89bc4210cdb3f86b889159996cc1f06b5",
+      "pageSha256": [
+        "1ffc433a3a7d5ee0c054e14e682624291084983f54563161e1a995f0eb365636"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      }
+    },
+    "musescore/musescore4-ensemble-enharmonics.mscz": {
+      "format": "mscz",
+      "parts": 4,
+      "staves": 4,
+      "measures": 8,
+      "events": 32,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 32,
+      "symbols": 27,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 32,
+      "durationTicks": 7680,
+      "tracks": 4,
+      "svgSha256": "5c72a1b0154ce8038fb440979bbcc1a89bc4210cdb3f86b889159996cc1f06b5",
+      "pageSha256": [
+        "1ffc433a3a7d5ee0c054e14e682624291084983f54563161e1a995f0eb365636"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      }
+    },
     "musescore/wolf-der-musikant.mscx": {
       "format": "mscx",
       "parts": 2,
@@ -526,6 +584,93 @@
         "playback": []
       }
     },
+    "musicxml/dorico-enharmonics.musicxml": {
+      "format": "musicxml",
+      "parts": 4,
+      "staves": 4,
+      "measures": 8,
+      "events": 32,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 32,
+      "symbols": 31,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 32,
+      "durationTicks": 7680,
+      "tracks": 4,
+      "svgSha256": "ba8ec8d030a4f03ba6388f4513062b6ea7bbbeb20299ae7e7d958edca226b19c",
+      "pageSha256": [
+        "5a49c58ff3988c9bee1053c2c9bc733f5b38badaa06950e4ea4ab3b18f82c0ee"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      }
+    },
+    "musicxml/finale-enharmonics.musicxml": {
+      "format": "musicxml",
+      "parts": 4,
+      "staves": 4,
+      "measures": 8,
+      "events": 32,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 32,
+      "symbols": 30,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 32,
+      "durationTicks": 7680,
+      "tracks": 4,
+      "svgSha256": "1dc41634b5c76083ab4ab89cd588f15cd53232e057148d3f11adbb0780dcf266",
+      "pageSha256": [
+        "92fa51755ba467f13b33bfb8aef7f9cf9925746ac04bf92fcafc60c3066d5b94"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      }
+    },
+    "musicxml/sibelius-enharmonics.musicxml": {
+      "format": "musicxml",
+      "parts": 4,
+      "staves": 4,
+      "measures": 8,
+      "events": 32,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 32,
+      "symbols": 31,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 32,
+      "durationTicks": 7680,
+      "tracks": 4,
+      "svgSha256": "e464f8906752294492e18fc5122b546ae425c80824e90c0bbb9919c0d2fd14b6",
+      "pageSha256": [
+        "af1892d3e4cb62a62afa767f4a3d84108168ddbf4778a8aa523f7009b074321d"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      }
+    },
     "musicxml/wolf-das-staendchen.mxl": {
       "format": "mxl",
       "parts": 2,
@@ -681,9 +826,9 @@
       "notes": 59,
       "durationTicks": 11520,
       "tracks": 1,
-      "svgSha256": "1f89d2108a6953d70baed2f082bd7936ae329af32736edde6a8c18f7159747f4",
+      "svgSha256": "65d007c45ccfeb63f6b541eb2fda647820234780c1fae7705ee61ec82abba7b7",
       "pageSha256": [
-        "70c1d8a7ee5f1b498f9c98e8f2437a045ba2f5fdb252a93a084510acdf0b1e68"
+        "d9ac7f432ade6b509a2ddc420f39fa30911d2a292aaba1368b6b49f326281c2e"
       ],
       "diagnostics": {
         "read": [],
@@ -712,9 +857,9 @@
       "notes": 3,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "f584c3ba467ea106a73fd4e84cea5d781e4b22a99e096852def36912f0eecb4c",
+      "svgSha256": "f755114b0f478feee375efb99e07914039ac432c5659db5000eea7e557936abb",
       "pageSha256": [
-        "c2d10567d31dd2af28d4a36599840e0eed3d16b4b61c17390de4e9366cf68c31"
+        "31b4a4c5a00d97eb310fadc689896f2b3eea07306661cad90598a4645048edc2"
       ],
       "diagnostics": {
         "read": [],
@@ -741,9 +886,9 @@
       "notes": 36,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "dba28821d6566fe6b18b414a7cdbaa10dbea9db50bc0a565c73e1dbaf9605ce4",
+      "svgSha256": "d53c9d281b50e09730b6a78fe7866eb6eb5c2a5329370e10a459bd01ef7d4db8",
       "pageSha256": [
-        "581c71640733f3bfd6b84b6183b2bb63aa828e80e1dba1b83642b277f06e43e0"
+        "8eada2f91388cbffe3e0535b4fe7f260b3701e149c08553ae06fa50c51a5ff80"
       ],
       "diagnostics": {
         "read": [],
@@ -770,9 +915,9 @@
       "notes": 36,
       "durationTicks": 19200,
       "tracks": 1,
-      "svgSha256": "754cdd416f8f53101a1f115aa1829abf2398ae453f43a64b953edac78eefba89",
+      "svgSha256": "77f637095c2f665a5feab9c015ca492ecb9719d772d12faca195f1d0b5fbe56d",
       "pageSha256": [
-        "5ff89600a2cd581e4296f8a54cb2ff294accb93090fcb708deacfc80ee351187"
+        "b5fb5543eabd6d4ecfe7ecece29d76f5bd9e56bdcab897932bcc99a499f2ca36"
       ],
       "diagnostics": {
         "read": [],
@@ -828,40 +973,40 @@
       "notes": 2462,
       "durationTicks": 223200,
       "tracks": 4,
-      "svgSha256": "3879a02472b0411c868e7db23ceb95db94a4abf23dcd2ae9b1d65da77792a54c",
+      "svgSha256": "ba5ecb4c997d493b65ad8bd1759f9a7de7ae5323c85b3abe786de2e43c407287",
       "pageSha256": [
-        "0f0ca334ebaa2e1aaefbb14a50766b37d42ecefcab12818bc0a102ef72ad0ebd",
-        "02ec4f0ac38a83ec390da04e336f5e6d86936c8f152e6028d2c788eae115f870",
-        "d3a3a1ee7472eec7848a7ee74345f09e27ee6340a740c09b86ce88f16596fa8f",
-        "7f91059426e2bc31311e2f5055ad7f280cf1be9e27592502eab12b5f89ebadc0",
-        "342e18ba3ce20339599089e506f30cec40b8b8c7d6bba85ff9c528b375a34539",
-        "5b36a453e34c72087e2d8eae28c23b097d1a1808f304ef107491c967d6cda73a",
-        "869340efbec34127be4c1c2037dd75a159649b9b37a776a51009e876af5338a1",
-        "30206cb90a961b5552a47c3858e9f7a404f125d350021389f71120839a664638",
-        "1459b90265eba5711ff7b98db25dba55d7cecd8b5252fd82f9d7c454e3005291",
-        "57c971a23e64a6503f0e698c594ffd0c345be4702d5aef3fc8974cf591f40a4e",
-        "5532b020fd9bd10282df601ca437f71a1a66ba6d0e7032148b1787d9eda58265",
-        "3225b13da29738f971e4e0bd14af19fdbc30142f2b9e7f3749aae832c6fcbc43",
-        "41a43e92fae224a44f0ab94e0f35bc06567ef6cb6ccc858b7fcf8b5d99453c56",
-        "fc30084fa8ccbe7f747c881a2a50e00afd228adab30179066c16abbd30fb5c23",
-        "9f134655ec1bdb2a4b3d46d93096e4056f720cf968e8fe516204a8fc20f9f067",
-        "4847b7303d5dc1af9692e782716cdceb84b6f979e0b73ea1301e73c72f232b07",
-        "c5883ad15765238e407c61e4d40429e1781d0fb2ba240a810e4467d4fad95daf",
-        "caac16ba3bcbb7baeef16caff00f5fe55466eaff2a7f623189b38277750ad158",
-        "0440a2f91ede1e375ad78640bb5e3d5e9739ed86340114b0e6a2f0ced91cfa49",
-        "0ae0d057da45f237a3ad05687adfdf1130700b458d7d5682e5d7f8395067ac0b",
-        "629a46855a801c9042d12e674d7b0aee5b0b0c9a8d59b09f2d0d7970b72adbe1",
-        "f04e9346fe85702ea995587e321d8fc4c746bea94d5fc43ed2f7ec3210ba69b5",
-        "3c2b4dab8410e8b79c142aff2de0c1b787cb6afbfa7fb7ac16537624e345a331",
-        "8d0e8d01dfa8d82876c6445a2db6fe8ab6307065b7fc37557a63d85d65625b2c",
-        "8a9fac65049ac02708ff472b5ff976105639238fec4a8a3810a2426c49e41ee5",
-        "c59689d68eaeacfc7e9d0440870d803b1133edfc6d6d07b148570a29df05bff3",
-        "a6cc33e9dd73592894b7cc87ff77c28179bd316a623c1cdb923abbe2d92de5c9",
-        "c2410aab7061e9e5d7c50b1d33c4c7e61c80757c5bd9a5b4f551abf3f272b0ad",
-        "e24b2bf21499be6e63c48907e4dfdbc29b6247424c80b9f5fc5ea56740f22625",
-        "c0d55b943f9e34393e4fff06e8291baa718b3eafd3d1e422920c9018a68be184",
-        "600d65c0e42c3c21c45af7445f22dd0898a8f8f4496c9a2c8a32b4eff1dfae08",
-        "2214ed1bce9916c616f05bc31faaebe96364ae9780d04b16a3a066d1e45965b3"
+        "99c0069bad2d520957150e267a1fc482c9c63943b760d395e551bf4301803f7c",
+        "ca44be625d2ca154987259f5ffb4460604fe3200b8d95ce64e9950bc9f99f79e",
+        "0bffa8b600820529ba8ef821b2c87331c1eaa6c7a015dfde1da67d48fd60567b",
+        "f7fa523a032887948663214932409cd06241e02c403cb14db3fcfd0cff3967ba",
+        "453d28f033b9d0c2209339b9b564a708fc2dc56e965ccede92ee4c36bfb22388",
+        "a8c7e27fd24e85e049f3a2f394377166fb1aa4694af3d9a44aeb7a0125239baa",
+        "a28a1b346716fc7b9a81d1f0c55c28d4799c09e58427c2ecfd895d08ed5771f7",
+        "7606a357cda766c503eda5308f2173bde3b2ba11b2e5959b1090e1bc2bee2132",
+        "ce39f5e7c2c2e884fc77eafdb021cf634f52827ffaa11404ba14d1ebbfb426b7",
+        "d83acdc498b16147944bbcf423d18eb11f62b15787b909d7126c9a4f23e716a1",
+        "0fd4d69640d36374feaaa1a069be7d577febaca3a15f8452fa8e39f1df80649f",
+        "7fb7a6e913d206c2a9fddfb18557ad96ccb629f980eea55a4e6f1bd58c420d50",
+        "00e43c60b7baff2fd23c78dec72cd5fa49f90632594de994813f41f2198918fc",
+        "b0a4e0a5305a243c10583f08551bdc6c56f39de549a50000f46d1eb0776bb084",
+        "3e3a962fce1f951e25a9667b0f0f917794f4fec18d9694ee6bf60bf027f18e3e",
+        "6e661a98ebd05a63b28fdfbe39a6623e0c3fa6d55fabfba6cdd5657336b11661",
+        "f2c3495115acf47838b7fabaabe50bfa62ae123c4c9fe4e7b637e76e1858ff8b",
+        "d3e8c53208968c1d34595b36c4686e5e90a3ff7736071a4075a2bd299d943275",
+        "79ebb5619ddb8227f69e11148381251d3fbd6cac898a728deb13e8e486e39423",
+        "3acf10c1b2ace3d5700bb5c938e166aa8854723052fdcf4b31d9199d288bf9f1",
+        "ca28f869c2d2dac9bd5569bb8d91ec74cf91ae46ec6ae2a92ba9282894386713",
+        "16eca5f4fba12ea81562cf4f9ee6448326b075e232d082bfe8cd696892a2b4f8",
+        "82d5f6f8a4dd476789f9d6a49df510ac19fccdaf7beefb6a5909c963e31292dd",
+        "393b947ecd66eb06eb28cb63adb839b68f0cea41aaeaf8553b9b89471ea71214",
+        "51d63e76a41175f678ac00d6afde645269fa0e41c58ef349799ea3a105a21e82",
+        "1a0a626022b6ea874ee51990ec7ef50ae593cc1d278e9052352f7af3bedcad86",
+        "8cfdcacf81fcfdcd6c11acc847bebff9026a85d0fe3b719288d0ba82ad1f1af2",
+        "8701f38082f86495a622f21f2551c272723d5522310a67b3b58f3ab384bac04c",
+        "1b74ac9b7f76c2241143b7ddb4853a8492cbc8574b49fe1630387809a6e1c1bf",
+        "e852969b9cf73d89514658233ac5a7dfafb813e9a01439cbbbbc628bffc2d5c0",
+        "503b9496571a0336582a9ec2d59e51e6b13eb68a5935ea20311e129fa7214c0d",
+        "c3d6a695388874067d1257ad6d8a97104ffbbe023fb14eee4c08fe49f564be23"
       ],
       "diagnostics": {
         "read": [],
@@ -890,9 +1035,9 @@
       "notes": 10,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "0e3d603f3e3a0acd69219e779f5fe014625fb7f817863042e312fb62afe7de6b",
+      "svgSha256": "d3d71eacc6c11b481080d405aefbeb43f95d362e4ba7caa2742b6442f2040de5",
       "pageSha256": [
-        "17ca1f787ffde8cfd8716e875cd6e12ca431b8eae52f8621b6b86c01b3592f5f"
+        "5d9c1ef4d2c111c18df9edb6e9e880934ac51e962c69ac1b43a17b962aab9084"
       ],
       "diagnostics": {
         "read": [],
@@ -919,9 +1064,9 @@
       "notes": 8,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "9501cc6577e0ad4038cdbb0d5a5c3add412e0b2637b62fec89bd3f9476658d54",
+      "svgSha256": "99a55975d22a57977a303f6db511c5d87d594be325c5161bc92f7f2084f82542",
       "pageSha256": [
-        "129dfb46833506002b028c411e5165bb31abe2d34e61034a6aacde3b447d1ab2"
+        "dd8b12a40a0b0b0bdba5c8383c876aa4c73ed970cf7bd30e18116dcaf2de847b"
       ],
       "diagnostics": {
         "read": [],
@@ -948,9 +1093,9 @@
       "notes": 8,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "9501cc6577e0ad4038cdbb0d5a5c3add412e0b2637b62fec89bd3f9476658d54",
+      "svgSha256": "99a55975d22a57977a303f6db511c5d87d594be325c5161bc92f7f2084f82542",
       "pageSha256": [
-        "129dfb46833506002b028c411e5165bb31abe2d34e61034a6aacde3b447d1ab2"
+        "dd8b12a40a0b0b0bdba5c8383c876aa4c73ed970cf7bd30e18116dcaf2de847b"
       ],
       "diagnostics": {
         "read": [],
@@ -977,9 +1122,9 @@
       "notes": 8,
       "durationTicks": 7680,
       "tracks": 1,
-      "svgSha256": "6dd355983056de1839837fbbfd947f3d0219bfcdd5762fae545654b85e50f5d5",
+      "svgSha256": "5d3b639781d76f1ec19ed16c9683587b5fdf15fdca8fe18244d591234c11286a",
       "pageSha256": [
-        "bdee1718aa85e2b7408dc7e86c127220123236eef632db879d0135b857dbd382"
+        "ce52635a88bd8648add56f82ee0e4009c04748aa479f6293d74f3cf382df636d"
       ],
       "diagnostics": {
         "read": [],

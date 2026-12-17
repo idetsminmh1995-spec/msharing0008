@@ -118,7 +118,9 @@ test("GP5 reads tracks, tuning, measures, notes and techniques", () => {
   assert.equal(first.string, 1);
   assert.equal(first.fret, 3);
   assert.equal(first.pitch.step, "G");
-  assert.equal(first.pitch.octave, 4);
+  assert.equal(first.pitch.octave, 5);
+  assert.equal(first.soundingPitch.octave, 4);
+  assert.deepEqual(measure.attributes.clef, { sign: "TAB", line: 5 });
   const second = measure.voices[0].events[1];
   assert.ok(second.guitarTechniques.some((entry) => entry.kind === "palm-mute"));
   assert.ok(second.articulations.includes("accent"));
@@ -141,7 +143,8 @@ test("GP5 capo and tie destinations reach pitch and tie state", () => {
   assert.equal(capo.score.parts[0].stringSetup.capo, 2);
   const capoNote = capo.score.parts[0].staves[0].measures[0].voices[0].events[0];
   assert.equal(capoNote.pitch.step, "A");
-  assert.equal(capoNote.pitch.octave, 4);
+  assert.equal(capoNote.pitch.octave, 5);
+  assert.equal(capoNote.soundingPitch.octave, 4);
   const tied = readGuitarPro(gp5({ notes: [{ stringIndex: 0, fret: 3 }, { stringIndex: 0, fret: 3, noteType: 2 }] }));
   const events = tied.score.parts[0].staves[0].measures[0].voices[0].events;
   assert.equal(events[0].tie.start, true);

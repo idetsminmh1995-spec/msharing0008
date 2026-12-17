@@ -11,7 +11,7 @@ const expected = JSON.parse(readFileSync(new URL("./corpus/expected.json", impor
 const entries = corpusFiles(corpusRoot);
 
 function expectedFormat(directory, name) {
-  if (directory === "musescore") return "mscx";
+  if (directory === "musescore") return name.endsWith(".mscz") ? "mscz" : "mscx";
   if (directory === "musicxml") return name.endsWith(".mxl") ? "mxl" : "musicxml";
   if (name.endsWith(".gp3")) return "gp3";
   if (name.endsWith(".gp4")) return "gp4";
@@ -21,12 +21,12 @@ function expectedFormat(directory, name) {
   throw new Error(`Unclassified corpus file ${directory}/${name}`);
 }
 
-test("corpus expectations cover exactly the 26 real-score files", () => {
+test("corpus expectations cover exactly the 31 real-score files", () => {
   assert.equal(expected.schemaVersion, 1);
-  assert.equal(entries.length, 26);
+  assert.equal(entries.length, 31);
   assert.deepEqual(Object.keys(expected.files).sort(), entries.map((entry) => entry.key).sort());
-  assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 8);
-  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 8);
+  assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 10);
+  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 11);
   assert.equal(entries.filter((entry) => entry.directory === "guitarpro").length, 10);
 });
 
