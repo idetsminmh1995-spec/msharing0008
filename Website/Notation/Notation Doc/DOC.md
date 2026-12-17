@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **535/535** Engine
+**Last verified:** 2026-12-06 — `npm run verify` passes **536/536** Engine
 tests; published browser bundle `notation-engine-public.js?v=a65d234cef0f`.
 
 ## Responsibilities and boundary
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 535 tests
+npm run verify       # typecheck + build + browser bundle + 536 tests
 npm run release:check
 ```
 
@@ -289,7 +289,9 @@ notehead or stem now resolves both from `src/mapping/drums.ts` through
 `drumDisplayForPitch()`: G5 → x up, C5 → normal up, D4 → x down, F4 → normal
 down. A stated notehead or stem still wins. The same rule applies to each
 chord tone, so a G5+C5 chord draws an x head and a normal head even when the
-Writer sends only step and octave. The width pass reads the same resolved
+Writer sends only step and octave. `test/drum-render-audit.test.mjs` has a
+dedicated G5+C5 chord test that asserts exactly `G5:noteheadXBlack` and
+`C5:noteheadBlack`. The width pass reads the same resolved
 notehead, so spacing does not use the normal-head width for an x head.
 
 ## 2026-12-06 — Ledger lines sit on every line outside the staff

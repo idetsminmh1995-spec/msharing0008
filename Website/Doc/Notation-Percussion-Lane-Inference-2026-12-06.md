@@ -27,7 +27,9 @@ F4 → normal down.
 
 - every GM key 35-81 with notehead and stem removed takes both from its lane;
 - explicit notehead and stem win over the lane;
-- chord tones infer their own noteheads and a voice 2 kick keeps its down stem.
+- chord tones infer their own noteheads and a voice 2 kick keeps its down stem;
+- a dedicated G5+C5 chord with no noteheads draws exactly
+  `G5:noteheadXBlack` and `C5:noteheadBlack`.
 
 ## Verification
 
@@ -35,6 +37,6 @@ F4 → normal down.
   plus a G5+C5 chord and F4 kick in voice 2. Before drew four normal heads and
   auto stems; after draws x/normal/x/normal with up/up/down/down stems, and
   the chord draws x+normal with the kick down.
-- `npm run verify` passes **535/535** tests.
+- `npm run verify` passes **536/536** tests.
 - No corpus baseline changed: the inference matches the lane table that MIDI
   and MusicXML already use.

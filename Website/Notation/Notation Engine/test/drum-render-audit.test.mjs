@@ -56,6 +56,30 @@ test("an explicit percussion notehead and stem win over the lane table", () => {
   assert.equal(layout.stem?.direction, "up");
 });
 
+test("a G5+C5 percussion chord with no noteheads draws x and normal", () => {
+  const score = makeScore({
+    id: "percussion-g5-c5-chord",
+    instruments: [makeInstrument({ id: "d", name: "Drums", percussion: true })],
+    parts: [makePart({
+      id: "p", name: "Drums", instrumentId: "d",
+      staves: [makeStaff({
+        id: "s", number: 1,
+        measures: [makeMeasure({
+          id: "m", number: "1",
+          attributes: { clef: makeClef("percussion"), time: makeTime(4, 4) },
+          voices: [makeVoice({ id: "v1", number: 1, events: [makeChord({
+            id: "c", position: fraction(0, 1), writtenDuration: { base: 4, dots: 0 },
+            pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+          })] })],
+        })],
+      })],
+    })],
+  });
+  const chord = layoutScore(score).events.find((event) => event.noteheads.length === 2);
+  assert.ok(chord !== undefined);
+  assert.deepEqual(chord.noteheads.map((head) => `${head.pitch}:${head.glyphName}`), ["G5:noteheadXBlack", "C5:noteheadBlack"]);
+});
+
 test("chord tones without noteheads infer each lane and the kick stays voice 2", () => {
   const score = makeScore({
     id: "percussion-lane-inference",
