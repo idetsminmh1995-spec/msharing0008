@@ -52,14 +52,21 @@ Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.
 An unsupported MusicXML articulation or notehead is reported as
 `UNSUPPORTED_ARTICULATION` or `UNSUPPORTED_NOTEHEAD` rather than silently
-drawing a generic mark. MusicXML explicit beam groups are kept separate even
+drawing a generic mark. Guitar `<technical>` children are kept for bend,
+hammer-on/pull-off, slide, vibrato (including "wide vibrato"), palm mute,
+let ring, harmonic (natural, artificial and pinch), tap, whammy bar, dead and
+ghost notes; `natural`/`artificial`/`pinch` harmonic and `in`, `out`,
+`legato`, `shift` and `release` labels are preserved. An `<other-technical>`
+label outside that set is reported as `UNSUPPORTED_GUITAR_TECHNIQUE`; trill
+and tremolo picking are read from `<trill-mark>`/`<ornaments>` and
+`<tremolo>`, not from a text label. MusicXML explicit beam groups are kept separate even
 when one measure contains two groups with the same beam number.
 `readScore(input, options)` accepts text or bytes and dispatches through the
 same reader. Guitar Pro 3/4/5 and GPX/GP are independent implementations from
 public format descriptions; AlphaTab is MPL-2.0 and no AlphaTab source is
 copied into this engine. The real-score corpus lives in
 `Notation Engine/test/corpus/` and is exercised by
-`test/real-score-corpus.test.mjs` (26 files: 8 MuseScore, 8 MusicXML, 10 Guitar
+`test/real-score-corpus.test.mjs` (32 files: 10 MuseScore, 12 MusicXML, 10 Guitar
 Pro). `midiToScore(midi, options)` turns a parsed `MidiFile` into a
 bounded `ScoreDocument` preview; the host must state that the result is
 generated, not original notation. MusicXML event IDs include the staff number and voices are grouped

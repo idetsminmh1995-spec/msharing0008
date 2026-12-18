@@ -474,7 +474,7 @@ function addGuitarTechnique(list: GuitarTechnique[], technique: GuitarTechnique)
   if (!list.some((candidate) => candidate.kind === technique.kind && candidate.type === technique.type && candidate.number === technique.number)) list.push(technique);
 }
 
-function parseTechnical(note: XmlElement): { string?: number; fret?: number; fingering?: string[]; guitarTechniques?: GuitarTechnique[] } {
+function parseTechnical(note: XmlElement, diagnostics: Diagnostic[] = []): { string?: number; fret?: number; fingering?: string[]; guitarTechniques?: GuitarTechnique[] } {
   const notations = child(note, "notations");
   const technical = child(notations, "technical");
   const string = textAt(technical, "string");
@@ -508,9 +508,13 @@ function parseTechnical(note: XmlElement): { string?: number; fret?: number; fin
             : /ghost/.test(label) ? "ghost-note"
               : /harmonic/.test(label) ? "harmonic"
                 : /tap/.test(label) ? "tap"
-                  : /slide/.test(label) ? "slide"
+                  : /shift|release|slide/.test(label) ? "slide"
                     : /vibrato/.test(label) ? "vibrato" : undefined;
-    if (kind !== undefined) addGuitarTechnique(guitarTechniques, { kind, text: textOf(node).trim() });
+    if (kind === undefined) {
+      diagnostics.push({ code: "UNSUPPORTED_GUITAR_TECHNIQUE", severity: "warning", message: `MusicXML <other-technical>${textOf(node).trim()}</other-technical> is outside the drawn guitar technique set` });
+      continue;
+    }
+    addGuitarTechnique(guitarTechniques, { kind, text: textOf(node).trim() });
   }
   for (const [nodeName, kind] of [
     ["hammer-on", "hammer-on"], ["pull-off", "pull-off"], ["vibrato", "vibrato"],
@@ -519,7 +523,15 @@ function parseTechnical(note: XmlElement): { string?: number; fret?: number; fin
     ["ghost-note", "ghost-note"], ["whammy", "whammy-bar"], ["whammy-bar", "whammy-bar"],
   ] as const) {
     for (const node of [child(technical, nodeName), ...(nodeName === "slide" ? [child(notations, "slide")] : [])]) {
-      if (node !== undefined) addGuitarTechnique(guitarTechniques, parseGuitarTechniqueNode(node, kind));
+      if (node === undefined) continue;
+      const parsed = parseGuitarTechniqueNode(node, kind);
+      if (nodeName === "harmonic") {
+        const harmonicType = ["natural", "artificial", "pinch"].find((candidate) => child(node, candidate) !== undefined);
+        if (harmonicType !== undefined) addGuitarTechnique(guitarTechniques, { ...parsed, text: harmonicType });
+        else addGuitarTechnique(guitarTechniques, parsed);
+      } else {
+        addGuitarTechnique(guitarTechniques, parsed);
+      }
     }
   }
   return {
@@ -669,7 +681,7 @@ function noteToEvent(
   const beam = parseBeam(note);
   const cue = child(note, "cue") !== undefined;
   const noteSize = parseNoteSize(note);
-  const technical = parseTechnical(note);
+  const technical = parseTechnical(note, diagnostics);
   const guitarTechniques = [...(technical.guitarTechniques ?? [])];
   if (noteheadParentheses) addGuitarTechnique(guitarTechniques, { kind: "ghost-note" });
   if ((explicitNotehead === "x" || explicitNotehead === "x-open") && child(note, "unpitched") === undefined) addGuitarTechnique(guitarTechniques, { kind: "dead-note" });

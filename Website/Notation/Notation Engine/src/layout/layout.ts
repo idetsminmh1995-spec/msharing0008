@@ -1243,6 +1243,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const x = eventLeft + spacingFraction(chord.position) * contentWidth;
           const frameWidth = chord.frame === undefined ? 0 : Math.max(0, chord.frame.strings - 1) * 0.9;
           const frameX = Math.max(x + 1.2, Math.min(settings.pageWidth - settings.margin - frameWidth, x + Math.max(3.2, chord.value.length * 0.8 + 0.8)));
+          const aboveText = (measure.directions ?? []).some((direction) => direction.placement !== "below" && (direction.kind === "tempo" || direction.kind === "rehearsal" || direction.kind === "text"));
+          const chordY = placement === "below"
+            ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing
+            : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex));
           chordSymbols.push({
             sourceId: chord.id,
             value: chord.value,
@@ -1252,7 +1256,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x,
-            y: placement === "below" ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex)),
+            y: aboveText && placement !== "below" ? Math.min(chordY, staffTop - 10.5 * lineSpacing) : chordY,
             placement,
             ...(chord.frame === undefined ? {} : { frame: chord.frame, frameX }),
           });
@@ -1613,7 +1617,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 continue;
               }
               if (technique.kind === "vibrato") {
-                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "", glyphName: "guitarVibratoStroke", glyphScale: 2.4, x: x + techniqueIndex * 0.9, y: markY, placement });
+                const wide = /wide/i.test(technique.text ?? "");
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: wide ? "wide-vibrato" : "", glyphName: "guitarVibratoStroke", glyphScale: wide ? 3.6 : 2.4, x: x + techniqueIndex * 0.9, y: markY, placement });
                 continue;
               }
               if (technique.kind === "tap") {

@@ -112,6 +112,15 @@ function measureHitSvg(page: LayoutResult, pageIndex: number): string {
   return parts.join("");
 }
 
+function tabBottomFor(page: LayoutResult, partId: string, staffNumber: number, systemIndex: number): number | undefined {
+  let bottom: number | undefined;
+  for (const event of page.events) {
+    if ((event.tablature !== true && (event.fretTexts?.length ?? 0) === 0) || event.partId !== partId || event.staffNumber !== staffNumber || event.systemIndex !== systemIndex) continue;
+    for (const fret of event.fretTexts ?? []) bottom = Math.max(bottom ?? Number.NEGATIVE_INFINITY, fret.y + 0.7);
+  }
+  return bottom;
+}
+
 function measureLines(page: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const measure of page.measures) {
@@ -122,7 +131,8 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
     const final = right?.style === "light-heavy" || right?.style === "final";
     const x = measure.x + measure.width;
     const top = measure.y;
-    const bottom = measure.y + measure.height;
+    const tabBottom = measure.display === "both" ? tabBottomFor(page, measure.partId, measure.staffNumber, measure.systemIndex) : undefined;
+    const bottom = Math.max(measure.y + measure.height, tabBottom ?? Number.NEGATIVE_INFINITY);
     if (rightRepeat || final) {
       parts.push(line(x - 0.3, top, x - 0.3, bottom, ink, 0.08));
       parts.push(line(x, top, x, bottom, ink, final ? 0.4 : 0.3));
@@ -145,7 +155,8 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
     if (staff.pageIndex !== pageIndex) continue;
     const current = systems.get(staff.systemIndex);
     const top = staff.y;
-    const bottom = staff.y + staff.height;
+    const tabBottom = staff.display === "both" ? tabBottomFor(page, staff.partId, staff.staffNumber, staff.systemIndex) : undefined;
+    const bottom = Math.max(staff.y + staff.height, tabBottom ?? Number.NEGATIVE_INFINITY);
     const left = staff.x;
     const right = staff.x + staff.width;
     systems.set(staff.systemIndex, current === undefined
@@ -656,8 +667,13 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
       const arrow = mark.y2 <= mark.y ? -1 : 1;
       parts.push(`<path d="M ${number(mark.x2)} ${number(mark.y2)} L ${number(mark.x2 - 0.28)} ${number(mark.y2 + arrow * 0.45)} L ${number(mark.x2 + 0.28)} ${number(mark.y2 + arrow * 0.45)} Z" fill="${escapeXml(ink)}"/>`);
       if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(below ? mark.y2 + 1.0 : mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
-    } else if (mark.glyphName !== undefined) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink, mark.glyphScale ?? 1));
-    else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+    } else if (mark.glyphName !== undefined) {
+      const glyph = glyphAt(provider, mark.glyphName, mark.x, mark.y, ink, mark.glyphScale ?? 1);
+      const marker = mark.kind === "articulation"
+        ? ` data-articulation="${escapeXml(mark.value)}"`
+        : mark.kind === "ornament" ? ` data-ornament="${escapeXml(mark.value)}"` : "";
+      parts.push(marker.length === 0 ? glyph : `<g${marker}>${glyph}</g>`);
+    } else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
   }
   for (const lyric of layout.lyrics) {
     if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;

@@ -114,6 +114,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `UNSUPPORTED_DIRECTION` | info | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_DURATION_TYPE` | warning | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_FORMAT` | error | `src/read/musicxml.ts` | 1 |
+| `UNSUPPORTED_GUITAR_TECHNIQUE` | warning | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_MEI_NOTE` | warning | `src/read/mei.ts` | 1 |
 | `UNSUPPORTED_MEI_ROOT` | error | `src/read/mei.ts` | 1 |
 | `UNSUPPORTED_MIDI_SMPTE` | error | `src/read/midi.ts` | 1 |

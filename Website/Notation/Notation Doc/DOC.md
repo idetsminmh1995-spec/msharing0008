@@ -12,7 +12,7 @@ implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
 **Last verified:** 2026-12-06 — `npm run typecheck`, `npm run build` and
-`npm test` pass **581/581** Engine tests; the published browser bundle has not
+`npm test` pass **618/618** Engine tests; the published browser bundle has not
 been rebuilt in this pass because `build:browser` writes outside `Website/Notation/`.
 
 ## Responsibilities and boundary
@@ -85,10 +85,41 @@ the semantic/glyph/format/diagnostics audits described in
   only. Writer owns the export plan, print step and PNG rasterization.
 - Editor history and transpose invocation are Writer-owned. Notation has no
   `ScoreHistory`, no transpose command and no editor undo stack.
+  `exportScore()` remains a data dispatcher, not an export workflow; PDF/PNG
+  export and any export UI are Writer/Web work.
 - Accuracy beyond the declared scope is tracked in Plan §8. A green unit suite
   and deterministic SVG do not by themselves prove musical accuracy.
 
 ## Verified fixes
+
+- **Percussion stems and glyph distinctness (2026-12-06).** The hand/feet rule
+  now decides every GM 35-87 stem: hands and aux stem up, the kick pair and
+  pedal hi-hat stem down; the low-surdo pair keeps a down stem with a stated
+  `stemReason`. `mapping-audit.test.mjs` checks the whole range, and the groove
+  test checks separate voice beams and that no stem crosses another voice's
+  notehead. Open and closed hi-hat now differ in ink as well as articulation:
+  `x-open` draws a hollow x (`noteheadXHalf`) plus the `o`, and
+  `glyph-distinctness.test.mjs` allows a shared rendered head only for a
+  declared alias.
+- **Guitar techniques draw across the declared set (2026-12-06).** Wide
+  vibrato uses a wider stroke; harmonic natural/artificial/pinch, slide
+  in/out/legato, shift and bend release keep their labels. `<other-technical>`
+  labels outside the drawn set emit `UNSUPPORTED_GUITAR_TECHNIQUE` instead of
+  disappearing. `guitar-technique-coverage.test.mjs` renders every technique
+  in standard and TAB, asserts the mark/span appears, and checks it clears the
+  noteheads.
+- **Chord diagrams clear text and combined barlines reach TAB (2026-12-06).**
+  A chord frame and its symbol move above tempo/rehearsal/words text when the
+  same measure carries them; `chord-text-collision.test.mjs` checks boxes for
+  tempo, part name, lyrics and rehearsal marks. In `display="both"` the system
+  and measure barlines now extend to the lowest TAB string instead of stopping
+  at the five-line staff.
+- **A band/orchestra corpus fixture joins the source oracle (2026-12-06).**
+  `round3-band-orchestra.musicxml` is an original CC0 fixture with flute,
+  clarinet, trumpet and cello, a tie, a slur, a triplet and treble/bass clefs.
+  `round3-corpus-oracle.test.mjs` compares pitches, spellings, durations,
+  key/time, clefs, ties, slurs and tuplets against `source-oracle.mjs`; the
+  real-score corpus is now 32 files (10 MuseScore, 12 MusicXML, 10 Guitar Pro).
 
 - **Percussion playback uses the drum lane (2026-12-06).** A Writer/Notation
   Editor drum note carries only its written display pitch, so playback used to
@@ -733,7 +764,7 @@ rewritten, because that path is outside the requested scope.
 ### Verification
 
 `npm run typecheck`, `npm run build`, `npm test` and
-`npm run corpus:update` pass; the suite is **581/581**. `npm run verify` was
+`npm run corpus:update` pass; the suite is **618/618**. `npm run verify` was
 not run because its `build:browser` step writes
 `Website/Web/Web/notation-engine-public.js`, which is outside this pass's
 scope. That asset must be rebuilt before a release that consumes the new
