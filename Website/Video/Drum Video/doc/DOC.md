@@ -177,4 +177,4 @@ Measured in `test-create-video-browser.mjs` on `drum-44-30.musicxml` at
 1920×1080: `videoDuration = 69 s`, `thankYouDuration = 6 s`, the URL is
 `thankvideo/drum/16x9/16x9 Black.mp4`, and the recorded file is still a
 VP9/Opus WebM. Cache keys: `thank-you.js?v=fbae8c8ce645`,
-`video-session.js?v=d1812174b267`, `drum-studio.js?v=97cebe3c6f6b`.
+`video-session.js?v=d1812174b267`, `drum-studio.js?v=087d2705b904`.

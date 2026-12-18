@@ -37,8 +37,6 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
     count: page.querySelector("[data-field='count']"),
     ratio: page.querySelector("[data-field='ratio']"),
     color: page.querySelector("[data-field='color']"),
-    format: page.querySelector("[data-field='video-format']"),
-    quality: page.querySelector("[data-field='video-quality']"),
     notationView: page.querySelector("[data-field='notation-view']")
   };
   const preview = {
@@ -442,8 +440,8 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
     if (status) status.textContent = "Rendering the video preview...";
     const generate = page.querySelector("[data-generate-video]");
     if (generate) generate.disabled = true;
-    const qualityPreset = VIDEO_QUALITY_PRESETS[fields.quality?.value] ?? VIDEO_QUALITY_PRESETS.best;
-    const mimePreference = fields.format?.value || "auto";
+    const qualityPreset = VIDEO_QUALITY_PRESETS.best;
+    const mimePreference = "auto";
     resetExportProgress();
     setExportProgress(0);
     try {
@@ -519,7 +517,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
         audioTrack,
         audioMode: "required",
         audioContext: soundAudioContext,
-        quality: fields.quality?.value || "best",
+        quality: "best",
         mimePreference,
         signal: exportController.signal,
         onProgress: ({ progress }) => setExportProgress(progress),

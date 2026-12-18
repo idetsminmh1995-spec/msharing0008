@@ -322,9 +322,10 @@ browser cannot record MP4. `webm` stays WebM-only.
 `bitsPerSecond`, `audioBitsPerSecond` and `onProgress`; it passes the chosen
 frame rate to `canvas.captureStream()` and both bitrates to `MediaRecorder`,
 and stamps `videoFrameRate` / `videoBitsPerSecond` on the returned Blob.
-Drum Studio exposes **Export Format** and **Export Quality** selects and a
-determinate progress bar. The download extension comes from the recorded MIME
-type, so an MP4 recording is saved as `.mp4` and a WebM recording as `.webm`.
+Drum Studio keeps a determinate progress bar and uses the `best` preset with
+`auto` MIME preference without showing format or quality controls. The
+download extension comes from the recorded MIME type, so an MP4 recording is
+saved as `.mp4` and a WebM recording as `.webm`.
 
 Measured in headless Chromium on `drum-44-30.musicxml` with the default
 `best` preset:

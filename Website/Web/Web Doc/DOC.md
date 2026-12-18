@@ -2615,3 +2615,11 @@ Cache keys: `drum-studio.js?v=6033f0ef037d`,
 `notation-preview.js?v=7a314fd99a48`,
 `video-composition.js?v=c63286063b98`,
 `video-session.js?v=784163d49c41`.
+
+## 2026-12-06 — Export Format and Export Quality controls removed
+
+Those two selects were not requested. Drum Studio no longer shows them and
+always records with `auto` MIME preference and the `best` preset in the
+background. The encoder still accepts a format or quality when a caller asks
+for one; only the visible controls are gone. Cache key:
+`drum-studio.js?v=087d2705b904`.

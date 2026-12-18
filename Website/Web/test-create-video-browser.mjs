@@ -363,8 +363,6 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").dataset.hasLogo'), 'true');
-  assert.equal(await evaluate('document.querySelector("[data-field=video-format]").value'), 'auto');
-  assert.equal(await evaluate('document.querySelector("[data-field=video-quality]").value'), 'best');
   await evaluate('document.querySelector("[data-generate-video]").click()');
   let status = '';
   for (let attempt = 0; attempt < 500; attempt += 1) {
