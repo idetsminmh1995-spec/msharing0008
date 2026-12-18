@@ -39,7 +39,7 @@ After verifying an intentional rendering change, regenerate the file:
 npm run corpus:update
 ```
 
-The command writes all 26 entries and the test fails if a corpus file has no
+The command writes all 31 entries and the test fails if a corpus file has no
 expectation or an expectation has no file.
 
 ## Adding a file
