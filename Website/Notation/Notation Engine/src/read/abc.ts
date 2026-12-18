@@ -27,6 +27,7 @@ function parseLength(value: string): Fraction | undefined {
 function abcStringSetup(source: string): StringSetup | undefined {
   let name: string | undefined;
   let program: number | undefined;
+  let firstVoiceSeen = false;
   for (const line of source.split(/\r?\n/)) {
     const midi = /^%%\s*MIDI\s+program\s+(\d+)\b/i.exec(line.trim());
     if (midi !== null) program = Number(midi[1]);
@@ -34,7 +35,12 @@ function abcStringSetup(source: string): StringSetup | undefined {
     if (instrument !== null) name = instrument[1]!.trim();
     if (/^%%\s*guitar\b/i.test(line.trim())) name = "Guitar";
     const voice = /^V:\s*([^\s]+.*)$/i.exec(line.trim());
-    if (voice !== null && /\b(guitar|bass)\b/i.test(voice[1]!)) name = voice[1]!.trim();
+    if (voice !== null && !firstVoiceSeen) {
+      firstVoiceSeen = true;
+      const voiceName = /(?:^|\s)name=("([^"]*)"|([^\s]+))/.exec(voice[1]!);
+      const value = voiceName?.[2] ?? voiceName?.[3];
+      if (value !== undefined && /\b(guitar|bass)\b/i.test(value)) name = value;
+    }
   }
   return resolveStringSetup(name, program);
 }
@@ -99,6 +105,10 @@ function parseHeader(source: string): AbcDocument {
   for (const line of source.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (trimmed.startsWith("%%") || /^I:/.test(trimmed)) continue;
+    if (/^w:/i.test(trimmed)) {
+      diagnostics.push({ code: "ABC_UNSUPPORTED_LYRIC_LINE", severity: "warning", message: "ABC w: lyric lines are not mapped to notes" });
+      continue;
+    }
     const voice = /^V:\s*(\S+)(?:\s+(.*))?$/.exec(trimmed);
     if (voice !== null) {
       startVoice(voice[1]!, voice[2] ?? "");
@@ -118,8 +128,12 @@ function parseHeader(source: string): AbcDocument {
     } else {
       const field = /^([MLKQ]):\s*(.*)$/.exec(trimmed);
       if (field !== null && currentVoice !== undefined) {
-        currentVoice.headers.set(field[1]!.toUpperCase(), field[2]!.trim());
-        if (field[1]!.toUpperCase() === "K") {
+        const fieldName = field[1]!.toUpperCase();
+        if (fieldName === "M" || fieldName === "K") {
+          diagnostics.push({ code: "ABC_MIDSCORE_ATTRIBUTE_CHANGE", severity: "warning", message: `ABC mid-score ${fieldName}: change is not applied measure by measure; the voice's last value is used` });
+        }
+        currentVoice.headers.set(fieldName, field[2]!.trim());
+        if (fieldName === "K") {
           const clefMatch = /(?:^|\s)clef=([^\s]+)/.exec(field[2]!);
           if (clefMatch !== null) currentVoice.clef = parseAbcClef(clefMatch[1], diagnostics);
         }
@@ -276,6 +290,25 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
   while (index < segment.length) {
     const char = segment[index]!;
     if (/\s/.test(char)) { index += 1; continue; }
+    if (char === "!" || char === "+") {
+      const end = segment.indexOf(char, index + 1);
+      const decoration = end === -1 ? segment.slice(index + 1) : segment.slice(index + 1, end);
+      diagnostics.push({ code: "ABC_UNSUPPORTED_DECORATION", severity: "warning", message: `ABC decoration ${char}${decoration}${end === -1 ? "" : char} is not drawn` });
+      index = end === -1 ? segment.length : end + 1;
+      continue;
+    }
+    if (char === "{") {
+      const end = segment.indexOf("}", index + 1);
+      const grace = end === -1 ? segment.slice(index + 1) : segment.slice(index + 1, end);
+      diagnostics.push({ code: "ABC_UNSUPPORTED_GRACE", severity: "warning", message: `ABC grace group {${grace}} is not represented in the score model` });
+      index = end === -1 ? segment.length : end + 1;
+      continue;
+    }
+    if (char === "~" || char === "H" || char === "h" || char === "u" || char === "v") {
+      diagnostics.push({ code: "ABC_UNSUPPORTED_DECORATION", severity: "warning", message: `ABC decoration ${char} is not drawn` });
+      index += 1;
+      continue;
+    }
     if (char === "\"") {
       const end = segment.indexOf("\"", index + 1);
       if (end === -1) { diagnostics.push({ code: "ABC_UNCLOSED_ANNOTATION", severity: "warning", message: "ABC annotation has no closing quote" }); break; }

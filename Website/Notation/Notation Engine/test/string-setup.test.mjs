@@ -158,7 +158,8 @@ test("MIDI guitar, 7-string, drop-D and bass tracks get their own setup", () => 
   const guitar = midiToScoreWithDiagnostics(midi("Guitar", 24, [64, 59, 55]));
   assert.equal(guitar.score.parts[0].stringSetup?.count, 6);
   assert.deepEqual(guitar.score.parts[0].staves[0].measures[0].voices[0].events.filter((event) => event.kind === "note").map((event) => [event.string, event.fret]), [[1, 0], [2, 0], [3, 0]]);
-  assert.deepEqual(guitar.diagnostics, []);
+  assert.deepEqual(guitar.diagnostics.filter((diagnostic) => diagnostic.severity !== "info"), []);
+  assert.ok(guitar.diagnostics.some((diagnostic) => diagnostic.code === "MIDI_PREVIEW_APPROXIMATED"));
 
   const seven = midiToScoreWithDiagnostics(midi("Guitar 7-string", 24, [59]));
   assert.equal(seven.score.parts[0].stringSetup?.count, 7);

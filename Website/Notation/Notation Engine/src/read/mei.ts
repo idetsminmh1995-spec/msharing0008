@@ -234,13 +234,24 @@ export function readMei(source: string, options: ReadOptions = {}): ReadResult {
   const meter = makeTime(meterGroups.reduce((sum, value) => sum + value, 0), Number(meterUnit), undefined, meterGroups.length > 1 ? meterGroups : undefined);
   const key = parseKey(scoreDef === undefined ? undefined : attribute(scoreDef, "key.sig"), scoreDef === undefined ? undefined : attribute(scoreDef, "key.mode"));
   const clefs = new Map<number, Clef>();
-  const staffDefs = scoreDef === undefined ? [] : children(scoreDef, "staffDef");
+  const staffDefs = scoreDef === undefined ? [] : descendants(scoreDef, "staffDef");
   for (const staffDef of staffDefs) {
     const number = Number(attribute(staffDef, "n") ?? 1);
     const clef = parseClef(attribute(staffDef, "clef.shape"), attribute(staffDef, "clef.line"));
     if (clef !== undefined) clefs.set(number, clef);
   }
   const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
+  const unsupportedControls = ["fermata", "dynam", "dir", "breath", "trill", "mordent", "turn", "ornam", "artic", "repeatMark", "expansion"];
+  for (const tag of unsupportedControls) {
+    const first = descendants(root, tag)[0];
+    if (first !== undefined) {
+      diagnostics.push({
+        code: "MEI_UNSUPPORTED_CONTROL", severity: "warning",
+        message: `MEI <${tag}> is outside the score model and is not drawn or played`,
+        ...(attribute(first, "xml:id") === undefined ? {} : { path: attribute(first, "xml:id")! }),
+      });
+    }
+  }
   const controlTies = new Map<string, Tie>();
   for (const tie of descendants(root, "tie")) {
     const start = attribute(tie, "startid");

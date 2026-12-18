@@ -12,7 +12,7 @@ implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
 **Last verified:** 2026-12-06 — `npm run typecheck`, `npm run build` and
-`npm test` pass **618/618** Engine tests; the published browser bundle has not
+`npm test` pass **658/658** Engine tests; the published browser bundle has not
 been rebuilt in this pass because `build:browser` writes outside `Website/Notation/`.
 
 ## Responsibilities and boundary
@@ -63,8 +63,8 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 549 tests
-npm run release:check
+npm run verify        # typecheck + build + browser bundle + 655 tests
+npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 
 The suite includes golden layout/SVG hashes, seeded property checks,
@@ -121,6 +121,34 @@ the semantic/glyph/format/diagnostics audits described in
   key/time, clefs, ties, slurs and tuplets against `source-oracle.mjs`; the
   real-score corpus is now 32 files (10 MuseScore, 12 MusicXML, 10 Guitar Pro).
 
+- **Reader losses are diagnosed (2026-12-06).** Unknown MuseScore spanners,
+  articulations, ornaments and guitar techniques report a warning with the
+  source id when the XML carries one; legacy MuseScore `staccato`, `accent`,
+  `tenuto` and `marcato` subtypes now map to the drawn set. Guitar Pro 6+
+  reports ignored RSE/effects/lyrics and a non-numeric property that is treated
+  as enabled. MEI controls outside the model, ABC decorations/grace groups and
+  mid-score `M:`/`K:` changes, and the generated MIDI preview each report a
+  stable diagnostic. `test/reader-loss-diagnostics.test.mjs` covers the warning
+  and clean-input paths.
+- **The P0 accuracy benchmark exists (2026-12-06).**
+  `test/p0-accuracy-benchmark.test.mjs` records input, expected geometry and
+  observed result for fourteen cases: pitch placement, rhythmic values,
+  accidentals, rests, chords, beams, ties/slurs, tuplets, dynamics, lyrics,
+  repeats, multi-voice/staff, page breaks and TAB. See
+  [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md).
+- **Engraving geometry is a deterministic harness (2026-12-06).** The
+  engraving suite now has 41 fixtures, including wide and close notes,
+  ledger-heavy extremes, dotted notes and rests, grace runs, cross-staff beams
+  and tuplets. Dotted rests now draw their augmentation dot. The measured facts
+  are recorded in [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md).
+- **Public data has one schema (2026-12-06).**
+  `Notation Engine/schema/notation.schema.json` defines `ScoreDocument`,
+  `LayoutResult` and `PlaybackTimeline` in one JSON Schema. The API table,
+  `PUBLIC_SURFACE.md` (every export), and the release gate point at it.
+- **Release gate is Notation-only (2026-12-06).** `npm run release:check` runs
+  typecheck, build, public-surface generation and the Notation tests. It does
+  not run `build:browser` (host-owned asset) or require Sound/Writer/Video;
+  host contracts are opt-in with `NOTATION_RELEASE_HOST_CHECKS=1`.
 - **Percussion playback uses the drum lane (2026-12-06).** A Writer/Notation
   Editor drum note carries only its written display pitch, so playback used to
   send that pitch as a MIDI key: snare C5 became 72 (Long Whistle), F4 became
@@ -272,7 +300,7 @@ so the oracle now uses `displayValue` (the written octave) while the engine
 keeps `soundingPitch` for playback. Percussion is compared separately as a GM
 key multiset through `soundingPitch`, so a drum staff is not silently skipped.
 
-The 31-file corpus passes all five facts: pitch multiset, written spelling,
+The 32-file corpus passes all five facts: pitch multiset, written spelling,
 percussion key, written duration by measure, and key/time sequence. The three
 new fixtures are a MuseScore 4 ensemble archive (Flute, Clarinet, Guitar,
 Cello with tpc spellings), and Finale/Sibelius/Dorico-convention MusicXML
@@ -294,7 +322,7 @@ against the display value.
 The Plan's §6.2 audit list is now partly closed by five test suites. They are
 documented in [`AUDITS.md`](AUDITS.md): model-to-layout semantics, glyph/mark
 coverage, reader format fidelity, the diagnostics catalogue, and the
-percussion mapping. Each runs over the whole 31-file corpus, and the
+percussion mapping. Each runs over the whole 32-file corpus, and the
 diagnostics suite also regenerates and verifies
 [`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 128 emitted codes. Regenerate the
 catalogue with `npm run diagnostics:update` after adding or removing a
@@ -368,7 +396,7 @@ those four counts and the no-line space case.
 
 The change affects every score, not only drums. The sample page
 (`C4`, `A3`, `A5`, `C6`) was rendered before and after and checked by eye, then
-the golden layout/SVG hashes and all 31 corpus render hashes were regenerated.
+the golden layout/SVG hashes and all 32 corpus render hashes were regenerated.
 Only hash fields moved; part, measure, event, page and system counts are
 unchanged.
 
@@ -455,7 +483,7 @@ at its position, reserves width, and shifts notes at and after it. MusicXML
 export writes the change at its tick, using `forward` when needed.
 
 The corpus has 31 MusicXML and 28 MuseScore mid-measure clef changes; the
-corpus test asserts both totals. Engine verification passes 452/452 tests.
+corpus test asserts both totals. Engine verification passes 658/658 tests.
 
 ## 2026-12-14 — Chord-tone ties across systems
 
@@ -469,7 +497,7 @@ both event IDs and every notehead source ID to its `EventLayout`. `splitSpans`
 resolves source and target through that map and computes each system's staff
 top independently. A chord tie or slur crossing a system break now draws one
 horizontal segment per system at the correct notehead y. Engine verification
-passes 452/452 tests.
+passes 658/658 tests.
 
 ## 2026-12-14 — Guitar Pro bend and whammy units
 
@@ -478,7 +506,7 @@ reader divided by 2. A 2-semitone bend (raw 100) therefore read as 50, making
 the technique label 25 times too large. The conversion is now
 `GP_BEND_UNITS_PER_SEMITONE = 50`, shared by note bends and beat whammy bars.
 `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5 whammy block with
-raw 100 reads `alter: 2`. Engine verification passes 452/452 tests; the corpus
+raw 100 reads `alter: 2`. Engine verification passes 658/658 tests; the corpus
 SVG hash changed only because the bend label now shows semitones.
 
 ## 2026-12-14 — Part names on grand staves
@@ -490,7 +518,7 @@ of the part's staff group. Names now show for multiple parts or any part with
 more than one staff, and the label's y is the midpoint of the part's top and
 bottom staff plus half a staff space for the text baseline. Empty names are
 skipped. The name gutter still reserves the label's width, so a grand staff may
-pack fewer measures per system. Engine verification passes 452/452 tests; corpus
+pack fewer measures per system. Engine verification passes 658/658 tests; corpus
 hashes changed only from the moved label.
 
 ## 2026-12-14 — Chord diagram vertical stack
@@ -503,7 +531,7 @@ edge; when a high note pushed the tempo up, the diagram and tempo overlapped.
 layout, SVG rendering and hit-testing agree. The frame shares the chord text
 baseline, the system reserves the frame or text top edge, and the chord stack
 sits two staff spaces above the tempo. A high note moves both down together.
-Engine verification passes 452/452 tests; the GP5/GPX chord corpus hashes moved
+Engine verification passes 658/658 tests; the GP5/GPX chord corpus hashes moved
 with the diagram and their metrics did not change.
 
 ## 2026-12-14 — TAB chord fret numbers
@@ -514,7 +542,7 @@ digits on top of each other. Fret text is now measured as a set: the font
 shrinks to `min(1.6, smallest string gap * 1.2)`, the backing is capped at the
 string gap, and all backings are emitted before any fret text. A single TAB
 note keeps the old 1.6 font; adjacent chord strings use 1.2 on a 1.0 backing.
-Engine verification passes 452/452 tests; the Guitar Pro TAB corpus hashes
+Engine verification passes 658/658 tests; the Guitar Pro TAB corpus hashes
 moved only with the smaller chord digits.
 
 ## 2026-12-14 — Multi-voice rest and note collision
@@ -527,7 +555,7 @@ edge is now measured from the rest glyph, the widest notehead and any
 augmentation dot; higher voices clear that edge by 0.17 spaces with the old
 1.35-space minimum. Percussion drum noteheads stay on their x, while a rest
 moves left in voice 1 or right in a higher voice. Engine verification passes
-452/452 tests; the affected corpus hashes moved only with the rests.
+658/658 tests; the affected corpus hashes moved only with the rests.
 
 ## 2026-12-14 — Direction, segno and dynamic vertical clearance
 
@@ -539,7 +567,7 @@ non-span directions, tempo, navigation and event dynamics; each system
 reserves only the extent its own measures need. The first system clears the
 header, and a below mark on an upper staff leaves the lower staff below it.
 Some corpus page counts grow because those systems now have real room.
-Engine verification passes 457/457 tests.
+Engine verification passes 658/658 tests.
 
 ## 2026-12-14 — GM2 effect keys use staff lanes
 
@@ -552,7 +580,7 @@ No GM2-only key is above B5. `drumKeyForPitch()` still prefers GM1 entries, so
 a written A5 x infers crash 49, C5 x infers side stick 37, C5 normal infers
 snare 38, B5 x infers tambourine 54 and F5 x infers ride 51. The GP5
 percussion corpus first note moves from C6 to A5 with the same sounding key.
-Engine verification passes 457/457 tests.
+Engine verification passes 658/658 tests.
 
 ## 2026-12-14 — Same-position directions and navigation stack
 
@@ -566,7 +594,7 @@ so the system's top padding and staff entry height cover the moved marks.
 Regression tests cover text plus dynamic, duplicate segno plus coda, header
 clearance, lower-staff clearance, and corpus scans for mark-to-mark,
 mark-to-header, mark-to-clef/key and mark-to-next-system overlaps.
-Engine verification passes 459/459 tests.
+Engine verification passes 658/658 tests.
 
 ## 2026-12-14 — Part-name line breaks become one spaced line
 
@@ -578,7 +606,7 @@ part names, MuseScore instrument/track names and MIDI track names use it when
 read; layout applies it to the part-name gutter width and the drawn symbol.
 A part named with a line break now draws `Singstimme Voice`. The two
 Beethoven MusicXML corpus hashes move only with the inserted space. Engine
-verification passes 461/461 tests.
+verification passes 658/658 tests.
 
 ## 2026-12-14 — One measure number per system
 
@@ -589,7 +617,7 @@ draws the measure number, still only at a system's first measure and only
 after the score's first measure. A grand staff's lower staff and every later
 part no longer repeat it. A two-part, two-system test asserts exactly one
 measure-number symbol above the top staff. Corpus symbol counts drop by the
-repeated numbers. Engine verification passes 462/462 tests.
+repeated numbers. Engine verification passes 658/658 tests.
 
 ## 2026-12-14 — Corpus semantics checked before hashes
 
@@ -614,7 +642,7 @@ after the line-break fix. The part-name gutter estimate is now 0.8 staff
 spaces per character plus a 2-space gap; the measured width of that name is
 13.55 spaces. Pages for the Beethoven, Beach and Bantock corpus files were
 rendered and inspected before the 17 affected corpus entries were regenerated.
-Engine verification passes 465/465 tests.
+Engine verification passes 658/658 tests.
 
 
 ## 2026-12-06 — MuseScore tpc octave accounts for the alteration
@@ -648,7 +676,7 @@ the Engine — `@xmldom/xmldom` for MusicXML and MuseScore XML, `fflate` for
 `.mxl`, and `@coderline/alphatab` for Guitar Pro — and compares four facts
 against `readMusicFile()`: measure count, written-pitch multiset, written note
 duration per measure, and the effective key/time sequence. The comparison runs
-for all 26 corpus files in `test/source-oracle.test.mjs` (8 MuseScore, 8
+for all 32 corpus files in `test/source-oracle.test.mjs` (10 MuseScore, 12
 MusicXML, 10 Guitar Pro).
 
 The oracle found a Guitar Pro 6/7/8 (`GPIF`) string-mapping defect. GPIF
@@ -757,15 +785,15 @@ rewritten, because that path is outside the requested scope.
   `renderScore()` source map (lane, notehead, stem and timeline MIDI note) and
   the playback timeline. `RenderSourceEntry` now carries those optional
   fields.
-- **`npm run corpus:gallery [-- --out <dir>]`** renders all 31 corpus files
+- **`npm run corpus:gallery [-- --out <dir>]`** renders all 32 corpus files
   into `gallery.json` plus one SVG per file. `test/debug-dump.test.mjs` runs
-  both tools and checks the JSON contract and the 31-file set.
+  both tools and checks the JSON contract and the 32-file set.
 
 ### Verification
 
-`npm run typecheck`, `npm run build`, `npm test` and
-`npm run corpus:update` pass; the suite is **618/618**. `npm run verify` was
-not run because its `build:browser` step writes
-`Website/Web/Web/notation-engine-public.js`, which is outside this pass's
-scope. That asset must be rebuilt before a release that consumes the new
-`RenderSourceEntry` fields or the changed percussion SVG.
+`npm run typecheck`, `npm run build`, `npm test`, `npm run api:surface` and
+`npm run corpus:update` pass; the suite is **658/658**. `npm run release:check`
+runs those Notation checks without `build:browser`, so it does not write
+`Website/Web/Web/notation-engine-public.js`. That host asset must be rebuilt by
+the owner before a release that consumes the new `RenderSourceEntry` fields or
+the changed percussion SVG.

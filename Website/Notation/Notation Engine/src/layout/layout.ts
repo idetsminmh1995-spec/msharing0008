@@ -1391,10 +1391,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const restY = tablature
                 ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
                 : event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
+              const restMetrics = metrics(glyphName);
+              const restDots: DotLayout[] = Array.from({ length: event.writtenDuration.dots ?? 0 }, (_, dot) => ({
+                glyphName: "augmentationDot",
+                x: x + (restMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing,
+                y: restY,
+              }));
               const eventLayout: EventLayout = {
                 sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
                 staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: restY, noteheads: [], restGlyph: glyphName,
-                flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
+                flags: [], dots: restDots, ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
                 ...(tablature ? { tablature: true } : {}),
                 ...(display === "standard" ? {} : { display }),
               };

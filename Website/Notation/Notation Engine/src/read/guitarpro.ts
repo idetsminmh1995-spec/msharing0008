@@ -834,7 +834,7 @@ function gpifTuplet(element: XmlElement | undefined): { actual: number; normal: 
   return Number.isFinite(a) && Number.isFinite(n) ? { actual: a!, normal: n! } : undefined;
 }
 
-function gpifNote(note: XmlElement, stringCount: number): GpNote {
+function gpifNote(note: XmlElement, stringCount: number, diagnostics: Diagnostic[]): GpNote {
   const stringValue = numberFromText(textAtAny(note, ["String"])) ?? 0;
   const fret = numberFromText(textAtAny(note, ["Fret"])) ?? 0;
   const velocity = numberFromText(textAtAny(note, ["Velocity"])) ?? 96;
@@ -845,7 +845,17 @@ function gpifNote(note: XmlElement, stringCount: number): GpNote {
   };
   const has = (name: string): boolean => {
     const value = property(name);
-    return value !== undefined && value !== "" && value !== "0" && value.toLowerCase() !== "false";
+    if (value === undefined || value === "" || value === "0" || value.toLowerCase() === "false") return false;
+    const normalized = value.toLowerCase();
+    const accepted = normalized === "true" || normalized === "yes" || normalized === "1" || numberFromText(value) !== undefined;
+    if (!accepted) {
+      diagnostics.push({
+        code: "GPIF_PROPERTY_VALUE_ASSUMED", severity: "warning",
+        message: `Guitar Pro property ${name}=${value} is not numeric or boolean; it is treated as enabled`,
+        ...(attribute(note, "id") === undefined ? {} : { path: attribute(note, "id")! }),
+      });
+    }
+    return true;
   };
   const techniques: GuitarTechnique[] = [];
   if (has("Bend")) {
@@ -878,7 +888,7 @@ function gpifNote(note: XmlElement, stringCount: number): GpNote {
   };
 }
 
-function parseGpifBeat(beat: XmlElement, lookup: GpifLookup, stringCount: number): GpBeat {
+function parseGpifBeat(beat: XmlElement, lookup: GpifLookup, stringCount: number, diagnostics: Diagnostic[]): GpBeat {
   const rhythmRef = attribute(child(beat, "Rhythm"), "ref");
   const rhythm = rhythmRef === undefined ? undefined : lookup.rhythms.get(rhythmRef);
   const noteValue = rhythm === undefined ? undefined : textAtAny(rhythm, ["NoteValue", "Value"]);
@@ -891,7 +901,7 @@ function parseGpifBeat(beat: XmlElement, lookup: GpifLookup, stringCount: number
   const noteElements = noteRefs.length > 0
     ? noteRefs.flatMap((id) => { const note = lookup.notes.get(String(id)); return note === undefined ? [] : [note]; })
     : descendants(beat, "Note");
-  const notes = noteElements.map((note) => gpifNote(note, stringCount));
+  const notes = noteElements.map((note) => gpifNote(note, stringCount, diagnostics));
   const text = textAtAny(beat, ["Text", "Lyrics"]);
   const chordRef = textAtAny(beat, ["Chord"]);
   const chord = chordRef === undefined ? undefined : lookup.chords.get(chordRef.trim());
@@ -916,7 +926,7 @@ function positionBeats(beats: readonly GpBeat[]): GpBeat[] {
   });
 }
 
-function parseGpifBar(bar: XmlElement, lookup: GpifLookup, stringCount: number): GpBar {
+function parseGpifBar(bar: XmlElement, lookup: GpifLookup, stringCount: number, diagnostics: Diagnostic[]): GpBar {
   const voiceRefs = referenceIds(bar, "Voices");
   if (voiceRefs.length > 0) {
     const voices = voiceRefs.flatMap((id) => {
@@ -925,7 +935,7 @@ function parseGpifBar(bar: XmlElement, lookup: GpifLookup, stringCount: number):
       const beatRefs = referenceIds(voice, "Beats");
       const beats = beatRefs.flatMap((beatId) => {
         const beat = lookup.beats.get(String(beatId));
-        return beat === undefined ? [] : [parseGpifBeat(beat, lookup, stringCount)];
+        return beat === undefined ? [] : [parseGpifBeat(beat, lookup, stringCount, diagnostics)];
       });
       return [positionBeats(beats)];
     });
@@ -933,8 +943,8 @@ function parseGpifBar(bar: XmlElement, lookup: GpifLookup, stringCount: number):
   }
   const voiceEls = descendants(bar, "Voice");
   const voices = voiceEls.length === 0
-    ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount)))]
-    : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount))));
+    ? [positionBeats(descendants(bar, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount, diagnostics)))]
+    : voiceEls.map((voice) => positionBeats(descendants(voice, "Beat").map((beat) => parseGpifBeat(beat, lookup, stringCount, diagnostics))));
   return { voices };
 }
 
@@ -943,7 +953,7 @@ interface GpifTrackResult {
   readonly bars: GpBar[];
 }
 
-function parseGpifTrack(track: XmlElement): GpifTrackResult {
+function parseGpifTrack(track: XmlElement, diagnostics: Diagnostic[]): GpifTrackResult {
   const name = textAtAny(track, ["Name", "Title"]) ?? "Guitar";
   const tuningProperty = descendants(track, "Property").find((property) => attribute(property, "name") === "Tuning");
   const tuning = parseTuning(tuningProperty ?? descendants(track, "Tuning")[0]);
@@ -957,7 +967,7 @@ function parseGpifTrack(track: XmlElement): GpifTrackResult {
   const primaryChannel = numberFromText(textAtAny(track, ["PrimaryChannel", "MidiChannel", "Channel"]));
   const percussion = /perc|drum/i.test(instrumentRef) || /perc|drum/i.test(name) || /^(true|yes|1)$/i.test(textAtAny(track, ["Percussion", "IsPercussion"]) ?? "") || primaryChannel === 9;
   const localLookup = gpifLookup(track);
-  const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup, stringCount));
+  const bars = descendants(track, "Bar").map((bar) => parseGpifBar(bar, localLookup, stringCount, diagnostics));
   return {
     track: {
       name, stringCount, tunings: tuning.length > 0 ? tuning : DEFAULT_TUNING,
@@ -982,7 +992,7 @@ function parseGpif(source: string, options: ReadOptions): ReadResult {
   const score = child(parsed.root, "Score") ?? parsed.root;
   const lookup = gpifLookup(parsed.root);
   const trackElements = descendants(parsed.root, "Track");
-  const parsedTracks = trackElements.map(parseGpifTrack);
+  const parsedTracks = trackElements.map((track) => parseGpifTrack(track, diagnostics));
   const masterBarElements = descendants(parsed.root, "MasterBar");
   const masterBars = parseGpifMasterBars(parsed.root);
   const title = textAtAny(score, ["Title", "WorkTitle"]);
@@ -1005,12 +1015,15 @@ function parseGpif(source: string, options: ReadOptions): ReadResult {
       const barId = barIds[trackIndex];
       if (barId !== undefined) {
         const globalBar = lookup.bars.get(String(barId));
-        if (globalBar !== undefined) return parseGpifBar(globalBar, lookup, parsedTracks[trackIndex]?.track.stringCount ?? 6);
+        if (globalBar !== undefined) return parseGpifBar(globalBar, lookup, parsedTracks[trackIndex]?.track.stringCount ?? 6, diagnostics);
       }
       return entry.bars[barIndex] ?? { voices: [[]] };
     })),
   };
   if (file.tracks.length === 0) diagnostics.push({ code: "GPIF_NO_TRACKS", severity: "warning", message: "Guitar Pro package has no Track element; an empty guitar part was generated" });
+  if (descendants(parsed.root, "RSE").length > 0) diagnostics.push({ code: "GPIF_RSE_IGNORED", severity: "info", message: "Guitar Pro RSE amplifier and effect chains are not applied" });
+  if (descendants(parsed.root, "Effect").length > 0 || descendants(parsed.root, "Effects").length > 0) diagnostics.push({ code: "GPIF_EFFECTS_IGNORED", severity: "info", message: "Guitar Pro effects are not applied to notation or playback" });
+  if (descendants(parsed.root, "Lyrics").length > 0) diagnostics.push({ code: "GPIF_LYRICS_AS_TEXT", severity: "info", message: "Guitar Pro lyrics are read as beat text, not verse-aligned lyrics" });
   return gpFileToResult(file, "gpx", diagnostics, options);
 }
 

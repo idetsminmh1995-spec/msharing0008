@@ -1,0 +1,18 @@
+# Notation documentation index
+
+- [`DOC.md`](DOC.md) — current reference, verified fixes and open limits.
+- [`API.md`](API.md) — public API and the canonical JSON schema table.
+- [`PUBLIC_SURFACE.md`](PUBLIC_SURFACE.md) — generated list of every exported symbol.
+- [`../Notation Engine/examples/README.md`](../Notation%20Engine/examples/README.md) — runnable public API example.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — module boundaries and data flow.
+- [`FORMAT_SUPPORT.md`](FORMAT_SUPPORT.md) — declared reader coverage and losses.
+- [`DIAGNOSTICS.md`](DIAGNOSTICS.md) — generated diagnostic catalogue.
+- [`MAPPING.md`](MAPPING.md) and [`PERCUSSION_MAPPING.md`](PERCUSSION_MAPPING.md) — instrument and drum mapping.
+- [`AUDITS.md`](AUDITS.md) — accuracy, glyph, format and diagnostics audits.
+- [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md) — P0 input/expected/observed cases.
+- [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md) — measured engraving facts.
+- [`INTEGRATION_CONTRACT.md`](INTEGRATION_CONTRACT.md) — Writer, Sound and Video boundary.
+- [`SOUND_ENGINE_CONTRACT.md`](SOUND_ENGINE_CONTRACT.md) — playback timeline contract.
+- [`RELEASE.md`](RELEASE.md) — release gate and measured budgets.
+
+The canonical JSON schema is `../Notation Engine/schema/notation.schema.json`.

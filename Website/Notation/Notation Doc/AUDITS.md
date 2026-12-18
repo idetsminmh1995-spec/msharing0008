@@ -1,8 +1,10 @@
 # Audits
 
-The Notation Plan §6.2 lists the audits that were still open. Five of them are
-now implemented as corpus-wide tests. They complement the source oracle and
-the pinned render hashes; they do not replace the owner-reviewed musical
+The Notation Plan §6.2 lists the audits that are still open. The semantic,
+glyph/mark, format-fidelity, diagnostics, mapping and source-oracle audits run
+as corpus-wide tests; the P0 benchmark, engraving-geometry harness and public
+contract run as focused suites. They complement the source oracle and the
+pinned render hashes; they do not replace the owner-reviewed musical
 expectations the Plan still asks for.
 
 Run them with `npm run verify`, or individually from
@@ -15,6 +17,11 @@ node --test test/format-fidelity-audit.test.mjs
 node --test test/diagnostics-audit.test.mjs
 node --test test/mapping-audit.test.mjs
 node --test test/source-oracle.test.mjs
+node --test test/p0-accuracy-benchmark.test.mjs
+node --test test/engraving-quality.test.mjs
+node --test test/public-contract.test.mjs
+node --test test/reader-loss-diagnostics.test.mjs
+node --test test/format-coverage.test.mjs
 ```
 
 ## Model-to-layout semantic audit
@@ -45,7 +52,7 @@ and checks that every note-attached mark points at that note.
 ## Format-fidelity audit
 
 `test/format-fidelity-audit.test.mjs` checks the reader contract on the whole
-31-file corpus:
+32-file corpus:
 
 - the reported `format` matches the file's container (`.mscx`, `.mscz`,
   `.musicxml`, `.mxl`, `.gp3`/`.gp4`/`.gp5`, `.gpx`, `.gp`);
@@ -118,9 +125,43 @@ key, written duration by measure, and key/time sequence. Guitar Pro is read
 through the display value for written spelling and `realValue` for the
 percussion key, because Guitar Pro stores sounding pitches.
 
+## P0 accuracy benchmark
+
+`test/p0-accuracy-benchmark.test.mjs` records fourteen input/expected/observed
+cases: pitch placement, rhythmic values, accidentals, rests, chords, beams,
+ties/slurs, tuplets, dynamics, lyrics, repeats, multi-voice/staff, page breaks
+and TAB. The table is in [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md).
+
+## Engraving geometry harness
+
+`test/engraving-quality.test.mjs` has 41 deterministic fixtures. It checks
+accidental columns, lyric/dynamic/ornament boxes, beams and stems, cross-staff
+beams, slurs and ties, wide and close notes, ledger-heavy extremes, dotted
+notes and rests, grace runs and tuplets. The measured facts are in
+[`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md).
+
+## Reader loss diagnostics
+
+`test/reader-loss-diagnostics.test.mjs` asserts the code, severity and source
+id for an unknown MuseScore spanner/articulation/ornament/guitar technique, a
+Guitar Pro non-numeric property and its ignored RSE/effects/lyrics, an MEI
+control outside the model, an ABC decoration/grace group/mid-score change, and
+the generated MIDI preview. It also checks that supported input stays clean.
+
+## Public contract
+
+`test/public-contract.test.mjs` validates `ScoreDocument`, `LayoutResult` and
+`PlaybackTimeline` against one JSON Schema
+(`Notation Engine/schema/notation.schema.json`), checks serialization and the
+render source map, asserts deterministic playback JSON, and checks that every
+built export is named in [`PUBLIC_SURFACE.md`](PUBLIC_SURFACE.md).
+
 ## Still open
 
 - The owner-reviewed end-to-end musical expectations (Plan §8) are not a test
-  yet. The corpus hashes prove stability, not musical preference.
-- The engraving-geometry, spacing and collision audit is not implemented.
-- Public-contract alignment against the Plan §3 target is not automated.
+  yet. The corpus hashes and the P0 benchmark prove stability and internal
+  consistency, not the owner's musical preference.
+- A chord built from adjacent seconds still shares one x; broader engraving
+  review may displace it.
+- The 32-file corpus is a regression guard, not a claim of complete format
+  fidelity.

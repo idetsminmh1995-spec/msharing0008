@@ -13,6 +13,7 @@ const DURATION: Readonly<Record<string, DurationBase>> = {
   measure: 1, whole: 1, half: 2, quarter: 4, eighth: 8, "16th": 16, "32nd": 32, "64th": 64, "128th": 128,
 };
 const STEP_BY_TPC: readonly PitchStep[] = ["C", "G", "D", "A", "E", "B", "F"];
+const MUSESCORE_SPANNER_TYPES = new Set(["HairPin", "Ottava", "Pedal", "TextLine", "Slur", "Tie", "Trill", "Glissando", "Volta"]);
 const NATURAL_TPC: Readonly<Record<PitchStep, number>> = { C: 14, G: 15, D: 16, A: 17, E: 18, B: 19, F: 13 };
 
 function midiToPitch(midi: number): Pitch {
@@ -117,6 +118,10 @@ const ARTICULATION_NAMES: Readonly<Record<string, readonly string[]>> = {
   articStaccatissimoStroke: ["spiccato"],
   articStaccatissimo: ["staccatissimo"],
   articStaccato: ["staccato"],
+  staccato: ["staccato"],
+  accent: ["accent"],
+  tenuto: ["tenuto"],
+  marcato: ["marcato"],
   articTenuto: ["tenuto"],
   articAccent: ["accent"],
   articMarcato: ["marcato"],
@@ -139,20 +144,28 @@ const MUSESCORE_GUITAR_TECHNIQUES: Readonly<Record<string, GuitarTechniqueKind>>
   ghostnote: "ghost-note", slide: "slide", bend: "bend", whammy: "whammy-bar", whammybar: "whammy-bar",
 };
 
-function parseGuitarTechniques(element: XmlElement): GuitarTechnique[] {
+function parseGuitarTechniques(element: XmlElement, diagnostics: Diagnostic[]): GuitarTechnique[] {
   return children(element, "Articulation").flatMap((articulation) => {
-    const subtype = textOf(child(articulation, "subtype")).replace(/(Above|Below)$/i, "").replace(/[^a-z]/gi, "").toLowerCase();
+    const rawSubtype = textOf(child(articulation, "subtype")).replace(/(Above|Below)$/i, "");
+    const subtype = rawSubtype.replace(/[^a-z]/gi, "").toLowerCase();
     const kind = MUSESCORE_GUITAR_TECHNIQUES[subtype];
+    if (kind === undefined && subtype.length > 0 && ARTICULATION_NAMES[rawSubtype] === undefined) {
+      diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_GUITAR_TECHNIQUE", severity: "warning", message: `MuseScore guitar articulation ${textOf(child(articulation, "subtype"))} is outside the drawn set`, ...(attribute(articulation, "id") === undefined ? {} : { path: attribute(articulation, "id")! }) });
+    }
     return kind === undefined ? [] : [{ kind }];
   });
 }
 
-function parseArticulations(element: XmlElement): readonly { readonly name: string; readonly placement?: VerticalPlacement }[] {
+function parseArticulations(element: XmlElement, diagnostics: Diagnostic[]): readonly { readonly name: string; readonly placement?: VerticalPlacement }[] {
   return children(element, "Articulation").flatMap((articulation) => {
     const subtype = textOf(child(articulation, "subtype"));
     if (subtype.length === 0) return [];
     const placement: VerticalPlacement | undefined = subtype.endsWith("Below") ? "below" : subtype.endsWith("Above") ? "above" : undefined;
-    const names = ARTICULATION_NAMES[subtype.replace(/(Above|Below)$/, "")] ?? [];
+    const base = subtype.replace(/(Above|Below)$/, "");
+    const names = ARTICULATION_NAMES[base] ?? [];
+    if (names.length === 0 && base.length > 0) {
+      diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_ARTICULATION", severity: "warning", message: `MuseScore articulation ${subtype} is outside the drawn set`, ...(attribute(articulation, "id") === undefined ? {} : { path: attribute(articulation, "id")! }) });
+    }
     return names.map((name) => ({ name, ...(placement === undefined ? {} : { placement }) }));
   });
 }
@@ -249,10 +262,10 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   }
   const staffMove = staffMoveOf(element);
   const lyrics = [...parseLyrics(element), ...notes.flatMap(parseLyrics)];
-  const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
-  const guitarTechniques = [...parseGuitarTechniques(element), ...notes.flatMap(parseGuitarTechniques)];
+  const articulationData = [...parseArticulations(element, diagnostics), ...notes.flatMap((note) => parseArticulations(note, diagnostics))];
+  const guitarTechniques = [...parseGuitarTechniques(element, diagnostics), ...notes.flatMap((note) => parseGuitarTechniques(note, diagnostics))];
   const trillSpanner = children(element, "Spanner").some((spanner) => attribute(spanner, "type") === "Trill" && (child(spanner, "next") !== undefined || child(spanner, "prev") !== undefined));
-  const ornaments = [...parseOrnaments(element), ...notes.flatMap(parseOrnaments), ...(trillSpanner ? ["trill"] : [])].filter((name, index, values) => values.indexOf(name) === index);
+  const ornaments = [...parseOrnaments(element, diagnostics), ...notes.flatMap((note) => parseOrnaments(note, diagnostics)), ...(trillSpanner ? ["trill"] : [])].filter((name, index, values) => values.indexOf(name) === index);
   const articulations = articulationData.map((articulation) => articulation.name);
   const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === undefined ? [] : [[articulation.name, articulation.placement]]));
   const toneTies = notes.map((note) => parseTie(note, tieIds));
@@ -386,10 +399,13 @@ const ORNAMENT_NAMES: Readonly<Record<string, string>> = {
   "turn-slash": "turn-slash", "mordent-slash": "mordent-slash",
 };
 
-function parseOrnaments(element: XmlElement): readonly string[] {
+function parseOrnaments(element: XmlElement, diagnostics: Diagnostic[]): readonly string[] {
   return children(element, "Ornament").flatMap((ornament) => {
     const subtype = textOf(child(ornament, "subtype")).replace(/[^a-z-]/gi, "").toLowerCase();
     const name = ORNAMENT_NAMES[subtype];
+    if (name === undefined && subtype.length > 0) {
+      diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_ORNAMENT", severity: "warning", message: `MuseScore ornament ${textOf(child(ornament, "subtype"))} is outside the drawn set`, ...(attribute(ornament, "id") === undefined ? {} : { path: attribute(ornament, "id")! }) });
+    }
     return name === undefined ? [] : [name];
   });
 }
@@ -536,6 +552,12 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
             const position = tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor;
             const direction = parseSpannerDirection(node, position, `mscx-s${staffNumber}-m${measureIndex + 1}-v${track + 1}-d${directions.length + 1}`);
             if (direction !== undefined) directions.push(direction);
+            else {
+              const type = attribute(node, "type") ?? "(missing)";
+              if (!MUSESCORE_SPANNER_TYPES.has(type)) {
+                diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_SPANNER", severity: "warning", message: `MuseScore spanner ${type} is outside the score model`, ...(attribute(node, "id") === undefined ? {} : { path: attribute(node, "id")! }) });
+              }
+            }
             continue;
           }
           if (name === "Dynamic") {

@@ -492,6 +492,7 @@ export function midiToScoreWithDiagnostics(midi: MidiFile, options: MidiScoreOpt
   const finalized = finalizeStringFrets(score, new Map(groups.map((group, index) => [`midi-p${index}`, group.program ?? 0])));
   const diagnostics: Diagnostic[] = [];
   if (midi.notes.length === 0) diagnostics.push({ code: "MIDI_EMPTY", severity: "warning", message: "MIDI has no note events; the preview contains empty measures" });
+  else diagnostics.push({ code: "MIDI_PREVIEW_APPROXIMATED", severity: "info", message: "MIDI notation is a generated preview; spelling, voice numbering and beaming are inferred" });
   if (measureCount >= maxMeasures && maxEnd > measureBounds[measureBounds.length - 1]!) {
     diagnostics.push({ code: "MIDI_PREVIEW_LIMIT_REACHED", severity: "warning", message: `MIDI preview stopped after ${measureCount} measures` });
   }

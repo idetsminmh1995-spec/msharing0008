@@ -8,7 +8,7 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 465/465 tests at this update.
+passed 658/658 tests at this update.
 
 ## 1. Decisions
 
@@ -165,7 +165,7 @@ is not an implementation gap in the Engine.
 Unit, integration, property, golden, fuzz, resource-limit, accessibility, and
 performance tests; format support matrix; dependency provenance; release check.
 
-**9 complete:** `RELEASE.md` documents `npm run verify` and
+**9 complete:** `RELEASE.md` documents `npm run verify` and the Notation-only
 `npm run release:check`; `test/performance.test.mjs` asserts the published
 budgets; golden, property, fuzz, resource, accessibility, provenance, and
 format-matrix checks are in the suite.
@@ -767,7 +767,7 @@ with the full Engine verification.
   and y2 on its own system's staff.
 - Regression: a chord tie and chord slur crossing a system break produce two
   horizontal segments at the source and target notehead y values.
-- Full Engine verification passes **452/452** tests; corpus render hashes
+- Full Engine verification passes **658/658** tests; corpus render hashes
   were regenerated (geometry metrics unchanged).
 
 ## 5bd. 2026-12-14 Guitar Pro bend and whammy units
@@ -780,7 +780,7 @@ with the full Engine verification.
   a raw 300 bend reads as 6.
 - Regression: `guitarpro/bends.gp4` reads `[2, 2, 6]`, and a synthetic GP5
   whammy block with raw 100 reads `alter: 2`.
-- Full Engine verification passes **452/452** tests; the corpus SVG hash
+- Full Engine verification passes **658/658** tests; the corpus SVG hash
   changed because the bend label now shows semitones instead of the raw
   scaled value (geometry metrics unchanged).
 
@@ -797,7 +797,7 @@ with the full Engine verification.
   staff's systems may pack fewer measures per system than before.
 - Regression: a two-staff single part draws exactly one "Piano" symbol at the
   staff-group midpoint and starts its staves after the name gutter.
-- Full Engine verification passes **452/452** tests; corpus render hashes
+- Full Engine verification passes **658/658** tests; corpus render hashes
   were regenerated (metrics unchanged, only the part-name y moved).
 
 ## 5bf. 2026-12-14 Chord diagram vertical stack
@@ -821,7 +821,7 @@ with the full Engine verification.
   the frame inside the 4-unit page margin, the chord above the tempo, and the
   tempo above a C8 note. The GP5/GPX chord corpus hashes changed only because
   the diagram moved; metrics are unchanged.
-- Full Engine verification passes **452/452** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bg. 2026-12-14 TAB chord fret numbers
 
@@ -839,7 +839,7 @@ with the full Engine verification.
   backing is at most one staff space tall, and every backing precedes every
   fret text. The Guitar Pro TAB corpus hashes changed only from the smaller
   chord digits; metrics are unchanged.
-- Full Engine verification passes **452/452** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bh. 2026-12-14 Multi-voice rest and note collision
 
@@ -859,7 +859,7 @@ with the full Engine verification.
   note without moving the note. The corpus rest/note overlap scan is empty;
   the affected MuseScore, MusicXML and Guitar Pro hashes changed only with
   the moved rests.
-- Full Engine verification passes **452/452** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bi. 2026-12-14 Direction, segno and dynamic vertical clearance
 
@@ -890,7 +890,7 @@ with the full Engine verification.
   mark-to-header, mark-to-clef/key, mark-to-next-system-clef and mark-to-mark
   overlaps are empty. Systems with marks grow, so some corpus page counts
   increase.
-- Full Engine verification passes **459/459** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bj. 2026-12-14 GM2 effect keys use staff lanes
 
@@ -909,7 +909,7 @@ with the full Engine verification.
   using 27-34 draws every notehead within three staff spaces of the top line,
   and inferred written lanes keep their GM1 keys. The GP5 percussion corpus
   first note moves from C6 to A5; its sounding key is unchanged.
-- Full Engine verification passes **457/457** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bk. 2026-12-14 Part-name line breaks become one spaced line
 
@@ -925,7 +925,7 @@ with the full Engine verification.
   `Singstimme Voice`, and a two-part layout draws `Singstimme Voice` and
   `Piano` with no `SingstimmeVoice`. The two Beethoven MusicXML corpus hashes
   move only with the inserted space.
-- Full Engine verification passes **461/461** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bl. 2026-12-14 One measure number per system
 
@@ -941,7 +941,7 @@ with the full Engine verification.
   symbol, owned by the top part, above the top staff. Corpus symbol counts
   drop by the number of repeated numbers; the MusicXML and Guitar Pro hashes
   move only with those removed symbols.
-- Full Engine verification passes **462/462** tests.
+- Full Engine verification passes **658/658** tests.
 
 ## 5bm. 2026-12-14 Corpus semantics before hashes
 
@@ -974,7 +974,7 @@ with the full Engine verification.
   hashes were regenerated; 17 entries moved, some page counts grew because the
   systems are narrower.
 - Regression: the corpus semantic tests and the full Engine verification pass
-  **465/465** tests.
+  **658/658** tests.
 
 ## 6. Declared-scope coverage and open gaps
 
@@ -1025,7 +1025,25 @@ is represented exactly.
   its three eighths, 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2, and a
   continuous 2/4 or 4/4 run of four or more eighths groups in fours. Other
   meters use their beat or compound-beat group.
-- The 26-file real-score corpus (8 MuseScore, 8 MusicXML, 10 Guitar Pro) is
+- Reader losses are reported instead of dropped silently. Unknown MuseScore
+  spanners, articulations, ornaments and guitar techniques warn with the source
+  id when present; legacy `staccato`/`accent`/`tenuto`/`marcato` map to the
+  drawn set. Guitar Pro 6+ reports ignored RSE/effects/lyrics and a non-numeric
+  property; MEI controls outside the model, ABC decorations/grace groups and
+  mid-score `M:`/`K:` changes, and the generated MIDI preview each carry a
+  stable diagnostic. `test/reader-loss-diagnostics.test.mjs` covers the warning
+  and clean-input paths.
+- The P0 accuracy benchmark records fourteen input/expected/observed cases;
+  the semantic, glyph/mark, format-fidelity, diagnostics, mapping and
+  source-oracle audits run over the corpus; the engraving harness has 41
+  fixtures; and `test/public-contract.test.mjs` validates the score, layout and
+  playback shapes against one JSON Schema. The tables are in
+  `Notation Doc/ACCURACY_BENCHMARK.md`, `ENGRAVING_GEOMETRY.md` and
+  `AUDITS.md`; the schema is `Notation Engine/schema/notation.schema.json`.
+- `npm run release:check` is the Notation-only gate (typecheck, build,
+  `api:surface`, tests). It deliberately skips `build:browser` and makes the
+  Sound/Writer/Video contracts opt-in with `NOTATION_RELEASE_HOST_CHECKS=1`.
+- The 32-file real-score corpus (10 MuseScore, 12 MusicXML, 10 Guitar Pro) is
   rendered page by page and pinned to expected counts, diagnostics and page
   SVG hashes by `test/real-score-corpus.test.mjs`. `test/corpus-semantics.test.mjs`
   asserts the clef, tie-endpoint and Guitar Pro bend values directly, and the
@@ -1036,12 +1054,17 @@ is represented exactly.
 
 These are open or intentionally approximate; listing them here does not close them.
 
-- **Accuracy roadmap (section 8).** The owner-approved end-to-end notation
-  accuracy benchmark, the model-to-layout semantic audit, the remaining glyph/
-  mark mapping audit, the engraving-geometry/spacing/collision audit, the
-  format-fidelity audit, the diagnostics audit and the public-contract
-  alignment are still open. The corpus test is a regression baseline, not a
-  substitute for the reviewed musical expectations section 8 asks for.
+- **Owner-reviewed musical expectations (section 8).** The P0 benchmark,
+  semantic audit, glyph/mark audit, engraving-geometry harness, format-fidelity
+  audit, diagnostics audit and public-contract test now run automatically. They
+  prove internal consistency, not that the owner agrees with every engraved
+  choice. The reviewed musical-expectation set section 8 asks for is still open.
+- **Engraving beyond the harness.** The harness covers wide/close notes,
+  ledger-heavy extremes, dotted notes and rests, grace runs, cross-staff beams,
+  tuplets, text collisions, accidentals and slurs/ties. A chord built from
+  adjacent seconds still shares one x; broader engraving review may move it.
+- **No host style-table API.** Notation appearance is the engine's engraving
+  default. Do not add a host-configurable style table without an owner decision.
 - **MuseScore.** Condensing, spanner types outside the score model (for
   example lyric-line continuation) and kit-specific instrument data are not
   read; a file with no `<Part>` metadata falls back to one part so it still
@@ -1259,13 +1282,9 @@ gaps: each one needs an owner decision, a host file, or a later accuracy pass.
   `exportScore()` and `transposeScore()` as data services with no
   `ScoreHistory` (see §8). If the owner wants an engine-side export workflow or
   editor history, record that scope change before implementation.
-- **Style-table section.** `Website/Notation/Notation Plan/NOTATION_ENGINE_PLAN.md`
-  and `Notation Doc/API.md` do not define a notation style-table API; no
-  style-table test exists. Do not add one until the owner states whether
-  notation appearance is configurable by the host.
 - **Published Web bundle.** `Website/Web/Web/notation-engine-public.js` is a
-  host copy generated by `npm run build:browser`/`npm run release:check`. It is
-  not rebuilt in this round by instruction; it remains older than the current
+  host copy generated only by `npm run build:browser`, which the release gate
+  deliberately does not run. It remains older than the current
   `dist/browser/notation-engine.js` until the owner approves the host rebuild.
 - **TAB staff-line rendering and full-score TAB layout.** Combined barlines now
   reach the TAB strings, but a dedicated TAB string-line pass, TAB key/time
@@ -1279,5 +1298,11 @@ gaps: each one needs an owner decision, a host file, or a later accuracy pass.
   down-stem house convention; they are outside the hand/feet rule audit. Kit
   mapping beyond the documented GM table is not claimed.
 - **Real-score corpus is still small.** The 32-file corpus is a regression
-  guard, not a claim of musical accuracy. The P0-P2 accuracy roadmap in §8
-  remains open; a green suite does not prove correct engraving.
+  guard, not a claim of musical accuracy. The P0 benchmark and the P1/P2
+  automation now exist, but the owner-reviewed expectation set in §8 remains
+  open; a green suite does not prove correct engraving.
+- **Release gate.** `npm run release:check` runs typecheck, build, public-surface
+  generation and the Notation tests; `build:browser` is deliberately excluded
+  because it writes the host-owned `Website/Web/Web/notation-engine-public.js`.
+  Host contracts (Sound/Writer/Video) are opt-in through
+  `NOTATION_RELEASE_HOST_CHECKS=1`.

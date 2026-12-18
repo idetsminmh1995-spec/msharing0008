@@ -58,12 +58,12 @@
       "notes": 630,
       "durationTicks": 92160,
       "tracks": 3,
-      "svgSha256": "a976872d8d75878891c87bb5d3f060852e7db6db13b95e6f7a4b4a2b3f323320",
+      "svgSha256": "32baddd9c93a7b66b137f6f9aa092c7ab09635ba2676b6a75e9c1555ffe35c8a",
       "pageSha256": [
         "275394b5382b9c931e9c5f3f326d684f9ff6ed691ac90cc41dec29914edb3240",
         "c436115f39b85da32b0991f5b49f7fc7f46038bdb7c175b5f0a11220720daf73",
         "fa6d492d80038e2fa8ee26860bc27a0d281fde3144bb93ae69b23ab48a664729",
-        "0ecba97481832a8e7babab7dcbb00417ed142ab23467f8526e32a472bc60cafc",
+        "77c8d25abac0ffc721ca8b4a5e65e6093076ebf01a732586caa1ba68c92a1f2a",
         "cfcc3370f6518e9f14822042a1b52e654be13dd6e1cfa27ad5e343c3b8ea32b3",
         "0d842b9dd1a78bb2e322773e72ab20700b7d9e8b35eb768549dfd215d3057607",
         "d5f710786be37616f4039d2d3656800192bd3851c31d43dc5815d848cf38ec91",
@@ -122,7 +122,7 @@
       "systems": 15,
       "sourceMap": 284,
       "symbols": 213,
-      "marks": 2,
+      "marks": 18,
       "lyrics": 46,
       "chordSymbols": 0,
       "spans": 44,
@@ -131,11 +131,11 @@
       "notes": 328,
       "durationTicks": 115200,
       "tracks": 3,
-      "svgSha256": "983eb83049491d6fac48291938ec1fa5d110205dfcb37d83b2506fe8ed931d26",
+      "svgSha256": "40e41769673c9a57079f4868ac44da4b13230078fda0e8b02d55755beeb15dda",
       "pageSha256": [
-        "f02764021f39fbed2f3066552fe0894548025b38919aa84d7075165d5a7d4a8d",
-        "71455378bd22608fc8ab27c7cfa5ead1170177f344695afbc6a4b1518a993b18",
-        "16dd917288358d14ec042b11bcaa65b196d2e3172742dd427f241da3534f7fee",
+        "b572dabc99bddcb0a1703e1c75a31dc0450db3d0e820c530a9240c36031bca3d",
+        "f6e1334437ae26c2b2e11692a41cf6591cb82d8c3295c1fb1149779dbebf4730",
+        "bdb4133e0b60bb760c68d47438e55658b92da26e460730d3b55450f2902924fc",
         "a7db0a084c0be510dc1bcb059dbee3ea65c053180a775491284abc06394107f3",
         "1039fdd30cac8c76eca864f5e92fa2f7cf406bc2d68b11844d8b1853456000e3",
         "2c0beb32f3132abd1614d0670c277f78608b747ece53a8b08d484a485ea176d7"
@@ -156,7 +156,7 @@
       "systems": 19,
       "sourceMap": 265,
       "symbols": 265,
-      "marks": 2,
+      "marks": 12,
       "lyrics": 58,
       "chordSymbols": 0,
       "spans": 22,
@@ -165,15 +165,15 @@
       "notes": 414,
       "durationTicks": 141120,
       "tracks": 3,
-      "svgSha256": "e0eb8a1c402ac731114b6be4b44dfb3ce78a91e3d977457bbb5b9b7dfffda388",
+      "svgSha256": "f3c86c20a8eb0753f826ed8109a2de42242ffacb733c5f38f92bc75597e109c7",
       "pageSha256": [
-        "125ccf7ef09611388d6a1e884a541bba280951b08d76e9904a559bf10b2e8eb2",
+        "35c3a09cd7041766e02810a3b5a8f6c41e641b075c7e0ed08534ff3c8aed3652",
         "fa81555336199768313a010189a6ef76f0ced53cc4501ca28e08e11db478a1cf",
-        "76363960507104f1ec45b594c1c65112f805b2b9c8df97b83ab6ba83e8b676bf",
+        "dc23a873c18dd26acdfe20eed9a36ce349bc597a1531823e0ffba7b9f72a54d1",
         "db50edbda809cf2231b8a89f93ddcd68eedabd47dc1873d53693cdfc48d99375",
         "5bec1f901b4251c1a29f41d265972f56a4ec679f8529000f954df891f6e4201c",
         "b6886900405a3419dc606e15b773fdc6fd27cd7446cb3e73fbeefdda80f46c6c",
-        "c4621d41229a32bbc0defff22822f196dbb42a925c225ac50f62bab78b5d3c26"
+        "3a9ba5b91a4568060dd7ffd14de05c5bc742befb709db7ff1a50aa4d7c44356b"
       ],
       "diagnostics": {
         "read": [],
@@ -300,19 +300,19 @@
       "notes": 685,
       "durationTicks": 95040,
       "tracks": 3,
-      "svgSha256": "d9f29a90d42a8c10f9158714f0117317c84dc8a1fc21c026a4d926e22f19f39b",
+      "svgSha256": "626c67c7688850ea59904a2868e6496b7842f070f427944b3cf01a9aa10e0f6e",
       "pageSha256": [
         "ef89b32bfbff8219d9ec5019ce2aa4c23b245fcf01dae99d0d46881e8b0a739c",
         "ef96aed03b0313f26fce6e7cf53273b8f5003dacfd37562de08225a137fd46d9",
         "f11324b9534a39a35066116c67eb524c3e782924a8c68109d545d1c9d6e73101",
         "2b8623591b7390a1c056ae8466a8a0a262a07c529ba7cf456c2184e6f8afe823",
         "b5d09366203b79aedd0b24c1ea7306b766d1a5155cde3ad1d82855ff0132cd44",
-        "421390e6e7de3d66f9e97998b22db31de6868b1d056fd3770f10242a212feefa",
+        "87e1c2c11d0ffb7b308151fd6844e7fac46ee38fca002570218153c6fb63847c",
         "b8e4f506ccfda81ed2dba56147c8c8b140379459f2e8b120beae8227f15fd752",
         "7b66459f0a6b5684d5c5dcd55dec64231b164622068afd97a2a9e03cfc12890f",
         "2ebea6fa30b2aa27047d0fc960eaed26b471001851e2af33a4ae7a96d5896b56",
         "c15b639ab442b51d584a2115f732d824f978fdee075d52d04cecef5d41585455",
-        "2a3f5240bda47295a7ba936f5efd2c6af008c34f862d6ecbe92f8e9c18474bb6"
+        "d823e2d6e297db8675e3efd73ba413f115a97fa5975a63b8ab7a69bfd2b1f614"
       ],
       "diagnostics": {
         "read": [],
@@ -339,21 +339,21 @@
       "notes": 703,
       "durationTicks": 146880,
       "tracks": 3,
-      "svgSha256": "afc94e10fa90639b8c853233991eaf28cdebbef3b52aa5c581cf72a18a8134ec",
+      "svgSha256": "23c3b957c1a411c6a877363be9ab501b987749b9902b7f8ac011388127530849",
       "pageSha256": [
         "b16b8276b0b97c05bfecd2b0535663c704270c124e3b71f75d1c6e310bfb0bca",
-        "e2653ded198355bdf2f8d3ea1ac2290050f4e9ae47fd867ca32241d05c26e4c4",
+        "2cdf3dbb380001c5e7be6e59bcbd63dca9077a33b7611e26237904d8cdfd7233",
         "5fe08fcc4ba30a8c6dd5ad135397c908549a9c5635648c22a2dada7d32b117d4",
         "ba18830e18380cb3a7034deb19663ddd457685632c2460aef4b2bdbb4bda6399",
         "7804d96de4ab7c0a0442492a34a00ee1990c586d382386b891a4d6ce4ab14dc0",
         "eadacfe0acd53920c7ee3afbc6941d6c9fd737e10c861702faea40f2f3eefe10",
-        "51839d7f8c7127c60dd9b920a44816cb8208018f4cf7d245f5a54c953278c417",
+        "56812974448581fb94896a0dec3a257cbda747618d4793fe8c5808b43c1feaae",
         "7d918ef0f5d43ab6868ab2db1633bec7c32caa61732a43e2a3af666aa5ee285a",
         "7ae4dfedb471f359ca5479775608367de81d6c219b3fd08841c4ca8bd6947166",
         "98e2b10b18fac95676e6473768f0ad89952d1b384d7de16fab1187b9c3be6826",
-        "c68283976292d15ea2777371fc686ce3ce2d8398b4dd378e11bed0d8d4dbccfa",
-        "7c83b156dad5e535d2b5c51842dc6859e48507bc828fccfe11f4d52ffd599544",
-        "d891d1f5878ea0e2744e56a1bd3a7d3748026bf792e88a2eb6abdd2a6c33bac3"
+        "5923929c262d81376be2234ae69f2feb6baaa03d31368f8a4aaab99bc74313de",
+        "7daecf042a0b9c468a9737b8064ec448c8e0ed0c094d130fa796e9bd8b22a92d",
+        "104b47a4915ac651f7e6c5c52b9e739c430d3a91b0ca6349c8fbb485f788fce4"
       ],
       "diagnostics": {
         "read": [],
@@ -532,9 +532,9 @@
       "notes": 719,
       "durationTicks": 165120,
       "tracks": 3,
-      "svgSha256": "fd910189ae8bc0610658588c9dea09ce31e4d587bda5749d9bdfe3d903da180d",
+      "svgSha256": "6b1c88350946ede2a55337db0915fa545c97d9baa570e9dfe1c36c49bac29cdb",
       "pageSha256": [
-        "314e492d56a6fcd7b8ccb6d754e9950d5d087862caa8f552a7597357b66f500c",
+        "7f9872dd4c7dddec754e35a07dd29279b532fb91d3d3095269b9994438213471",
         "513962ffd1a39faafdd78db211200ef6c6ce9a56458f81579c5ae5412438ec87",
         "3cf43614f357da39d973d6ff41de448031c87ee611d6b18cf8eeaa3c7d136163",
         "e36003b86700067076f26df1ba78e8915f42e62357ce39008903ec778a0c0d66",
@@ -719,25 +719,25 @@
       "notes": 872,
       "durationTicks": 192960,
       "tracks": 3,
-      "svgSha256": "7e7228ca61bdaab1c47a7d5b8ab0e12adaae689e29618fe89de36810bb6aebdf",
+      "svgSha256": "024ef8637b5e60b1bf0cba6821f152581df18b2607538b87de8bbb2325645587",
       "pageSha256": [
         "b52076882ae00ec3cc8131c09d12d606bd94ec64bef991f9f7a461b7e3072142",
-        "6f780f5baadeebe9faa11f983e65a740efe17b2f2d6a93789e53ea004c5c4605",
+        "3d3dbedebf07074f679350c03adde8b6de49a45c16b5b9a9189f4a91f8231d00",
         "6fdbfec6f0ed5ed1f07f097231498850edd9df59c8d5aa54176018027ed1d4df",
-        "724118bf8ca3589a391ee1d126f4bd3aaead7117fb0af33ea0dfd0be9d07bf41",
-        "550430c51db933fc0f5832ac782c2f1f017bbcd11e0eea7acbc4fad112fdf5e7",
+        "efdd3d8f78491c7169dd81d353e56f65e25da58e5959026f5dbb19922ff6e005",
+        "4cb5e82bd40684a21a9f31e2ce52699bdf8cc82be4b242c3584ca487e7486527",
         "535634c58841c4ca3088581ad64476c83105273fda5a4ce36cac5230789bb45e",
-        "c2b10e39b46d6054b0cd9a6cc36c1a7d5754a015bbd415e24d4c6b883b5fbab7",
+        "8d8965c3bae7390138c3364d7b7954696bd11e98d10539601eeeb6f5b2519e8f",
         "e797acfc81448c1870eeb2ad22894047d2d5d90a87903908cf047e705a7deefd",
-        "f523ce9ffca9e7732785425db164aee582cb5def8fe7204dfe8662781e636b9f",
-        "ceb4e99396e0a6edcb7ae66b4deb286024651fbab4389f3fb3adb0115f482311",
+        "1d5dd89c136d2dc5fbf03ecbb1e484611fdde80262c92ae023022414ac8b0b50",
+        "4b012488a2dcb5dd817f8d9103c53f7b1a75bc6eb8c90dfdab14bc415a04ab7e",
         "27baad3a65929fb64393cefedaeaa5788bbf3bf3152921a42158a7e81d27b906",
         "4bc692b145a77f495d6d439f2fbcd36a2e84d6ccf0aaa2cb916632da7d38c945",
-        "f78305ec8f30c74ab4bf906c524fe57655daa14827d114000df4e8dcbf7ddbee",
-        "f31d4eb778a64636e71ddfe2d25136e1a8090e61509088c3f8550a055477d1dc",
+        "47862a5f93994cd3a34d484ef32d48b90fa4718d63ca1f535217c89e6f221dd9",
+        "e6ad790ec1bd9ce07dd00fb67c2938a6fdaaf0baabff308e9dd44d0a62a6d90b",
         "f362115c24682b857ce8f100f87defce04334cfe1e2fa03ba2aaa0186e81f61b",
         "8b894935a474a8dc0e504f7fff585609379b6fe36dca22457f2cd4229557e73e",
-        "309e6133b6c76d468ae19b06939612ccfb2dfd17711ef41245a9ade57864510f",
+        "d3ba6fa484a9c9290d2aa995af4982ebe475b3f2836d3f41d3d35fa1b3ed0076",
         "f0f0d99b17a39eb367b304fb416a0387c7efd95c5ec793f7dbbe36756cf6cbaf"
       ],
       "diagnostics": {
@@ -768,7 +768,7 @@
       "notes": 1190,
       "durationTicks": 130560,
       "tracks": 3,
-      "svgSha256": "de6c6bf51862086875c9d8ed98a0e7d82075456f71c220895b0bbd49a07d0386",
+      "svgSha256": "25aac37d0738426e0c65df95e298e742106a0099c855a6e27e9634fbd1ff123e",
       "pageSha256": [
         "fbe83d35baadd0873bde438a573796f3a943f4786bd34de3078944d0f7a3fedc",
         "6189057fd0ca32f52a1033a0fad1f50aa66bbe4684333c4859c7808fb8dc1e45",
@@ -779,12 +779,12 @@
         "5628f3257d4e3475f792a017eefc1b4eabe50470b2fb9628fbf99b3f033e7cdf",
         "217182647467a10ff3dc8fbcf05432d7e965b6f39681f805bc7e0a9bccb36be3",
         "950414c3729b8897bd87b6502f09b7abdc17787c1efbcee4d7fc4943ef38be0a",
-        "04a3fee484b93da30dd7d544e2b718c2435ceed05d872539d5e7d4b27c28f635",
-        "3339e53800241c8330d01d6f88fcdbba00ce0e59bb1ba14cc043dd4c7f7192ff",
-        "fd7499fa954b00d526c715f322fc3e336db9143b4781592ed0dedc9d3d8eaebd",
-        "d0fa733d8cdd778e6749d39e702539f4986a589ecbca70dc62243cc3b8bbaf4c",
-        "94f1eba8710c908b8ffaf1f8a4fdd24ae3e98dafde9abe1869312d4859a69d96",
-        "2df8aa4d496303c025bf65b11b07f554365e02fcf2d678095c5b09d7225f1b8d",
+        "6c14bee6519a7ab5804c81f76ecf8e57ea51c126a6dd4281c7b0388639d8c38b",
+        "f0283bc2a4b64a080fef4f59eb49cdb03ed29840af184a83abbd950ad1f9d9c4",
+        "5f8b4b758101d3db7fe0cc260c12d4540d71fbf24ea1d0ec01213ce97d904816",
+        "29220b5ae9a37f384374245cdc21bcb94fad8f5f8a17491e3bc98b1c4d6a0cb8",
+        "7ea014e49b26a6397a4e0938ddfee377ecf225d2b805dcb138af3a0f8902be6a",
+        "cc854914533ba2c261008f702bca80fb54c52048e3130c118c9a55d2d2838460",
         "9185cc446e5136bd02aea266020bd08404e716c36324b0fbceae6edd147b6355"
       ],
       "diagnostics": {
@@ -812,7 +812,7 @@
       "notes": 1037,
       "durationTicks": 158400,
       "tracks": 3,
-      "svgSha256": "cf951dd0ba99e27b5e3f6968bcdd94067d5f9c66372f1e23c9bda9128ecf6eaa",
+      "svgSha256": "b89808c2a5176efc0080a8be20a28fb28c93344ac5c8cf557f9f5ee15f9ae22d",
       "pageSha256": [
         "33216b0eea1f783be7d895ccff96eb1fe2ecf5165a33d1f7b03eb1183f4b43c1",
         "292709d34ce2780347fa6dbc5dc879e4522cff6f4414ae032813fb1460904c3f",
@@ -823,7 +823,7 @@
         "22b832c4d6363388f8e73127f6979a969e1dd48eca26e13a5a107e96b8daedf1",
         "3fd988d7e633f15c85bc303646fb9f7ac3572665ded6d155501517fd51c64d56",
         "9662a05350c7a47460be0cd725597ccd684ac29948456822d95dbf776874d48e",
-        "127c35260b7639bd0b1ed10934564087c5cfa77f27ff1ddf064c2d9b9d4e245f",
+        "d0ed177e59db9a44f7c6b0bada9dda5c5a488bcdf0667fae54a41c9d97e3f625",
         "75f99ebb58de09b45bf7f54fed52b9f16df1ca78a74459a2c11f040532be33b4",
         "b569cd229e96841774b49822267c5d8450c5c99656cd0fc221a485adef83ef72",
         "560f39fcc7422afd5f3a4d22a3fcfb9499ea5576642b19516ad37ead7a9d487c",
@@ -860,7 +860,11 @@
         "d9ac7f432ade6b509a2ddc420f39fa30911d2a292aaba1368b6b49f326281c2e"
       ],
       "diagnostics": {
-        "read": [],
+        "read": [
+          "GPIF_EFFECTS_IGNORED",
+          "GPIF_LYRICS_AS_TEXT",
+          "GPIF_RSE_IGNORED"
+        ],
         "layout": [],
         "playback": [
           "UNMATCHED_TIE_STOP"
@@ -949,7 +953,11 @@
         "b5fb5543eabd6d4ecfe7ecece29d76f5bd9e56bdcab897932bcc99a499f2ca36"
       ],
       "diagnostics": {
-        "read": [],
+        "read": [
+          "GPIF_EFFECTS_IGNORED",
+          "GPIF_LYRICS_AS_TEXT",
+          "GPIF_RSE_IGNORED"
+        ],
         "layout": [],
         "playback": []
       }
@@ -1038,7 +1046,11 @@
         "c3d6a695388874067d1257ad6d8a97104ffbbe023fb14eee4c08fe49f564be23"
       ],
       "diagnostics": {
-        "read": [],
+        "read": [
+          "GPIF_EFFECTS_IGNORED",
+          "GPIF_LYRICS_AS_TEXT",
+          "GPIF_RSE_IGNORED"
+        ],
         "layout": [],
         "playback": [
           "UNMATCHED_TIE_STOP"

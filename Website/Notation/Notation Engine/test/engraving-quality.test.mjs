@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   fraction, layoutScore, makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure,
-  makeNote, makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
+  makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
 } from "../dist/index.js";
 
 const p = (step, alter = 0, octave = 4) => makePitch(step, alter, octave);
@@ -357,6 +357,83 @@ const FIXTURES = [
       assert.equal(layout.staves.length, 2);
       assertNoTextCollisions(layout);
       assert.equal(layout.spans.some((span) => span.kind === "slur"), true);
+    },
+  },
+
+  {
+    name: "36 geometry: a wide chord keeps a clean vertical stack",
+    build: () => single([measure("m1", [makeChord({ id: "c", position: at(0), writtenDuration: d(4), pitches: [p("C", 0, 4), p("C", 0, 6)] }), n("a", at(1), p("D")), n("b", at(2), p("E")), n("c2", at(3), p("F"))])]),
+    check: (layout) => {
+      const heads = layout.events[0].noteheads;
+      assert.equal(heads.length, 2);
+      assert.equal(heads[0].x, heads[1].x);
+      assert.ok(Math.abs(heads[0].y - heads[1].y) >= 6 * layout.staves[0].lineSpacing);
+      assert.ok(heads.every((head) => Number.isFinite(head.y)));
+    },
+  },
+  {
+    name: "37 geometry: close chromatic notes keep separate columns and readable gaps",
+    build: () => single([measure("m1", [n("a", at(0), p("C", 0)), n("b", at(1), p("C", 1)), n("c", at(2), p("D", 0)), n("d", at(3), p("D", 1))])]),
+    check: (layout) => {
+      const xs = layout.events.map((event) => event.x).sort((left, right) => left - right);
+      for (let index = 1; index < xs.length; index += 1) assert.ok(xs[index] - xs[index - 1] >= 3, "chromatic neighbours keep at least three staff spaces");
+      assertAccidentalColumns(layout);
+    },
+  },
+  {
+    name: "38 geometry: ledger-heavy extremes keep finite positions and the right line counts",
+    build: () => single([measure("m1", [n("low", at(0), p("C", 0, 3)), n("high", at(1), p("C", 0, 6)), n("a", at(2), p("E")), n("b", at(3), p("F"))])]),
+    check: (layout) => {
+      const low = layout.events.find((event) => event.sourceId === "low");
+      const high = layout.events.find((event) => event.sourceId === "high");
+      assert.ok(low && high);
+      assert.equal(low.ledgerLines.length, 4);
+      assert.equal(high.ledgerLines.length, 2);
+      assert.ok(low.y > high.y);
+      assert.ok(low.ledgerLines.every((line) => Number.isFinite(line.y)) && high.ledgerLines.every((line) => Number.isFinite(line.y)));
+    },
+  },
+  {
+    name: "39 geometry: dotted notes and dotted rests draw one augmentation dot each",
+    build: () => single([measure("m1", [n("dq", at(0), p("C", 0, 5), 4, { writtenDuration: d(4, 1) }), makeRest({ id: "r", position: at(3, 2), writtenDuration: d(4, 1) }), n("a", at(3), p("D", 0, 5))])]),
+    check: (layout) => {
+      const dotted = layout.events.find((event) => event.sourceId === "dq");
+      const rest = layout.events.find((event) => event.sourceId === "r");
+      assert.equal(dotted?.dots.length, 1);
+      assert.equal(rest?.dots.length, 1);
+      assert.ok((rest?.dots[0]?.x ?? 0) > rest.x);
+      assert.ok(Number.isFinite(rest?.dots[0]?.y));
+    },
+  },
+  {
+    name: "40 geometry: a grace note sits before its main note without colliding",
+    build: () => single([measure("m1", [n("g", at(0), p("B", 0, 4), 8, { grace: true }), n("m", at(0), p("C", 0, 5), 4), n("a", at(1), p("D")), n("b", at(2), p("E")), n("c", at(3), p("F"))])]),
+    check: (layout) => {
+      const grace = layout.events.find((event) => event.sourceId === "g");
+      const main = layout.events.find((event) => event.sourceId === "m");
+      assert.ok(grace && main);
+      assert.ok(main.x - grace.x >= 0.8, "the grace note clears the main notehead");
+      assert.equal(grace.graceSlash, undefined);
+    },
+  },
+  {
+    name: "41 geometry: a tuplet keeps equal event gaps and one bracket",
+    build: () => {
+      const tuplet = { actual: 3, normal: 2 };
+      return single([measure("m1", [
+        makeNote({ id: "t1", position: at(0), writtenDuration: makeWrittenDuration(8, { tuplet }), pitch: p("C", 0, 5) }),
+        makeNote({ id: "t2", position: at(1, 12), writtenDuration: makeWrittenDuration(8, { tuplet }), pitch: p("D", 0, 5) }),
+        makeNote({ id: "t3", position: at(1, 6), writtenDuration: makeWrittenDuration(8, { tuplet }), pitch: p("E", 0, 5) }),
+        n("r", at(1, 4), p("G", 0, 4), 4),
+      ])]);
+    },
+    check: (layout) => {
+      assert.equal(layout.tuplets.length, 1);
+      const tuplet = layout.tuplets[0];
+      assert.equal(tuplet.eventIds.length, 3);
+      const xs = tuplet.eventIds.map((id) => layout.events.find((event) => event.eventId === id)?.x ?? NaN);
+      assert.ok(Number.isFinite(tuplet.x1) && Number.isFinite(tuplet.x2) && Number.isFinite(tuplet.y));
+      assert.ok(Math.abs((xs[1] - xs[0]) - (xs[2] - xs[1])) < 0.5, "tuplet events keep equal gaps");
     },
   },
   {

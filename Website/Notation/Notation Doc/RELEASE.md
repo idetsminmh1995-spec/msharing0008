@@ -11,10 +11,15 @@ npm run verify
 npm run release:check
 ```
 
-`verify` runs typecheck, build, browser bundle generation, and the full unit
-suite. `release:check` also runs the Writer workspace suite and the Video
-adapter suite, and checks that the release docs and Bravura provenance files
-exist.
+`verify` runs typecheck, build, browser bundle generation and the full unit
+suite; it writes the host-owned browser asset. `release:check` is the
+Notation-only gate: it runs typecheck, build, `api:surface`, and the Notation
+suite, and checks that the release docs and Bravura provenance files exist. It
+does not run `build:browser`.
+
+Sound, Writer and Video contracts are optional. They are skipped with a clear
+reason unless `NOTATION_RELEASE_HOST_CHECKS=1` is set; a missing host package
+therefore cannot block a Notation release.
 
 ## Measured performance budgets
 

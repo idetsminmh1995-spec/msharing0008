@@ -1,0 +1,939 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m-sharing.example/schema/notation.schema.json",
+  "title": "M Sharing Notation public data",
+  "description": "One schema for the three data shapes that cross the Notation Engine boundary: ScoreDocument, LayoutResult and PlaybackTimeline.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ScoreDocument"
+    },
+    {
+      "$ref": "#/$defs/LayoutResult"
+    },
+    {
+      "$ref": "#/$defs/PlaybackTimeline"
+    }
+  ],
+  "$defs": {
+    "Fraction": {
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer"
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "Pitch": {
+      "type": "object",
+      "required": [
+        "step",
+        "alter",
+        "octave"
+      ],
+      "properties": {
+        "step": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G"
+          ]
+        },
+        "alter": {
+          "type": "integer"
+        },
+        "octave": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WrittenDuration": {
+      "type": "object",
+      "required": [
+        "base"
+      ],
+      "properties": {
+        "base": {
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ]
+        },
+        "dots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "tuplet": {
+          "type": "object",
+          "required": [
+            "actual",
+            "normal"
+          ],
+          "properties": {
+            "actual": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "normal": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Diagnostic": {
+      "type": "object",
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Instrument": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "percussion": {
+          "type": "boolean"
+        },
+        "program": {
+          "type": "integer"
+        },
+        "midiBank": {
+          "type": "integer"
+        },
+        "midiChannel": {
+          "type": "integer"
+        },
+        "transpose": {
+          "type": "object"
+        }
+      }
+    },
+    "NoteEvent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "position",
+        "duration",
+        "writtenDuration",
+        "pitch"
+      ],
+      "properties": {
+        "kind": {
+          "const": "note"
+        },
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "duration": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "writtenDuration": {
+          "$ref": "#/$defs/WrittenDuration"
+        },
+        "pitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "soundingPitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "string": {
+          "type": "integer"
+        },
+        "fret": {
+          "type": "integer"
+        }
+      }
+    },
+    "RestEvent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "position",
+        "duration",
+        "writtenDuration"
+      ],
+      "properties": {
+        "kind": {
+          "const": "rest"
+        },
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "duration": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "writtenDuration": {
+          "$ref": "#/$defs/WrittenDuration"
+        },
+        "displayPitch": {
+          "$ref": "#/$defs/Pitch"
+        }
+      }
+    },
+    "ChordEvent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "position",
+        "duration",
+        "writtenDuration",
+        "tones"
+      ],
+      "properties": {
+        "kind": {
+          "const": "chord"
+        },
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "duration": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "writtenDuration": {
+          "$ref": "#/$defs/WrittenDuration"
+        },
+        "tones": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ChordTone"
+          }
+        }
+      }
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/NoteEvent"
+        },
+        {
+          "$ref": "#/$defs/RestEvent"
+        },
+        {
+          "$ref": "#/$defs/ChordEvent"
+        }
+      ]
+    },
+    "Voice": {
+      "type": "object",
+      "required": [
+        "id",
+        "number",
+        "events"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        }
+      }
+    },
+    "Measure": {
+      "type": "object",
+      "required": [
+        "id",
+        "number",
+        "voices"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "length": {
+          "$ref": "#/$defs/Fraction"
+        },
+        "voices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Voice"
+          }
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "barlines": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "directions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "layoutBreak": {
+          "enum": [
+            "system",
+            "page"
+          ]
+        }
+      }
+    },
+    "Staff": {
+      "type": "object",
+      "required": [
+        "id",
+        "number",
+        "measures"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "display": {
+          "enum": [
+            "standard",
+            "tab",
+            "both",
+            "slash",
+            "numbered"
+          ]
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Measure"
+          }
+        }
+      }
+    },
+    "Part": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "staves"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "instrumentId": {
+          "type": "string"
+        },
+        "stringSetup": {
+          "type": "object"
+        },
+        "staves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Staff"
+          }
+        }
+      }
+    },
+    "ScoreDocument": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "id",
+        "instruments",
+        "parts"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "composer": {
+          "type": "string"
+        },
+        "instruments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          }
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Part"
+          }
+        }
+      }
+    },
+    "PageLayout": {
+      "type": "object",
+      "required": [
+        "index",
+        "width",
+        "height",
+        "systemIndexes"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "systemIndexes": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "SystemLayout": {
+      "type": "object",
+      "required": [
+        "index",
+        "pageIndex",
+        "x",
+        "y",
+        "width",
+        "height",
+        "measureIndexes"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pageIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "measureIndexes": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "EventLayout": {
+      "type": "object",
+      "required": [
+        "sourceId",
+        "eventId",
+        "kind",
+        "partId",
+        "staffNumber",
+        "voiceNumber",
+        "measureIndex",
+        "systemIndex",
+        "pageIndex",
+        "x",
+        "y",
+        "noteheads",
+        "flags",
+        "dots",
+        "ledgerLines",
+        "articulations",
+        "dynamics",
+        "lyrics"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string"
+        },
+        "eventId": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "note",
+            "chord",
+            "rest"
+          ]
+        },
+        "partId": {
+          "type": "string"
+        },
+        "staffNumber": {
+          "type": "integer"
+        },
+        "voiceNumber": {
+          "type": "integer"
+        },
+        "measureIndex": {
+          "type": "integer"
+        },
+        "systemIndex": {
+          "type": "integer"
+        },
+        "pageIndex": {
+          "type": "integer"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "noteheads": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "dots": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "ledgerLines": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "articulations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dynamics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lyrics": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "LayoutResult": {
+      "type": "object",
+      "required": [
+        "version",
+        "pages",
+        "systems",
+        "staves",
+        "measures",
+        "events",
+        "diagnostics"
+      ],
+      "properties": {
+        "version": {
+          "const": "0.1.0"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageLayout"
+          }
+        },
+        "systems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SystemLayout"
+          }
+        },
+        "staves": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventLayout"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      }
+    },
+    "TempoEvent": {
+      "type": "object",
+      "required": [
+        "tick",
+        "microsecondsPerQuarter"
+      ],
+      "properties": {
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "microsecondsPerQuarter": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "beatsPerMinute": {
+          "type": "number"
+        },
+        "beatUnit": {
+          "type": "integer"
+        }
+      }
+    },
+    "TimeSignatureEvent": {
+      "type": "object",
+      "required": [
+        "tick",
+        "time"
+      ],
+      "properties": {
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time": {
+          "type": "object",
+          "required": [
+            "beats",
+            "beatUnit"
+          ],
+          "properties": {
+            "beats": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "beatUnit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "KeySignatureEvent": {
+      "type": "object",
+      "required": [
+        "tick",
+        "key"
+      ],
+      "properties": {
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "key": {
+          "type": "object",
+          "required": [
+            "fifths"
+          ],
+          "properties": {
+            "fifths": {
+              "type": "integer"
+            },
+            "mode": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "PlaybackNote": {
+      "type": "object",
+      "required": [
+        "id",
+        "sourceId",
+        "partId",
+        "staffNumber",
+        "voiceNumber",
+        "measureIndex",
+        "measureNumber",
+        "occurrence",
+        "pitch",
+        "soundingPitch",
+        "startTick",
+        "durationTicks",
+        "endTick",
+        "velocity",
+        "channel",
+        "percussion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "partId": {
+          "type": "string"
+        },
+        "staffNumber": {
+          "type": "integer"
+        },
+        "voiceNumber": {
+          "type": "integer"
+        },
+        "measureIndex": {
+          "type": "integer"
+        },
+        "measureNumber": {
+          "type": "string"
+        },
+        "occurrence": {
+          "type": "integer"
+        },
+        "pitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "soundingPitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "startTick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationTicks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endTick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "channel": {
+          "type": "integer"
+        },
+        "percussion": {
+          "type": "boolean"
+        },
+        "midiNote": {
+          "type": "integer"
+        },
+        "tieGroup": {
+          "type": "string"
+        }
+      }
+    },
+    "PlaybackTimeline": {
+      "type": "object",
+      "required": [
+        "version",
+        "ticksPerQuarter",
+        "durationTicks",
+        "tempoEvents",
+        "timeSignatureEvents",
+        "keySignatureEvents",
+        "measures",
+        "performanceEvents",
+        "tracks",
+        "notes",
+        "diagnostics"
+      ],
+      "properties": {
+        "version": {
+          "const": "0.1.0"
+        },
+        "ticksPerQuarter": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "durationTicks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tempoEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TempoEvent"
+          }
+        },
+        "timeSignatureEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimeSignatureEvent"
+          }
+        },
+        "keySignatureEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeySignatureEvent"
+          }
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "performanceEvents": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlaybackNote"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      }
+    },
+    "ChordTone": {
+      "type": "object",
+      "required": [
+        "id",
+        "pitch"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "pitch": {
+          "$ref": "#/$defs/Pitch"
+        },
+        "soundingPitch": {
+          "$ref": "#/$defs/Pitch"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

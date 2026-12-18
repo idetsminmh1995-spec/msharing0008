@@ -3,6 +3,28 @@
 **API version:** `0.1.0`
 **Score schema:** `1`
 
+## Canonical data contract
+
+One JSON Schema defines the three data shapes that cross the engine boundary:
+[`schema/notation.schema.json`](../Notation%20Engine/schema/notation.schema.json)
+(JSON Schema draft 2020-12).
+
+| Boundary type | Producer | Consumer | Schema definition |
+| --- | --- | --- | --- |
+| `ScoreDocument` | `makeScore()`, `readScore()` / `readMusicFile()`, `deserializeScore()` | Writer, exporters, `layoutScore()`, `buildPlaybackTimeline()` | `#/$defs/ScoreDocument` |
+| `LayoutResult` | `layoutScore()`, `renderScore().layout` | Video, hit-testing, hosts that need geometry without SVG | `#/$defs/LayoutResult` |
+| `PlaybackTimeline` | `buildPlaybackTimeline()` | Sound Engine | `#/$defs/PlaybackTimeline` |
+
+`validateScore()` validates the score model and returns `Diagnostic[]`.
+`serializeScore()` / `deserializeScore()` round-trip that model. The schema
+also names `Diagnostic`, `Fraction`, `Pitch`, `WrittenDuration`, `Event`,
+`EventLayout` and `PlaybackNote`; a host that needs JSON interoperability
+should validate against it rather than infer fields from an example. Every
+exported symbol is listed in [`PUBLIC_SURFACE.md`](PUBLIC_SURFACE.md), generated
+by `npm run api:surface`. A runnable end-to-end example lives at
+[`Notation Engine/examples/public-api.mjs`](../Notation%20Engine/examples/public-api.mjs)
+(`npm run example`).
+
 ## Score core
 
 ```ts

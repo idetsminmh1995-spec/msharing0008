@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei">
+  <meiHead><titleStmt><title>Coverage MEI</title></titleStmt><respStmt><persName>Original fixture (CC0)</persName></respStmt></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4" key.sig="1s" key.mode="major">
+      <staffGrp>
+        <staffDef n="1" clef.shape="G" clef.line="2"/>
+        <staffDef n="2" clef.shape="F" clef.line="4"/>
+      </staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1">
+          <layer n="1">
+            <tuplet num="3" numbase="2"><beam>
+              <note pname="C" oct="5" dur="8" xml:id="m1n1" slur="i"><verse n="1"><syl>la</syl></verse></note>
+              <note pname="D" oct="5" dur="8" xml:id="m1n2"/>
+              <note pname="E" oct="5" dur="8" xml:id="m1n3" slur="t"/>
+            </beam></tuplet>
+            <note pname="F" oct="5" dur="4" xml:id="m1n4" tie="i"/>
+          </layer>
+          <layer n="2">
+            <note pname="A" oct="4" dur="2" xml:id="m1n5"/>
+          </layer>
+        </staff>
+        <staff n="2">
+          <layer n="1">
+            <note pname="C" oct="3" dur="2" xml:id="m1n6"/>
+            <note pname="G" oct="3" dur="2" xml:id="m1n7"/>
+          </layer>
+        </staff>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1">
+          <note pname="F" oct="5" dur="4" xml:id="m2n1" tie="t"/>
+          <note pname="A" oct="5" dur="4" xml:id="m2n2"/>
+        </layer></staff>
+        <staff n="2"><layer n="1">
+          <note pname="C" oct="3" dur="2" xml:id="m2n3"/>
+        </layer></staff>
+      </measure>
+    </section>
+    <repeatMark xml:id="repeat1" func="repeat" place="end"/>
+  </score></mdiv></body></music>
+</mei>

@@ -21,13 +21,15 @@ interface PlaybackTimeline {
   timeSignatureEvents: TimeSignatureEvent[];
   keySignatureEvents: KeySignatureEvent[];
   measures: PlaybackMeasure[];
+  performanceEvents: PlaybackPerformanceEvent[];
   tracks: PlaybackTrack[];
   notes: PlaybackNote[];
   diagnostics: Diagnostic[];
 }
 ```
 
-`PlaybackNote` carries:
+`performanceEvents` carries tempo, time, key and navigation changes that the
+Sound Engine must apply while scheduling. `PlaybackNote` carries:
 
 - stable `sourceId` and an occurrence-unique `id`
 - part, staff, voice, measure index/number, occurrence

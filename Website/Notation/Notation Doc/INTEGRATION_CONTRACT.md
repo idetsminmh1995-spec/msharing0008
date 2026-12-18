@@ -1,5 +1,10 @@
 # Integration contract
 
+The three boundary types are defined by one JSON Schema:
+[`schema/notation.schema.json`](../Notation%20Engine/schema/notation.schema.json).
+Hosts should validate a payload against `ScoreDocument`, `LayoutResult` or
+`PlaybackTimeline` before consuming it.
+
 ## Writer Engine
 
 Writer owns its UI, editor state, toolbar, selection, and undo history. It calls

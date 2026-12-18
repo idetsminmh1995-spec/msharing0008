@@ -1,0 +1,16 @@
+X:1
+T:Coverage ABC
+C:Original fixture (CC0)
+M:3/4
+L:1/8
+Q:1/4=100
+K:G
+V:1 name="Melody" clef=treble
+|: (3A/B/c d2 e2 | "^D"g2 a2 b2 |
+K:D
+d2 g2 b2 :|
+V:2 name="Low" clef=bass
+|: D,2 A,2 D2 | G,2 B,2 D2 |
+K:D
+G,2 D2 G,2 :|
+w: Cov-er-age lyr-ics are not read

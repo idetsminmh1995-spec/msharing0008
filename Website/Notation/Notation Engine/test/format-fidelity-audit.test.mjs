@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { pitchToMidi, readMusicFile } from "../dist/index.js";
+import { midiToScoreWithDiagnostics, pitchToMidi, readMusicFile } from "../dist/index.js";
 import { corpusFiles } from "./corpus-metrics.mjs";
 
 const corpusRoot = fileURLToPath(new URL("./corpus", import.meta.url));
@@ -121,4 +121,27 @@ test("format fidelity: Guitar Pro writes one octave above its sounding pitch on 
   const sounding = event.kind === "note" ? event.soundingPitch : event.kind === "chord" ? event.tones[0]?.soundingPitch : undefined;
   assert.ok(written !== undefined && sounding !== undefined);
   assert.equal(pitchToMidi(written), pitchToMidi(sounding) + 12);
+});
+
+test("format fidelity: the original ABC, MEI and MIDI coverage fixtures keep their declared features", () => {
+  const fixture = (name) => new Uint8Array(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url))));
+  const abc = readMusicFile(fixture("coverage.abc"), { filename: "coverage.abc" });
+  assert.equal(abc.format, "abc");
+  assert.equal(abc.score?.parts[0]?.staves.length, 2);
+  assert.equal(abc.score?.parts[0]?.staves[0]?.measures.length, 3);
+  assert.equal(abc.diagnostics.some((entry) => entry.code === "ABC_UNSUPPORTED_LYRIC_LINE"), true);
+
+  const mei = readMusicFile(fixture("coverage.mei"), { filename: "coverage.mei" });
+  assert.equal(mei.format, "mei");
+  assert.equal(mei.score?.parts[0]?.staves.length, 2);
+  assert.equal(mei.score?.parts[0]?.staves[0]?.measures[0]?.voices.length, 2);
+  assert.equal(mei.diagnostics.some((entry) => entry.code === "MEI_UNSUPPORTED_CONTROL"), true);
+
+  const midi = readMusicFile(fixture("coverage.mid"), { filename: "coverage.mid" });
+  assert.equal(midi.format, "midi");
+  assert.equal(midi.midi?.notes.length, 12);
+  const converted = midiToScoreWithDiagnostics(midi.midi);
+  assert.equal(converted.score.parts.length, 2);
+  assert.equal(converted.score.instruments.some((instrument) => instrument.percussion === true), true);
+  assert.equal(converted.diagnostics.some((entry) => entry.code === "MIDI_PREVIEW_APPROXIMATED"), true);
 });
