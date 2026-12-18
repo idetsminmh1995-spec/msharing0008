@@ -135,7 +135,7 @@ export function noteheadGlyphFor(base: number, notehead: string | undefined): st
   switch (name) {
     case "normal": return noteheadGlyph(base);
     case "x": return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
-    case "x-open": return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
+    case "x-open": return whole ? "noteheadXWhole" : "noteheadXHalf";
     case "cross": return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
     case "diamond": return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
     case "harmonic": return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";

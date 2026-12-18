@@ -319,7 +319,7 @@ test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {
   assert.deepEqual(drumDisplayFor(42), { step: "G", octave: 5, notehead: "x", stem: "up" });
   assert.deepEqual(drumDisplayFor(46), { step: "G", octave: 5, notehead: "x-open", stem: "up" });
   assert.deepEqual(drumDisplayFor(44), { step: "D", octave: 4, notehead: "x", stem: "down" });
-  assert.deepEqual(drumDisplayFor(45), { step: "A", octave: 4, stem: "down" });
+  assert.deepEqual(drumDisplayFor(45), { step: "A", octave: 4, stem: "up" });
   assert.deepEqual(drumDisplayFor(48), { step: "D", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(60), { step: "B", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(81), { step: "A", octave: 5, notehead: "square", stem: "up" });
@@ -402,7 +402,7 @@ test("open hi-hat draws one x head with a small o above", () => {
   const open = layout.events.find((event) => event.sourceId === openModel.id);
   assert.ok(open !== undefined);
   assert.equal(open.noteheads.length, 1);
-  assert.equal(open.noteheads[0]?.glyphName, "noteheadXBlack");
+  assert.equal(open.noteheads[0]?.glyphName, "noteheadXHalf");
   const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
   assert.ok(mark !== undefined, "open hi-hat produced no o mark");
   assert.equal(mark.glyphName, "brassMuteOpen");

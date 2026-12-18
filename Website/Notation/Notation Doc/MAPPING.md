@@ -9,9 +9,9 @@ A row with an **Alias of** key names the same instrument as that key and shares
 its lane. Different instruments never share a lane; where two families meet,
 they use different noteheads (x, diamond, triangle, cross, circle-x, square).
 
-An `x-open` row is the open hi-hat: it draws the same x head as `x` with a
-small `o` (`brassMuteOpen`) above, so open and closed hi-hat are
-distinguishable without a second x glyph.
+An `x-open` row is the open hi-hat: it draws a hollow x head
+(`noteheadXHalf`) with a small `o` (`brassMuteOpen`) above. The hollow head
+and the `o` keep open and closed hi-hat distinct at score size.
 
 When a percussion note or chord tone arrives without a notehead or stem, the
 layout resolves both from the written step and octave in this table. A
@@ -55,11 +55,11 @@ when this table drifts.
 | 38 | Acoustic Snare | C5 | normal | up | — |
 | 39 | Hand Clap | B5 | circle-x | up | — |
 | 40 | Electric Snare | C5 | normal | up | 38 |
-| 41 | Low Floor Tom | E4 | normal | down | — |
+| 41 | Low Floor Tom | E4 | normal | up | — |
 | 42 | Closed Hi-Hat | G5 | x | up | — |
-| 43 | High Floor Tom | G4 | normal | down | — |
+| 43 | High Floor Tom | G4 | normal | up | — |
 | 44 | Pedal Hi-Hat | D4 | x | down | — |
-| 45 | Low Tom | A4 | normal | down | — |
+| 45 | Low Tom | A4 | normal | up | — |
 | 46 | Open Hi-Hat | G5 | x-open | up | — |
 | 47 | Low-Mid Tom | B4 | normal | up | — |
 | 48 | Hi-Mid Tom | D5 | normal | up | — |

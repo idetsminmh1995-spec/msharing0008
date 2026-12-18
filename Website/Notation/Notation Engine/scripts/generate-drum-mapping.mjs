@@ -3,7 +3,10 @@ import { DRUM_INSTRUMENTS } from "../dist/index.js";
 
 const ordered = Object.values(DRUM_INSTRUMENTS).sort((left, right) => left.key - right.key);
 const rows = ordered.map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} |`);
-const conventionRows = ordered.map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} | ${mapping.convention ?? "standard"} |`);
+const sourceFor = (mapping) => mapping.convention === "house"
+  ? (mapping.stemReason === undefined ? "house; SMuFL/Gould/Behind Bars" : "house; Gould/Behind Bars (low surdo)")
+  : "GM1/GM2";
+const conventionRows = ordered.map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} | ${mapping.convention ?? "standard"} | ${sourceFor(mapping)} |`);
 
 const text = `# Percussion mapping
 
@@ -16,9 +19,9 @@ A row with an **Alias of** key names the same instrument as that key and shares
 its lane. Different instruments never share a lane; where two families meet,
 they use different noteheads (x, diamond, triangle, cross, circle-x, square).
 
-An \`x-open\` row is the open hi-hat: it draws the same x head as \`x\` with a
-small \`o\` (\`brassMuteOpen\`) above, so open and closed hi-hat are
-distinguishable without a second x glyph.
+An \`x-open\` row is the open hi-hat: it draws a hollow x head
+(\`noteheadXHalf\`) with a small \`o\` (\`brassMuteOpen\`) above. The hollow head
+and the \`o\` keep open and closed hi-hat distinct at score size.
 
 When a percussion note or chord tone arrives without a notehead or stem, the
 layout resolves both from the written step and octave in this table. A
@@ -69,8 +72,8 @@ same line, it uses a different notehead shape (x, diamond, triangle, cross,
 circle-x, square, slash). No aux/Latin lane needs more than two ledger lines
 above or below the staff.
 
-| Key | Instrument | Position | Notehead | Stem | Alias of | Convention |
-| ---: | --- | --- | --- | --- | ---: | --- |
+| Key | Instrument | Position | Notehead | Stem | Alias of | Convention | Source |
+| ---: | --- | --- | --- | --- | ---: | --- | --- |
 ${conventionRows.join("\n")}
 
 Regenerate with \`npm run mapping:update\`; \`test/mapping-audit.test.mjs\`
