@@ -302,6 +302,19 @@ Measured on `drum-44-30.musicxml` at 1920×1080 in
 the download carries `thankYouUrl` and `thankYouDuration = 6`, and the file
 remains a VP9/Opus WebM. Video Engine **37/37**.
 
+
+### End-to-end export verification
+
+`test-create-video-browser.mjs` decodes the exported WebM with WebAudio and
+clicks the real Download button. On `drum-44-30.musicxml` at 1920×1080:
+
+- decoded audio **69.06 s**
+- score RMS **0.0238**, tail RMS **0.00026**, Thank You RMS **0.0844**
+- final frame differs from the music-end frame by **135,052 pixels**
+- Download click points at a `blob:` URL named `msharing-drum-16x9.webm`
+
+This covers the actual file, not only the encoder metadata.
+
 ## 2026-12-06 — Selectable export quality and format
 
 The export path is no longer fixed at 30 fps / 6 Mbps. `video-encoder.js`

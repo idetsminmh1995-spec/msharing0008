@@ -178,3 +178,19 @@ Measured in `test-create-video-browser.mjs` on `drum-44-30.musicxml` at
 `thankvideo/drum/16x9/16x9 Black.mp4`, and the recorded file is still a
 VP9/Opus WebM. Cache keys: `thank-you.js?v=fbae8c8ce645`,
 `video-session.js?v=d1812174b267`, `drum-studio.js?v=087d2705b904`.
+
+## 2026-12-06 — Generate, download, score audio and Thank You audio verified
+
+The browser test now decodes the recorded file and clicks the real download
+button, instead of only reading metadata.
+
+- Decoded audio duration: **69.06 s**
+- Score RMS (5–10 s): **0.0238**
+- One-second tail RMS (62–62.5 s): **0.00026** — the planned hold, not a gap
+- Thank You RMS (64–68 s): **0.0844**
+- Final frame differs from the music-end frame by **135,052 pixels**
+- Download click: `blob:` URL, name `msharing-drum-16x9.webm`
+
+So Generate Video produces a playable file, the Download button has a real
+blob to save, the score is audible, and the R2 Thank You clip is both seen and
+heard at the end.

@@ -402,6 +402,43 @@ try {
   assert.equal(thankYou.duration, 6, 'the R2 Thank You clip is six seconds');
   assert.equal(thankYou.tail, 1, 'the music tail is one second');
   assert.ok(thankYou.videoDuration > 65, `the export must include the 1s tail and 6s Thank You clip, got ${thankYou.videoDuration}s`);
+  const audio = await evaluate(`(async () => {
+    const download = document.querySelector('[data-download-video]');
+    const file = await (await fetch(download.dataset.videoUrl)).blob();
+    const context = new AudioContext();
+    const buffer = await context.decodeAudioData(await file.arrayBuffer());
+    const data = buffer.getChannelData(0);
+    const rms = (start, end) => {
+      const from = Math.max(0, Math.floor(start * buffer.sampleRate));
+      const to = Math.min(data.length, Math.floor(end * buffer.sampleRate));
+      let sum = 0;
+      for (let index = from; index < to; index += 1) sum += data[index] * data[index];
+      return to > from ? Math.sqrt(sum / (to - from)) : 0;
+    };
+    const duration = Number(download.dataset.videoDuration);
+    const result = {
+      duration: buffer.duration,
+      scoreRms: rms(5, 10),
+      tailRms: rms(duration - 6.5, duration - 6),
+      thankYouRms: rms(duration - 5, duration - 1),
+    };
+    await context.close();
+    return result;
+  })()`);
+  assert.ok(audio.duration > 65, `decoded audio must cover the export, got ${audio.duration}s`);
+  assert.ok(audio.scoreRms > 0.001, `the score must be audible, got RMS ${audio.scoreRms}`);
+  assert.ok(audio.thankYouRms > 0.001, `the Thank You clip must be audible, got RMS ${audio.thankYouRms}`);
+  const downloadClick = await evaluate(`(() => {
+    const button = document.querySelector('[data-download-video]');
+    const original = HTMLAnchorElement.prototype.click;
+    let captured = null;
+    HTMLAnchorElement.prototype.click = function () { captured = { href: this.href, name: this.download }; };
+    button.click();
+    HTMLAnchorElement.prototype.click = original;
+    return captured;
+  })()`);
+  assert.match(downloadClick?.href ?? '', /^blob:/, 'the download button must point at the recorded blob');
+  assert.match(downloadClick?.name ?? '', /^msharing-drum-16x9\.(webm|mp4)$/, 'the download must carry the drum video name');
   const visual = await evaluate(`(async () => {
     const download = document.querySelector('[data-download-video]');
     const video = document.createElement('video');
@@ -430,11 +467,25 @@ try {
     for (let index = 0; index < logoData.length; index += 4) {
       if (logoData[index] < 80 && logoData[index + 1] < 80 && logoData[index + 2] > 100) logoPixels += 1;
     }
-    return { redPixels, logoPixels, bottomInk, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
+    const grab = async (seconds) => {
+      video.currentTime = seconds;
+      await new Promise((resolve) => { video.onseeked = resolve; setTimeout(resolve, 800); });
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const exportedDuration = Number(download.dataset.videoDuration);
+    const musicEnd = await grab(exportedDuration - 8);
+    const ending = await grab(exportedDuration - 1);
+    let endingDiff = 0;
+    for (let index = 0; index < musicEnd.length; index += 4) {
+      if (Math.abs(musicEnd[index] - ending[index]) > 20 || Math.abs(musicEnd[index + 1] - ending[index + 1]) > 20 || Math.abs(musicEnd[index + 2] - ending[index + 2]) > 20) endingDiff += 1;
+    }
+    return { redPixels, logoPixels, bottomInk, videoWidth: video.videoWidth, videoHeight: video.videoHeight, endingDiff };
   })()`);
   assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
   assert.ok(visual.bottomInk > 5000, `the exported frame should show the R2 drum kit, got ${visual.bottomInk} pixels`);
+  assert.ok(visual.endingDiff > 5000, `the final second must show the Thank You clip, changed pixels ${visual.endingDiff}`);
   const mp4 = await evaluate(`(async () => {
     const { recordCanvasVideo } = await import('/video-encoder.js');
     const canvas = document.createElement('canvas');
@@ -475,7 +526,7 @@ try {
   assert.equal(mp4.frameRate, 30);
   if (mp4.supportsMp4) assert.match(mp4.type, /^video\/mp4/, `MP4 preference should record MP4 when supported, got ${mp4.type}`);
   else assert.match(mp4.type, /^video\/webm/, `MP4 preference must fall back to WebM when unsupported, got ${mp4.type}`);
-  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual, mp4 }, null, 2));
+  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, audio, downloadClick, visual, mp4 }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');
