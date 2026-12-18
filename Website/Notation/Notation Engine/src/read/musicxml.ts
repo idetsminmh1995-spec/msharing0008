@@ -603,6 +603,7 @@ function noteToEvent(
   diagnostics: Diagnostic[],
   transpose?: Transpose,
   midiUnpitchedByInstrument?: ReadonlyMap<string, number>,
+  clef?: Clef,
 ): ScoreEvent | undefined {
   const isRest = child(note, "rest") !== undefined;
   const restDisplayPitch = isRest ? parseRestDisplayPitch(note, diagnostics) : undefined;
@@ -636,6 +637,12 @@ function noteToEvent(
       soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
     } catch {
       diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
+    }
+  } else if (child(note, "unpitched") === undefined && clef?.octaveChange !== undefined && clef.octaveChange !== 0) {
+    try {
+      soundingPitch = transposePitch(parsedPitch, clef.octaveChange * 12, clef.octaveChange * 7);
+    } catch {
+      diagnostics.push({ code: "INVALID_CLEF_OCTAVE", severity: "warning", message: "MusicXML clef octave change is outside the supported pitch range" });
     }
   }
   const tie = parseTie(note);
@@ -1001,9 +1008,13 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   const namedProfile = profileForInstrumentName(info.name)
     ?? (info.midiProgram === undefined ? undefined : profileForMidiProgram(info.midiProgram - 1));
   const defaultClef = namedProfile?.clef ?? makeClef("G", 2);
+  const defaultClefs = new Map<number, Clef>([[1, percussion ? makeClef("percussion") : defaultClef]]);
+  for (let staffNumber = 2; staffNumber <= staffCount; staffNumber += 1) {
+    defaultClefs.set(staffNumber, percussion ? makeClef("percussion") : makeClef("F", 4));
+  }
   const current: CurrentAttributes = {
     divisions: 1, staves: staffCount,
-    clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...(staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)] as [number, Clef]] : [])]),
+    clefs: defaultClefs,
     keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]), transposes: new Map(), staffLines: new Map(), staffSetups: new Map(),
   };
   const staffMeasures = new Map<number, Measure[]>();
@@ -1090,13 +1101,13 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       if (isChord) {
         const previous = list[list.length - 1];
         if (previous !== undefined) {
-          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched, current.clefs.get(staffNumber));
           if (next !== undefined) list[list.length - 1] = addChordTone(previous, next, diagnostics);
         } else {
           diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
         }
       } else {
-        const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
+        const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched, current.clefs.get(staffNumber));
         if (next !== undefined) {
           list.push(next);
           eventCount += 1;

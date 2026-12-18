@@ -27,8 +27,10 @@ test("maps exact quarter timing to note-on and note-off seconds", () => {
 test("applies concert transposition and percussion channel routing", () => {
   const result = buildPlaybackEvents(score(note("n1"), { name: "Bb Clarinet", family: "woodwind", transposition: { chromaticSemitones: 2, diatonicSteps: 1 } }));
   assert.equal(result.events[0].midiNote, 62);
-  const drum = buildPlaybackEvents(score(note("d1"), { name: "Drums", family: "percussion" }));
+  const drumEvent = { ...note("d1"), pitch: { step: "F", alter: 0, octave: 4 } };
+  const drum = buildPlaybackEvents(score(drumEvent, { name: "Drums", family: "percussion" }));
   assert.equal(drum.events[0].channel, 9);
+  assert.equal(drum.events[0].midiNote, 36);
 });
 
 test("maps Notation Engine unpitched drum events to General MIDI drum keys", () => {
@@ -47,6 +49,69 @@ test("maps Notation Engine unpitched drum events to General MIDI drum keys", () 
     { type: "note-on", channel: 9, midiNote: 36 },
     { type: "note-off", channel: 9, midiNote: 36 },
   ]);
+});
+
+test("Writer drum notes use the written lane table instead of their pitch", () => {
+  const cases = [
+    ["kick", "F", 4, undefined, "down", 36],
+    ["snare", "C", 5, "normal", "up", 38],
+    ["closed-hat", "G", 5, "x", "up", 42],
+    ["open-hat", "G", 5, "x-open", "up", 46],
+    ["pedal-hat", "D", 4, "x", "down", 44],
+    ["low-tom", "A", 4, "normal", "down", 45],
+    ["crash", "A", 5, "x", "up", 49],
+    ["ride", "F", 5, "x", "up", 51],
+  ];
+  const events = cases.map(([id, step, octave, notehead, stem]) => ({
+    kind: "note", id, duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    pitch: { step, alter: 0, octave },
+    ...(notehead === undefined ? {} : { notehead }), stem,
+  }));
+  const drumScore = score(events[0], { name: "Drums", family: "percussion" });
+  drumScore.parts[0].staves[0].measures[0].voices[0].events = events;
+  const result = buildPlaybackEvents(drumScore);
+  const noteOns = result.events.filter(({ type }) => type === "note-on");
+  assert.deepEqual(noteOns.map(({ midiNote }) => midiNote).sort((left, right) => left - right), cases.map(([, , , , , key]) => key).sort((left, right) => left - right));
+  assert.equal(noteOns.some(({ midiNote }) => [65, 72, 79].includes(midiNote)), false);
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test("legacy drum notes prefer an explicit sounding key over the written lane", () => {
+  const explicit = {
+    kind: "note", id: "explicit", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    pitch: { step: "C", alter: 0, octave: 5 }, soundingPitch: { step: "F", alter: 1, octave: 2 }, notehead: "normal", stem: "up",
+  };
+  const result = buildPlaybackEvents(score(explicit, { name: "Drums", family: "percussion" }));
+  assert.equal(result.events.find(({ type }) => type === "note-on").midiNote, 42);
+});
+
+test("legacy drum notes outside the lane table are silent and diagnosed", () => {
+  const unsupported = {
+    kind: "note", id: "unsupported", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    pitch: { step: "C", alter: 0, octave: 3 }, stem: "down",
+  };
+  const result = buildPlaybackEvents(score(unsupported, { name: "Drums", family: "percussion" }));
+  assert.equal(result.events.length, 0);
+  assert.ok(result.diagnostics.some(({ code }) => code === "UNSUPPORTED_PERCUSSION_MAPPING"));
+});
+
+test("legacy unpitched drums without a declaration use the lane table", () => {
+  const hiHat = {
+    kind: "unpitched", id: "hh", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    displayStep: "G", displayOctave: 5, notehead: "x", stem: "up",
+  };
+  const result = buildPlaybackEvents(score(hiHat, { name: "Drums", family: "percussion" }));
+  assert.equal(result.events.find(({ type }) => type === "note-on").midiNote, 42);
+});
+
+test("legacy drum chords resolve every tone through its lane", () => {
+  const chord = {
+    kind: "chord", id: "chord", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    pitches: [{ step: "G", alter: 0, octave: 5 }, { step: "C", alter: 0, octave: 5 }],
+    pitchNoteheads: ["x", "normal"], stem: "up",
+  };
+  const result = buildPlaybackEvents(score(chord, { name: "Drums", family: "percussion" }));
+  assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote).sort((left, right) => left - right), [38, 42]);
 });
 
 test("does not guess an onset that the notation model did not provide", () => {

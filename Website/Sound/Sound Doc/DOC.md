@@ -71,6 +71,21 @@ fixtures remain on the adapter path.
 
 Verification: Sound Engine **26/26**, Notation Engine **118/118**.
 
+## 2026-12-06 — Writer drum notes play the drum lane
+
+A Writer/Notation Editor drum note used to reach the legacy adapter as a
+pitched `kind: "note"`, so its written display pitch became the MIDI key:
+snare C5 played 72 (Long Whistle), F4 played 65 (High Timbale), and G5 played
+79 (Open Cuica). The legacy path now calls the Notation Engine's
+`percussionKeyForNote()` for a percussion part. An explicit sounding key wins,
+then the written lane table (`drumKeyForPitch()`), and a lane miss is silent
+with `UNSUPPORTED_PERCUSSION_MAPPING`. The Sound Engine no longer owns a
+second display-to-key table, and unpitched events without a declaration use
+the same lane table.
+
+Verification: Sound Engine **76/76**, Notation Engine **549/549**. The
+published browser bundle is `sound-engine.js?v=bfd90942fe43`.
+
 ## 2026-12-08 — Hairpins and MIDI banks
 
 Sound Engine interpolates crescendo/diminuendo hairpins across the Notation

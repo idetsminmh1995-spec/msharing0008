@@ -13,7 +13,7 @@ import {
   SOUND_FONT_MODELS,
   SoundEngine,
   SpessaSynthBrowserBackend,
-} from "./sound-engine.js?v=8eb004f34951";
+} from "./sound-engine.js?v=bfd90942fe43";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=c1b3761a9753";
 import { WriterHistory } from "./writer-history.js?v=4d81ca8c29d3";
 import { toCanonicalScore, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
@@ -417,7 +417,11 @@ function clickedPitchFor(target) {
 }
 
 function clickedDrumDisplay(target, pitch) {
-  return pitch === null || !isPercussionPart(target.part) ? undefined : notationEngine.drumDisplayForPitch(pitch);
+  if (pitch === null || !isPercussionPart(target.part)) return undefined;
+  const display = notationEngine.drumDisplayForPitch(pitch);
+  if (display === undefined) return undefined;
+  const key = notationEngine.drumKeyForPitch(pitch, display.notehead, display.stem);
+  return key === undefined ? display : { ...display, key };
 }
 
 function insertionOnset(measure, ratio, eventDuration, events = []) {
@@ -899,6 +903,7 @@ function insertEvent(kind, selection) {
       pitch: { step, alter, octave: Number(octaveText) },
       ...(drum?.notehead === undefined ? {} : { notehead: drum.notehead }),
       ...(drum?.stem === undefined ? {} : { stem: drum.stem }),
+      ...(drum?.key === undefined ? {} : { soundingPitch: notationEngine.midiToPitch(drum.key) }),
     };
   const result = executeHistoryCommand({
     type: "insert-event",

@@ -86,6 +86,30 @@ be edited independently. Every written position resolves back to an instrument
 at the same staff position, and [`MAPPING.md`](MAPPING.md) must list the table
 exactly. Regenerate the document with `npm run mapping:update`.
 
+## Percussion playback audit
+
+`test/playback.test.mjs` checks that the sounding drum key and the drawn lane
+come from the same `DRUM_INSTRUMENTS` rows. A Writer-style score (written pitch
+only, no explicit sounding key) resolves kick 36, snare 38, closed hi-hat 42,
+open hi-hat 46, pedal hi-hat 44, the toms, crash 49 and ride 51. Every lane
+resolves back to its own key or alias target. A note outside the lane table is
+omitted with `UNSUPPORTED_PERCUSSION_MAPPING`, never sent as a pitched MIDI
+key. A MusicXML `<midi-unpitched>` key keeps priority over the written lane.
+
+## Instrument mapping and clef semantics
+
+`test/mapping.test.mjs` checks the mapping rules that are easy to get wrong:
+
+- a clef's 8/15 sign changes the glyph and the sounding pitch, not the written
+  staff position; key signatures ignore it;
+- MusicXML `<clef-octave-change>` becomes `soundingPitch` when no
+  `<transpose>` is present, and a percussion clef's `<line>` does not move a
+  drum lane;
+- a percussion staff draws no key signature and no accidental;
+- a real MIDI track name wins over its GM program, and the named profiles
+  carry the expected written-to-sounding interval;
+- MusicXML lower staves without a clef default to bass clef.
+
 ## Source oracle
 
 `test/source-oracle.test.mjs` compares the engine against the source file's own

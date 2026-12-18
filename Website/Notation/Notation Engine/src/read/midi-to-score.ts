@@ -124,9 +124,7 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
         const bank = atFirst?.program === effectiveProgram ? atFirst?.bank : undefined;
         const profile = percussion
           ? DRUM_PROFILE
-          : effectiveProgram === undefined
-            ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0)
-            : profileForMidiProgram(effectiveProgram);
+          : profileForInstrumentName(trackName) ?? (effectiveProgram === undefined ? profileForMidiProgram(0) : profileForMidiProgram(effectiveProgram));
         const genericName = trackName === undefined || /^Track \d+$/i.test(trackName);
         const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
         const programSuffix = programGroups.size > 1 ? ` · Prog ${(program ?? 0) + 1}` : "";

@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildPlaybackTimeline,
+  DRUM_INSTRUMENTS,
+  drumKeyForPitch,
   fraction,
   makeAttributes,
   makeBarline,
+  makeChord,
   makeClef,
   makeInstrument,
   makeKey,
@@ -19,6 +22,7 @@ import {
   makeTime,
   makeVoice,
   makeWrittenDuration,
+  readMusicXml,
 } from "../dist/index.js";
 
 const quarter = makeWrittenDuration(4);
@@ -99,13 +103,84 @@ test("fine and navigation controls stop or jump deterministically", () => {
   assert.equal(timeline.notes.length, 2);
 });
 
-test("percussion identity uses channel 9 and the sounding pitch", () => {
-  const measure = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })] });
+test("percussion identity uses channel 9 and the written drum lane", () => {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4) })] })] });
   const timeline = buildPlaybackTimeline(scoreWith([measure], { instrumentId: "instrument-drums", instrumentName: "Drums", percussion: true }));
   assert.equal(timeline.notes[0].percussion, true);
   assert.equal(timeline.notes[0].channel, 9);
-  assert.equal(timeline.notes[0].midiNote, 48);
+  assert.equal(timeline.notes[0].midiNote, 36);
   assert.equal(timeline.tracks[0].percussion, true);
+});
+
+function drumScore(events) {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events })] });
+  return scoreWith([measure], { instrumentId: "instrument-drums", instrumentName: "Drums", percussion: true });
+}
+
+test("Writer-style drum notes use the lane table, never their written pitch", () => {
+  const cases = [
+    ["kick", "F", 4, undefined, "down", 36],
+    ["snare", "C", 5, "normal", "up", 38],
+    ["closed-hat", "G", 5, "x", "up", 42],
+    ["open-hat", "G", 5, "x-open", "up", 46],
+    ["pedal-hat", "D", 4, "x", "down", 44],
+    ["low-floor-tom", "E", 4, "normal", "down", 41],
+    ["high-floor-tom", "G", 4, "normal", "down", 43],
+    ["low-tom", "A", 4, "normal", "down", 45],
+    ["low-mid-tom", "B", 4, "normal", "up", 47],
+    ["hi-mid-tom", "D", 5, "normal", "up", 48],
+    ["high-tom", "E", 5, "normal", "up", 50],
+    ["crash", "A", 5, "x", "up", 49],
+    ["ride", "F", 5, "x", "up", 51],
+  ];
+  const events = cases.map(([id, step, octave, notehead, stem]) => makeNote({
+    id, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch(step, 0, octave),
+    ...(notehead === undefined ? {} : { notehead }), stem,
+  }));
+  const timeline = buildPlaybackTimeline(drumScore(events));
+  for (const [id, , , , , expected] of cases) {
+    assert.equal(timeline.notes.find((note) => note.sourceId === id)?.midiNote, expected, `${id} resolved to the wrong drum key`);
+  }
+  assert.equal(timeline.notes.some((note) => [65, 72, 79].includes(note.midiNote)), false, "a whistle or cuica key leaked into a drum part");
+});
+
+test("Writer-style drum chords resolve each tone through its own lane", () => {
+  const chord = makeChord({
+    id: "c1", position: fraction(0, 4), writtenDuration: quarter,
+    pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+    toneNoteheads: ["x", "normal"], stem: "up",
+  });
+  const timeline = buildPlaybackTimeline(drumScore([chord]));
+  assert.deepEqual(timeline.notes.map((note) => note.midiNote), [42, 38]);
+});
+
+test("an explicit GM drum key in soundingPitch wins over the written lane", () => {
+  const note = makeNote({
+    id: "explicit", position: fraction(0, 4), writtenDuration: quarter,
+    pitch: makePitch("C", 0, 5), soundingPitch: makePitch("F", 1, 2), notehead: "normal",
+  });
+  const timeline = buildPlaybackTimeline(drumScore([note]));
+  assert.equal(timeline.notes[0].midiNote, 42);
+});
+
+test("a percussion note outside the lane table is diagnosed and stays silent", () => {
+  const note = makeNote({ id: "unsupported", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) });
+  const timeline = buildPlaybackTimeline(drumScore([note]));
+  assert.equal(timeline.notes.length, 0);
+  assert.ok(timeline.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_PERCUSSION_MAPPING"));
+});
+
+test("every GM drum lane resolves to its one key and display", () => {
+  for (const mapping of Object.values(DRUM_INSTRUMENTS)) {
+    const key = drumKeyForPitch({ step: mapping.step, octave: mapping.octave }, mapping.notehead, mapping.stem);
+    assert.equal(key, mapping.aliasOf ?? mapping.key, `GM ${mapping.key} did not resolve back to its lane`);
+  }
+});
+
+test("MusicXML midi-unpitched keeps its explicit GM drum key", () => {
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name><score-instrument id="P1-I38"><instrument-name>Acoustic Snare</instrument-name></score-instrument><midi-instrument id="P1-I38"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="P1-I38"/><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const timeline = buildPlaybackTimeline(readMusicXml(xml).score);
+  assert.equal(timeline.notes[0].midiNote, 38);
 });
 
 test("playback expansion is bounded and reports the limit", () => {

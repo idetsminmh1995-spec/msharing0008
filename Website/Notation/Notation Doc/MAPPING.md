@@ -1,4 +1,30 @@
-# Percussion mapping
+# Mapping
+
+## Instrument profiles and clefs
+
+`profileForInstrumentName()` and `profileForMidiProgram()` own the written
+clef and the written-to-sounding transposition. A real MIDI track name wins
+over its General MIDI program, so a `Bass Clarinet` track keeps the
+bass-clarinet transposition even when its program is a generic clarinet, and
+a `Cello` track keeps bass clef even when its program is a piano. Named
+profiles cover the common transposing families: guitar/bass/contrabass, the
+flute family, Eb/A/bass/contrabass clarinets, saxophones, C/D/Eb trumpets,
+cornet, flugelhorn, tenor horn, alto/bass trombone, horn, and celesta,
+glockenspiel, xylophone and tubular bells. GM 8/9/13/14 carry the same
+chromatic-percussion octave shifts.
+
+A clef's 8/15 sign is a sounding instruction. It changes `soundingPitch`, not
+the written staff position: written C4 under a G2 8vb clef stays at the
+normal treble C4 position and sounds C3. `staffY()` can apply the sign when a
+caller is converting a sounding pitch; layout passes the written basis, and
+key signatures ignore the sign entirely. MusicXML `<clef-octave-change>`
+becomes `soundingPitch` when the part has no `<transpose>`.
+
+A percussion clef has no pitch meaning. Its `<line>` places the glyph only;
+the GM lane table below decides every drum position. A percussion staff draws
+no key signature and no accidental, even when the file carries a non-zero key.
+
+## Percussion mapping
 
 The canonical General MIDI percussion map. Each row is one instrument with one
 fixed lane: a staff position, a notehead and a stem. The source table
@@ -16,6 +42,14 @@ distinguishable without a second x glyph.
 When a percussion note or chord tone arrives without a notehead or stem, the
 layout resolves both from the written step and octave in this table. A
 notehead or stem the file states still wins.
+
+Playback resolves the same event to one GM drum key through
+`percussionKeyForNote()`. An explicit sounding pitch that differs from the
+written pitch wins (MusicXML `<midi-unpitched>`, MIDI, Guitar Pro, or the
+editor's resolved key); otherwise the written position + notehead + stem goes
+through `drumKeyForPitch()`. If the lane table has no match, the note is silent
+and `UNSUPPORTED_PERCUSSION_MAPPING` is reported; a written display pitch is
+never sent as a pitched MIDI key.
 
 The kit positions in the first block follow the Percussive Arts Society /
 Weinberg convention and the common drum legend reproduced by Wikipedia:

@@ -1,4 +1,4 @@
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=8eb004f34951";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=bfd90942fe43";
 
 const runButton = document.querySelector("[data-run]");
 const copyButton = document.querySelector("[data-copy]");

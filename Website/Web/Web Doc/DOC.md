@@ -15,6 +15,24 @@ The Video Engine owns composition/export, while Web owns controls and workflow o
 
 Create Video now reads MusicXML through Notation Engine, builds playback events from the canonical score, and passes the same score to Sound Engine. The Web host no longer parses MusicXML for metadata or playback. Real-device audio measurements are still external; `device-audio-check.html` is the harness.
 
+## 2026-12-06 — Notation Editor drum notes play the drum lane
+
+A drum note written in Notation Lab used to reach playback as a pitched note,
+so its written display pitch became the MIDI key: snare C5 played 72 (Long
+Whistle), kick F4 played 65 (High Timbale), and hi-hat G5 played 79 (Open
+Cuica). The editor now resolves the GM drum key through
+`notationEngine.drumKeyForPitch()` and records it as `soundingPitch` on the
+inserted event; the Sound Engine uses the same key, and a percussion note with
+no lane is silent instead of pitched.
+
+Verification: `test-notation-open-browser.mjs` reads the saved draft and
+asserts snare C5 records D2 (key 38), kick F4 records C2 (key 36), and hi-hat
+G5 records F#2 (key 42). Sound Engine **76/76**, Notation Engine **549/549**.
+
+Browser cache keys: `notation-engine-public.js?v=77093010567e`,
+`sound-engine.js?v=bfd90942fe43`, `notation-editor.js?v=52a616412967`,
+`drum-studio.js?v=36745ddc9abc`, `device-audio-check.js?v=e815d4f271d4`.
+
 ## 2026-12-03 — Phase 1 compact Header Bar
 
 **Status:** Implemented for structure, compact styling, responsive layout, and accessibility. Product behavior remains open.  

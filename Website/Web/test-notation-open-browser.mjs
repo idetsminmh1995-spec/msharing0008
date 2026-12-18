@@ -386,7 +386,7 @@ try {
     const readLastEvent = () => evaluate(`(() => {
       const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
       const events = (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events);
-      return events.map((event) => ({ pitch: event.pitch, notehead: event.notehead, stem: event.stem })).at(-1);
+      return events.map((event) => ({ pitch: event.pitch, soundingPitch: event.soundingPitch, notehead: event.notehead, stem: event.stem })).at(-1);
     })()`);
     await evaluate(`document.querySelector('[data-editor-control="note-quarter"]').click()`);
     await new Promise((resolve) => setTimeout(resolve, 80));
@@ -401,11 +401,14 @@ try {
   assert.deepEqual(drumMapping.snare.pitch, { step: 'C', alter: 0, octave: 5 }, 'a click on the snare line must write C5');
   assert.equal(drumMapping.snare.stem, 'up', 'the snare must keep its drum stem direction');
   assert.equal(drumMapping.snare.notehead, undefined, 'the snare must use a normal notehead');
+  assert.deepEqual(drumMapping.snare.soundingPitch, { step: 'D', alter: 0, octave: 2 }, 'the snare must record GM drum key 38');
   assert.deepEqual(drumMapping.kick.pitch, { step: 'F', alter: 0, octave: 4 }, 'a click on the kick space must write F4');
   assert.equal(drumMapping.kick.stem, 'down', 'the kick must keep its drum stem direction');
+  assert.deepEqual(drumMapping.kick.soundingPitch, { step: 'C', alter: 0, octave: 2 }, 'the kick must record GM drum key 36');
   assert.deepEqual(drumMapping.hiHat.pitch, { step: 'G', alter: 0, octave: 5 }, 'a click above the staff must write G5');
   assert.equal(drumMapping.hiHat.notehead, 'x', 'the hi-hat must use its x notehead');
   assert.equal(drumMapping.hiHat.stem, 'up', 'the hi-hat must keep its drum stem direction');
+  assert.deepEqual(drumMapping.hiHat.soundingPitch, { step: 'F', alter: 1, octave: 2 }, 'the hi-hat must record GM drum key 42');
   const entryModes = await (async () => {
     await createScore('drums', 'drum-staff', 'Entry modes');
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

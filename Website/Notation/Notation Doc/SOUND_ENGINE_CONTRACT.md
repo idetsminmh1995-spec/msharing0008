@@ -52,8 +52,11 @@ interface PlaybackTimeline {
   direction-type marks and the sound-only `<sound dacapo="yes">` form feed the
   same timeline controls. An unknown target or a self-loop reports a
   diagnostic and stops rather than hanging.
-- Percussion is marked on the note and track, uses channel 9, and keeps the
-  sounding pitch converted to `midiNote`.
+- Percussion is marked on the note and track and uses channel 9. Its
+  `midiNote` is one GM drum key, never the written display pitch:
+  an explicit sounding pitch that differs from the written pitch wins, then
+  the written lane table (`drumKeyForPitch()`), and otherwise the note is
+  omitted with `UNSUPPORTED_PERCUSSION_MAPPING`.
 - Swing is a timing option, not a score edit: `swing.ratio` moves off-beat
   subdivisions and shortens them to the remaining pair. The default is
   straight. The Sound Engine forwards its own `swing` option to this timeline

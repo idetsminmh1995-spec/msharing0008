@@ -1,6 +1,6 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=8eb004f34951";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
 import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo } from "./video-encoder.js?v=2e9248399a25";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=784163d49c41";

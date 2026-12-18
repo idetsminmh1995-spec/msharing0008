@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **536/536** Engine
-tests; published browser bundle `notation-engine-public.js?v=a65d234cef0f`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **549/549** Engine
+tests; published browser bundle `notation-engine-public.js?v=77093010567e`.
 
 ## Responsibilities and boundary
 
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify       # typecheck + build + browser bundle + 536 tests
+npm run verify       # typecheck + build + browser bundle + 549 tests
 npm run release:check
 ```
 
@@ -89,6 +89,36 @@ the semantic/glyph/format/diagnostics audits described in
 
 ## Verified fixes
 
+- **Percussion playback uses the drum lane (2026-12-06).** A Writer/Notation
+  Editor drum note carries only its written display pitch, so playback used to
+  send that pitch as a MIDI key: snare C5 became 72 (Long Whistle), F4 became
+  65 (High Timbale), and G5 became 79 (Open Cuica). `percussionKeyForNote()`
+  now decides one GM drum key in this order: an explicit sounding pitch that
+  differs from the written pitch (MusicXML `<midi-unpitched>`, MIDI, Guitar
+  Pro, or the editor's own event), then the written position + notehead + stem
+  in `drumKeyForPitch()`, and otherwise no sound plus
+  `UNSUPPORTED_PERCUSSION_MAPPING`. The drawing lane table and the sounding
+  GM key table are the same `DRUM_INSTRUMENTS` rows, so a picture cannot drift
+  from its instrument. `playback.test.mjs` covers kick 36, snare 38, closed
+  hi-hat 42, open hi-hat 46, pedal hi-hat 44, the toms, crash 49 and ride 51,
+  and rejects 65/72/79. The Sound Engine's legacy Writer path uses the same
+  resolver, and the editor now records the resolved key on the inserted event.
+- **Instrument mapping and clef semantics (2026-12-06).** A clef's 8/15 sign
+  is a sounding instruction, not a written-position shift. MusicXML now turns
+  `<clef-octave-change>` into `soundingPitch` when the part has no
+  `<transpose>`, so a guitar G2 8vb clef draws written C4 at the normal treble
+  position while playback sounds C3. Key signatures ignore the 8/15 sign.
+  A percussion clef's `<line>` places the glyph only; it no longer moves the
+  GM drum lanes, and a percussion staff draws no key signature or accidentals.
+  A real MIDI track name now wins over its GM program, so `Bass Clarinet` with
+  program 71 gets the bass-clarinet transposition, `Cello` with program 0 gets
+  bass clef, and `Piccolo` with program 73 gets +12. Added named profiles for
+  bass/alto/contrabass flute, Eb/A/contrabass clarinet, C/D/Eb trumpet,
+  cornet, flugelhorn, tenor horn, alto trombone, celesta, glockenspiel,
+  xylophone and tubular bells, plus GM 8/9/13/14 chromatic-percussion
+  overrides. MusicXML lower staves without a clef default to bass clef.
+  `mapping.test.mjs` covers each rule; the four affected corpus hashes were
+  regenerated after the rendered pages were checked.
 - **MuseScore navigation, instrument changes and cross-staff beams
   (2026-12-06).** `<Marker>` labels (segno/coda/fine) and `<Jump>` text
   (D.C./D.S./To Coda/Fine) become `NavigationControl`s; D.S. and To Coda are
@@ -234,7 +264,7 @@ documented in [`AUDITS.md`](AUDITS.md): model-to-layout semantics, glyph/mark
 coverage, reader format fidelity, the diagnostics catalogue, and the
 percussion mapping. Each runs over the whole 31-file corpus, and the
 diagnostics suite also regenerates and verifies
-[`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 127 emitted codes. Regenerate the
+[`DIAGNOSTICS.md`](DIAGNOSTICS.md) against 128 emitted codes. Regenerate the
 catalogue with `npm run diagnostics:update` after adding or removing a
 diagnostic.
 

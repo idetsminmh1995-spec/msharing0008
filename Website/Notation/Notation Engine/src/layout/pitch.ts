@@ -12,9 +12,16 @@ export function diatonicIndex(value: Pitch): number {
 function clefBottomDiatonic(clef: Clef | undefined): number {
   const sign = clef?.sign ?? "G";
   const statedLine = clef?.line;
-  const line = statedLine !== undefined && statedLine > 0 ? statedLine : (sign === "F" ? 4 : sign === "C" ? 3 : 2);
+  // A percussion clef has no pitch meaning; its line only places the glyph.
+  const line = sign === "percussion" ? 2 : statedLine !== undefined && statedLine > 0 ? statedLine : (sign === "F" ? 4 : sign === "C" ? 3 : 2);
   const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
   return reference - 2 * (line - 1) + 7 * (clef?.octaveChange ?? 0);
+}
+
+/** A written position ignores the clef's 8/15 sign; only the sounding pitch uses it. */
+function clefForWrittenPosition(clef: Clef | undefined): Clef | undefined {
+  if (clef?.octaveChange === undefined || clef.octaveChange === 0) return clef;
+  return { sign: clef.sign, ...(clef.line === undefined ? {} : { line: clef.line }) };
 }
 
 /** Vertical staff position in staff spaces above the bottom line. */
@@ -33,7 +40,7 @@ const PITCH_STEPS: readonly PitchStep[] = ["C", "D", "E", "F", "G", "A", "B"];
 export function pitchAtStaffY(y: number, clef: Clef | undefined, staffTop: number, staffHeight: number, fifths = 0): Pitch {
   const lineSpacing = staffHeight > 0 ? staffHeight / 4 : 1;
   const steps = Math.round(((staffTop + 4 * lineSpacing - y) / lineSpacing) * 2);
-  const diatonic = clefBottomDiatonic(clef) + steps;
+  const diatonic = clefBottomDiatonic(clefForWrittenPosition(clef)) + steps;
   const octave = Math.floor(diatonic / 7);
   const step = PITCH_STEPS[((diatonic % 7) + 7) % 7]!;
   return { step, alter: keyAlterForStep(step, fifths), octave };
@@ -78,23 +85,27 @@ function keySignatureOrder(fifths: number): readonly PitchStep[] {
 }
 
 export function keySignatureGlyphs(fifths: number, clef: Clef | undefined): readonly KeySignatureGlyph[] {
+  if (clef?.sign === "percussion" || clef?.sign === "none") return [];
   const count = Math.min(7, Math.abs(fifths));
   const order = keySignatureOrder(fifths);
   const glyphName = fifths >= 0 ? "accidentalSharp" : "accidentalFlat";
   const sign = clef?.sign ?? "G";
   const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
-  return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+  const positionClef = clefForWrittenPosition(clef);
+  return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, positionClef) }));
 }
 
 /** Natural signs needed to cancel accidentals removed by a key-signature change. */
 export function keySignatureCancellationGlyphs(previousFifths: number, nextFifths: number, clef: Clef | undefined): readonly KeySignatureGlyph[] {
+  if (clef?.sign === "percussion" || clef?.sign === "none") return [];
   const count = Math.min(7, Math.abs(previousFifths));
   const previous = keySignatureOrder(previousFifths).slice(0, count);
   const sign = clef?.sign ?? "G";
   const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
+  const positionClef = clefForWrittenPosition(clef);
   return previous
     .filter((step) => keyAlterForStep(step, previousFifths) !== keyAlterForStep(step, nextFifths))
-    .map((step) => ({ glyphName: "accidentalNatural" as const, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+    .map((step) => ({ glyphName: "accidentalNatural" as const, staffStep: staffStep({ step, alter: 0, octave }, positionClef) }));
 }
 
 export function accidentalGlyph(alter: number): string | undefined {

@@ -16344,6 +16344,7 @@ var MSharingNotationEngine = (() => {
     noteheadGlyphFor: () => noteheadGlyphFor,
     parseEndingNumbers: () => parseEndingNumbers,
     parseXml: () => parseXml,
+    percussionKeyForNote: () => percussionKeyForNote,
     pitch: () => pitch,
     pitchAtStaffY: () => pitchAtStaffY,
     pitchName: () => pitchName,
@@ -17217,9 +17218,13 @@ var MSharingNotationEngine = (() => {
   function clefBottomDiatonic(clef) {
     const sign = clef?.sign ?? "G";
     const statedLine = clef?.line;
-    const line2 = statedLine !== void 0 && statedLine > 0 ? statedLine : sign === "F" ? 4 : sign === "C" ? 3 : 2;
+    const line2 = sign === "percussion" ? 2 : statedLine !== void 0 && statedLine > 0 ? statedLine : sign === "F" ? 4 : sign === "C" ? 3 : 2;
     const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
     return reference - 2 * (line2 - 1) + 7 * (clef?.octaveChange ?? 0);
+  }
+  function clefForWrittenPosition(clef) {
+    if (clef?.octaveChange === void 0 || clef.octaveChange === 0) return clef;
+    return { sign: clef.sign, ...clef.line === void 0 ? {} : { line: clef.line } };
   }
   function staffStep(value, clef) {
     return (diatonicIndex(value) - clefBottomDiatonic(clef)) * 0.5;
@@ -17232,7 +17237,7 @@ var MSharingNotationEngine = (() => {
   function pitchAtStaffY(y, clef, staffTop, staffHeight, fifths = 0) {
     const lineSpacing = staffHeight > 0 ? staffHeight / 4 : 1;
     const steps = Math.round((staffTop + 4 * lineSpacing - y) / lineSpacing * 2);
-    const diatonic = clefBottomDiatonic(clef) + steps;
+    const diatonic = clefBottomDiatonic(clefForWrittenPosition(clef)) + steps;
     const octave = Math.floor(diatonic / 7);
     const step = PITCH_STEPS[(diatonic % 7 + 7) % 7];
     return { step, alter: keyAlterForStep(step, fifths), octave };
@@ -17271,19 +17276,23 @@ var MSharingNotationEngine = (() => {
     return fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
   }
   function keySignatureGlyphs(fifths, clef) {
+    if (clef?.sign === "percussion" || clef?.sign === "none") return [];
     const count = Math.min(7, Math.abs(fifths));
     const order = keySignatureOrder(fifths);
     const glyphName = fifths >= 0 ? "accidentalSharp" : "accidentalFlat";
     const sign = clef?.sign ?? "G";
     const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
-    return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+    const positionClef = clefForWrittenPosition(clef);
+    return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, positionClef) }));
   }
   function keySignatureCancellationGlyphs(previousFifths, nextFifths, clef) {
+    if (clef?.sign === "percussion" || clef?.sign === "none") return [];
     const count = Math.min(7, Math.abs(previousFifths));
     const previous = keySignatureOrder(previousFifths).slice(0, count);
     const sign = clef?.sign ?? "G";
     const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
-    return previous.filter((step) => keyAlterForStep(step, previousFifths) !== keyAlterForStep(step, nextFifths)).map((step) => ({ glyphName: "accidentalNatural", staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+    const positionClef = clefForWrittenPosition(clef);
+    return previous.filter((step) => keyAlterForStep(step, previousFifths) !== keyAlterForStep(step, nextFifths)).map((step) => ({ glyphName: "accidentalNatural", staffStep: staffStep({ step, alter: 0, octave }, positionClef) }));
   }
   function accidentalGlyph(alter) {
     switch (alter) {
@@ -17602,20 +17611,36 @@ var MSharingNotationEngine = (() => {
   function drumInstrumentFor(note) {
     return DRUM_INSTRUMENTS[note];
   }
-  function drumDisplayForPitch(pitch2, notehead) {
-    const key = drumKeyForPitch(pitch2, notehead);
+  function drumDisplayForPitch(pitch2, notehead, stem) {
+    const key = drumKeyForPitch(pitch2, notehead, stem) ?? (notehead === void 0 ? void 0 : drumKeyForPitch(pitch2));
     return key === void 0 ? void 0 : DRUM_DISPLAY[key];
   }
-  function drumKeyForPitch(pitch2, notehead) {
+  function drumKeyForPitch(pitch2, notehead, stem) {
     const preferred = notehead === void 0 ? DRUM_KEY_PREFERENCE[`${pitch2.step}${pitch2.octave}`] : void 0;
     if (preferred !== void 0) return preferred;
     const entries = Object.values(DRUM_INSTRUMENTS).filter((value) => value.step === pitch2.step && value.octave === pitch2.octave);
+    if (notehead !== void 0) {
+      const exact = entries.filter((value) => value.notehead === notehead);
+      if (exact.length === 0) return void 0;
+      const withStem2 = stem === void 0 ? exact : exact.filter((value) => value.stem === stem);
+      return (withStem2[0] ?? exact[0])?.key;
+    }
     const gm1 = entries.filter((value) => value.key >= 35 && value.key <= 81);
     const candidates = gm1.length > 0 ? gm1 : entries;
-    const stated = notehead === "normal" ? "normal" : notehead;
-    const exact = notehead === void 0 ? void 0 : entries.find((value) => value.notehead === stated);
-    const match = exact ?? candidates.find((value) => value.notehead !== "normal") ?? candidates[0];
+    const withStem = stem === void 0 ? candidates : candidates.filter((value) => value.stem === stem);
+    const usable = withStem.length > 0 ? withStem : candidates;
+    const match = usable.find((value) => value.notehead !== "normal") ?? usable[0];
     return match === void 0 ? void 0 : match.key;
+  }
+  function percussionKeyForNote(input) {
+    if (input.soundingPitch !== void 0) {
+      const explicit = pitchToMidi(input.soundingPitch);
+      if (explicit !== pitchToMidi(input.pitch) && DRUM_INSTRUMENTS[explicit] !== void 0) {
+        return { key: explicit, source: "explicit" };
+      }
+    }
+    const lane = drumKeyForPitch(input.pitch, input.notehead, input.stem);
+    return lane === void 0 ? void 0 : { key: lane, source: "lane" };
   }
   function drumDisplayKey(note, mode = "gm") {
     const value = drumDisplayFor(note, mode);
@@ -18519,7 +18544,7 @@ var MSharingNotationEngine = (() => {
               symbolX += metrics(glyphName).advanceWidth + 0.5;
             }
           }
-          if (keyChanged && key !== void 0 && entry.display !== "tab") {
+          if (keyChanged && key !== void 0 && entry.display !== "tab" && clef?.sign !== "percussion" && clef?.sign !== "none") {
             if (previousKey !== void 0) {
               for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
                 const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;
@@ -19032,7 +19057,7 @@ var MSharingNotationEngine = (() => {
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 dots.push({ glyphName: "augmentationDot", x: x2 + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0].y });
               }
-              const accidentalTones = display2 === "slash" || display2 === "numbered" ? [] : event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
+              const accidentalTones = display2 === "slash" || display2 === "numbered" || eventClef?.sign === "percussion" || eventClef?.sign === "none" ? [] : event.kind === "note" ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
               const accidentals = [];
               const accidentalColumns = [];
               const accidentalY = (tone) => staffY(tone.pitch, clefForPitchBasis(eventClef, tone.pitch, tone.soundingPitch), staffTop, staffHeight);
@@ -20975,11 +21000,22 @@ var MSharingNotationEngine = (() => {
     { pattern: /\b(violin|fiddle)\b/i, profile: { id: "strings.violin", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(viola)\b/i, profile: { id: "strings.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
-    { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(contrabass|double bass|upright bass)\b(?!\s+(flute|clarinet|sax|saxophone|trombone|recorder))/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(bass guitar|electric bass|acoustic bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble8vb, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(celesta)\b/i, profile: { id: "percussion.celesta", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
+    { pattern: /\b(glockenspiel)\b/i, profile: { id: "percussion.glockenspiel", family: "percussion", clef: treble, transposeChromatic: 24, transposeDiatonic: 14 } },
+    { pattern: /\b(xylophone)\b/i, profile: { id: "percussion.xylophone", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
+    { pattern: /\b(tubular bells|chimes)\b/i, profile: { id: "percussion.tubular-bells", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
     { pattern: /\b(piccolo)\b/i, profile: { id: "woodwind.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
+    { pattern: /\b(contrabass flute)\b/i, profile: { id: "woodwind.contrabass-flute", family: "woodwind", clef: treble, transposeChromatic: -24, transposeDiatonic: -14 } },
+    { pattern: /\b(bass flute)\b/i, profile: { id: "woodwind.bass-flute", family: "woodwind", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(alto flute)\b/i, profile: { id: "woodwind.alto-flute", family: "woodwind", clef: treble, transposeChromatic: -5, transposeDiatonic: -3 } },
+    { pattern: /\b(contrabass clarinet)\b/i, profile: { id: "woodwind.contrabass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -26, transposeDiatonic: -15 } },
+    { pattern: /\b(e[- ]?flat|eb)\s+clarinet\b/i, profile: { id: "woodwind.eb-clarinet", family: "woodwind", clef: treble, transposeChromatic: 3, transposeDiatonic: 2 } },
+    { pattern: /\bclarinet\s+in\s+(e[- ]?flat|eb)\b/i, profile: { id: "woodwind.eb-clarinet", family: "woodwind", clef: treble, transposeChromatic: 3, transposeDiatonic: 2 } },
+    { pattern: /\bclarinet\s+in\s+a\b/i, profile: { id: "woodwind.a-clarinet", family: "woodwind", clef: treble, transposeChromatic: -3, transposeDiatonic: -2 } },
     { pattern: /\b(bass clarinet)\b/i, profile: { id: "woodwind.bass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
     { pattern: /\b(clarinet)\b/i, profile: { id: "woodwind.clarinet", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
     { pattern: /\b(soprano sax|soprano saxophone)\b/i, profile: { id: "woodwind.soprano-sax", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
@@ -20993,7 +21029,14 @@ var MSharingNotationEngine = (() => {
     { pattern: /\b(contrabassoon)\b/i, profile: { id: "woodwind.contrabassoon", family: "woodwind", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(bassoon)\b/i, profile: { id: "woodwind.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(oboe)\b/i, profile: { id: "woodwind.oboe", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(alto trombone)\b/i, profile: { id: "brass.alto-trombone", family: "brass", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(bass trombone)\b/i, profile: { id: "brass.bass-trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\btrumpet\s+in\s+c\b/i, profile: { id: "brass.c-trumpet", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\btrumpet\s+in\s+d\b/i, profile: { id: "brass.d-trumpet", family: "brass", clef: treble, transposeChromatic: 2, transposeDiatonic: 1 } },
+    { pattern: /\btrumpet\s+in\s+(e[- ]?flat|eb)\b/i, profile: { id: "brass.eb-trumpet", family: "brass", clef: treble, transposeChromatic: 3, transposeDiatonic: 2 } },
+    { pattern: /\b(soprano cornet)\b/i, profile: { id: "brass.soprano-cornet", family: "brass", clef: treble, transposeChromatic: 3, transposeDiatonic: 2 } },
+    { pattern: /\b(cornet|flugelhorn)\b/i, profile: { id: "brass.cornet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+    { pattern: /\b(tenor horn)\b/i, profile: { id: "brass.tenor-horn", family: "brass", clef: treble, transposeChromatic: -9, transposeDiatonic: -5 } },
     { pattern: /\b(trumpet)\b/i, profile: { id: "brass.trumpet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
     { pattern: /\b(trombone)\b/i, profile: { id: "brass.trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(tuba)\b/i, profile: { id: "brass.tuba", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
@@ -21008,6 +21051,10 @@ var MSharingNotationEngine = (() => {
     return { ...profile, name };
   }
   var PROGRAM_OVERRIDES = {
+    8: { id: "gm.celesta", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 },
+    9: { id: "gm.glockenspiel", family: "percussion", clef: treble, transposeChromatic: 24, transposeDiatonic: 14 },
+    13: { id: "gm.xylophone", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 },
+    14: { id: "gm.tubular-bells", family: "percussion", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 },
     40: { id: "gm.violin", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 },
     41: { id: "gm.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 },
     42: { id: "gm.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
@@ -25562,7 +25609,7 @@ var MSharingNotationEngine = (() => {
   function eventId(partId, staffNumber, measureIndex, voice, eventIndex) {
     return `${partId}-s${staffNumber}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
   }
-  function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument) {
+  function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument, clef) {
     const isRest = child(note, "rest") !== void 0;
     const restDisplayPitch = isRest ? parseRestDisplayPitch(note, diagnostics) : void 0;
     const graceElement = child(note, "grace");
@@ -25593,6 +25640,12 @@ var MSharingNotationEngine = (() => {
         soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
       } catch {
         diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
+      }
+    } else if (child(note, "unpitched") === void 0 && clef?.octaveChange !== void 0 && clef.octaveChange !== 0) {
+      try {
+        soundingPitch = transposePitch(parsedPitch, clef.octaveChange * 12, clef.octaveChange * 7);
+      } catch {
+        diagnostics.push({ code: "INVALID_CLEF_OCTAVE", severity: "warning", message: "MusicXML clef octave change is outside the supported pitch range" });
       }
     }
     const tie = parseTie3(note);
@@ -25973,10 +26026,14 @@ var MSharingNotationEngine = (() => {
     const percussion = info.percussion === true || measureElements.some((measure) => children(measure, "note").some((note) => child(note, "unpitched") !== void 0));
     const namedProfile = profileForInstrumentName(info.name) ?? (info.midiProgram === void 0 ? void 0 : profileForMidiProgram(info.midiProgram - 1));
     const defaultClef = namedProfile?.clef ?? makeClef("G", 2);
+    const defaultClefs = /* @__PURE__ */ new Map([[1, percussion ? makeClef("percussion") : defaultClef]]);
+    for (let staffNumber = 2; staffNumber <= staffCount; staffNumber += 1) {
+      defaultClefs.set(staffNumber, percussion ? makeClef("percussion") : makeClef("F", 4));
+    }
     const current = {
       divisions: 1,
       staves: staffCount,
-      clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)]] : []]),
+      clefs: defaultClefs,
       keys: /* @__PURE__ */ new Map([[1, makeKey(0)]]),
       times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]]),
       transposes: /* @__PURE__ */ new Map(),
@@ -26065,13 +26122,13 @@ var MSharingNotationEngine = (() => {
         if (isChord) {
           const previous = list[list.length - 1];
           if (previous !== void 0) {
-            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
+            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched, current.clefs.get(staffNumber));
             if (next !== void 0) list[list.length - 1] = addChordTone(previous, next, diagnostics);
           } else {
             diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
           }
         } else {
-          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber), info.midiUnpitched, current.clefs.get(staffNumber));
           if (next !== void 0) {
             list.push(next);
             eventCount += 1;
@@ -26495,7 +26552,7 @@ var MSharingNotationEngine = (() => {
           const atFirst = percussion ? void 0 : programStateAt(midi, trackIndex, channel, firstTick);
           const effectiveProgram = program ?? atFirst?.program;
           const bank = atFirst?.program === effectiveProgram ? atFirst?.bank : void 0;
-          const profile = percussion ? DRUM_PROFILE : effectiveProgram === void 0 ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0) : profileForMidiProgram(effectiveProgram);
+          const profile = percussion ? DRUM_PROFILE : profileForInstrumentName(trackName) ?? (effectiveProgram === void 0 ? profileForMidiProgram(0) : profileForMidiProgram(effectiveProgram));
           const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
           const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
           const programSuffix = programGroups.size > 1 ? ` \xB7 Prog ${(program ?? 0) + 1}` : "";
@@ -27049,10 +27106,6 @@ var MSharingNotationEngine = (() => {
     if (steps >= maxMeasures) diagnostics.push({ code: "PLAYBACK_LIMIT_REACHED", severity: "warning", message: `Playback expansion stopped after ${maxMeasures} measures` });
     return result;
   }
-  function midiNoteOf(pitch2) {
-    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    return (pitch2.octave + 1) * 12 + (semitones[pitch2.step] ?? 0) + pitch2.alter;
-  }
   function shiftPitchOctaves(pitch2, octaves) {
     return octaves === 0 ? pitch2 : { ...pitch2, octave: pitch2.octave + octaves };
   }
@@ -27093,7 +27146,7 @@ var MSharingNotationEngine = (() => {
       ...input.velocityExplicit === true ? { velocityExplicit: true } : {},
       channel: input.channel,
       percussion: input.percussion,
-      midiNote: midiNoteOf(input.soundingPitch),
+      midiNote: input.midiNote,
       ...input.instrumentId === void 0 ? {} : { instrumentId: input.instrumentId },
       ...input.tieStart ? { tieGroup: key } : {}
     };
@@ -27253,6 +27306,12 @@ var MSharingNotationEngine = (() => {
               const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
               const activeInstrument = activeInstrumentAt(event.position);
               if (event.kind === "note") {
+                const soundingPitch = shiftPitchOctaves(event.soundingPitch, shiftAt(event.position));
+                const percussionKey = percussion ? percussionKeyForNote({ pitch: event.pitch, soundingPitch, ...event.notehead === void 0 ? {} : { notehead: event.notehead }, ...event.stem === void 0 ? {} : { stem: event.stem } }) : void 0;
+                if (percussion && percussionKey === void 0) {
+                  diagnostics.push({ code: "UNSUPPORTED_PERCUSSION_MAPPING", severity: "warning", message: `Percussion event ${event.id} has no GM drum lane for ${event.pitch.step}${event.pitch.octave}` });
+                  continue;
+                }
                 addNote(notes, openTies, {
                   sourceId: event.id,
                   partId: part.id,
@@ -27262,7 +27321,8 @@ var MSharingNotationEngine = (() => {
                   measureNumber: staffMeasure.number,
                   occurrence: occurrence.occurrence,
                   pitch: event.pitch,
-                  soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
+                  soundingPitch,
+                  midiNote: percussion ? percussionKey.key : pitchToMidi(soundingPitch),
                   startTick: swung.startTick,
                   durationTicks: articulatedDuration,
                   velocity: articulatedVelocity,
@@ -27277,6 +27337,12 @@ var MSharingNotationEngine = (() => {
                 continue;
               }
               for (const [toneIndex, tone] of event.tones.entries()) {
+                const soundingPitch = shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position));
+                const percussionKey = percussion ? percussionKeyForNote({ pitch: tone.pitch, soundingPitch, ...tone.notehead === void 0 ? {} : { notehead: tone.notehead }, ...event.stem === void 0 ? {} : { stem: event.stem } }) : void 0;
+                if (percussion && percussionKey === void 0) {
+                  diagnostics.push({ code: "UNSUPPORTED_PERCUSSION_MAPPING", severity: "warning", message: `Percussion event ${event.id} tone ${toneIndex + 1} has no GM drum lane for ${tone.pitch.step}${tone.pitch.octave}` });
+                  continue;
+                }
                 addNote(notes, openTies, {
                   sourceId: `${event.id}-tone-${toneIndex + 1}`,
                   partId: part.id,
@@ -27286,7 +27352,8 @@ var MSharingNotationEngine = (() => {
                   measureNumber: staffMeasure.number,
                   occurrence: occurrence.occurrence,
                   pitch: tone.pitch,
-                  soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
+                  soundingPitch,
+                  midiNote: percussion ? percussionKey.key : pitchToMidi(soundingPitch),
                   startTick: swung.startTick,
                   durationTicks: articulatedDuration,
                   velocity: articulatedVelocity,

@@ -1,4 +1,4 @@
-import { buildPlaybackTimeline, GM_PROGRAM_NAMES, } from "m-sharing-notation-engine";
+import { buildPlaybackTimeline, drumKeyForPitch, GM_PROGRAM_NAMES, percussionKeyForNote, } from "m-sharing-notation-engine";
 export const SOUND_ENGINE_VERSION = "0.1.0";
 export const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
 export const SOUND_ENGINE_MANIFEST_URL = `${R2_PUBLIC_BASE}/SoundEngine/manifest.json`;
@@ -269,15 +269,7 @@ const PERCUSSION_MIDI_ALIASES = [
     ["triangle", 81],
 ];
 const PERCUSSION_MIDI_BY_NAME = [...PERCUSSION_MIDI_ALIASES].sort((left, right) => right[0].length - left[0].length);
-const PERCUSSION_MIDI_BY_DISPLAY = {
-    F4: 36,
-    C5: 38,
-    G5: 42,
-    A5: 46,
-    F5: 49,
-    D5: 51,
-};
-function percussionMidiNote(event, part) {
+function percussionMidiNote(event, part, index = 0) {
     const declaration = part.instrumentDeclarations?.find((item) => item.id === event.instrumentId);
     const name = declaration?.name?.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
     if (name !== undefined) {
@@ -285,7 +277,23 @@ function percussionMidiNote(event, part) {
         if (match !== undefined)
             return match[1];
     }
-    return PERCUSSION_MIDI_BY_DISPLAY[`${event.displayStep}${event.displayOctave}`];
+    const pitch = event.kind === "chord" ? event.pitches?.[index] : event.pitch;
+    const soundingPitch = event.kind === "chord" ? event.pitchSounding?.[index] : event.soundingPitch;
+    const notehead = event.kind === "chord" ? event.pitchNoteheads?.[index] ?? event.notehead : event.notehead;
+    if (pitch !== undefined) {
+        const resolution = percussionKeyForNote({
+            pitch,
+            ...(soundingPitch === undefined ? {} : { soundingPitch }),
+            ...(notehead === undefined ? {} : { notehead }),
+            ...(event.stem === undefined ? {} : { stem: event.stem }),
+        });
+        if (resolution !== undefined)
+            return resolution.key;
+    }
+    if (event.displayStep !== undefined && event.displayOctave !== undefined) {
+        return drumKeyForPitch({ step: event.displayStep, octave: event.displayOctave }, event.notehead, event.stem);
+    }
+    return undefined;
 }
 function eventTies(event, index) {
     if (event.kind === "note") {
@@ -950,9 +958,9 @@ function legacyBuildPlaybackEvents(score, options = {}) {
                         const pitches = event.kind === "unpitched" ? [undefined] : eventPitches(event);
                         for (const [index, pitch] of pitches.entries()) {
                             const tie = eventTies(event, index);
-                            const midiNote = event.kind === "unpitched" ? percussionMidiNote(event, part) : pitchToMidi(pitch, transposition);
+                            const midiNote = isPercussion || event.kind === "unpitched" ? percussionMidiNote(event, part, index) : pitchToMidi(pitch, transposition);
                             if (midiNote === undefined) {
-                                diagnostics.push({ severity: "warning", code: "UNSUPPORTED_PERCUSSION_MAPPING", message: `Unpitched event ${event.id} has no deterministic General MIDI drum-key mapping`, partId: part.id, eventId: event.id });
+                                diagnostics.push({ severity: "warning", code: "UNSUPPORTED_PERCUSSION_MAPPING", message: `Percussion event ${event.id} has no deterministic General MIDI drum-key mapping`, partId: part.id, eventId: event.id });
                                 continue;
                             }
                             if (!tie.tieStop)

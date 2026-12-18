@@ -37,6 +37,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `INVALID_CHORD` | error | `src/validate.ts` | 2 |
 | `INVALID_CHORD_FRAME` | error | `src/validate.ts` | 9 |
 | `INVALID_CHORD_SYMBOL` | error | `src/validate.ts` | 2 |
+| `INVALID_CLEF_OCTAVE` | warning | `src/read/musicxml.ts` | 1 |
 | `INVALID_EVENT` | error | `src/validate.ts` | 1 |
 | `INVALID_FRACTION` | error | `src/validate.ts` | 1 |
 | `INVALID_GPX_ZIP` | error | `src/read/guitarpro.ts` | 1 |
@@ -120,6 +121,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `UNSUPPORTED_MUSICXML_ROOT` | error | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_NOTATION` | info | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_NOTEHEAD` | warning | `src/read/musicxml.ts` | 1 |
+| `UNSUPPORTED_PERCUSSION_MAPPING` | warning | `src/playback/timeline.ts` | 2 |
 | `UNSUPPORTED_SCHEMA_VERSION` | error | `src/validate.ts` | 1 |
 | `VOICE_OVERLAP` | error | `src/validate.ts` | 1 |
 | `XML_DTD_FORBIDDEN` | error | `src/read/guitarpro.ts` | 1 |

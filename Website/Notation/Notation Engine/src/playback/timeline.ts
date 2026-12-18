@@ -1,7 +1,8 @@
 import { compareFractions, fraction, type Fraction } from "../fraction.js";
 import type { Diagnostic, Measure, Part, ScoreDocument, ScoreEvent, Tempo } from "../model.js";
-import type { Pitch } from "../pitch.js";
+import { pitchToMidi, type Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
+import { percussionKeyForNote } from "../mapping/drums.js";
 import { dynamicVelocity } from "./dynamics.js";
 import type {
   KeySignatureEvent, PlaybackInstrumentChange, PlaybackJump, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTechniqueEvent, PlaybackTimeline, PlaybackTrack,
@@ -187,11 +188,6 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
   return result;
 }
 
-function midiNoteOf(pitch: { step: string; alter: number; octave: number }): number {
-  const semitones: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-  return (pitch.octave + 1) * 12 + (semitones[pitch.step] ?? 0) + pitch.alter;
-}
-
 function shiftPitchOctaves(pitch: Pitch, octaves: number): Pitch {
   return octaves === 0 ? pitch : { ...pitch, octave: pitch.octave + octaves };
 }
@@ -209,7 +205,7 @@ function addNote(
   openTies: Map<string, PlaybackNote>,
   input: {
     sourceId: string; partId: string; staffNumber: number; voiceNumber: number; measureIndex: number; measureNumber: string;
-    occurrence: number; pitch: PlaybackNote["pitch"]; soundingPitch: PlaybackNote["soundingPitch"]; startTick: number; durationTicks: number;
+    occurrence: number; pitch: PlaybackNote["pitch"]; soundingPitch: PlaybackNote["soundingPitch"]; midiNote: number; startTick: number; durationTicks: number;
     velocity: number; velocityExplicit?: boolean; percussion: boolean; channel: number; tieStart: boolean; tieStop: boolean; instrumentId?: string;
   },
   diagnostics: Diagnostic[],
@@ -231,7 +227,7 @@ function addNote(
     voiceNumber: input.voiceNumber, measureIndex: input.measureIndex, measureNumber: input.measureNumber, occurrence: input.occurrence,
     pitch: input.pitch, soundingPitch: input.soundingPitch, startTick: input.startTick, durationTicks: input.durationTicks,
     endTick: input.startTick + input.durationTicks, velocity: input.velocity, ...(input.velocityExplicit === true ? { velocityExplicit: true } : {}), channel: input.channel,
-    percussion: input.percussion, midiNote: midiNoteOf(input.soundingPitch),
+    percussion: input.percussion, midiNote: input.midiNote,
     ...(input.instrumentId === undefined ? {} : { instrumentId: input.instrumentId }),
     ...(input.tieStart ? { tieGroup: key } : {}),
   };
@@ -404,20 +400,32 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
             const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
             const activeInstrument = activeInstrumentAt(event.position);
             if (event.kind === "note") {
+              const soundingPitch = shiftPitchOctaves(event.soundingPitch, shiftAt(event.position));
+              const percussionKey = percussion ? percussionKeyForNote({ pitch: event.pitch, soundingPitch, ...(event.notehead === undefined ? {} : { notehead: event.notehead }), ...(event.stem === undefined ? {} : { stem: event.stem }) }) : undefined;
+              if (percussion && percussionKey === undefined) {
+                diagnostics.push({ code: "UNSUPPORTED_PERCUSSION_MAPPING", severity: "warning", message: `Percussion event ${event.id} has no GM drum lane for ${event.pitch.step}${event.pitch.octave}` });
+                continue;
+              }
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
+                pitch: event.pitch, soundingPitch, midiNote: percussion ? percussionKey!.key : pitchToMidi(soundingPitch), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               addTechniqueEvents(event, event.id, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, event.string, event.fret);
               continue;
             }
             for (const [toneIndex, tone] of event.tones.entries()) {
+              const soundingPitch = shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position));
+              const percussionKey = percussion ? percussionKeyForNote({ pitch: tone.pitch, soundingPitch, ...(tone.notehead === undefined ? {} : { notehead: tone.notehead }), ...(event.stem === undefined ? {} : { stem: event.stem }) }) : undefined;
+              if (percussion && percussionKey === undefined) {
+                diagnostics.push({ code: "UNSUPPORTED_PERCUSSION_MAPPING", severity: "warning", message: `Percussion event ${event.id} tone ${toneIndex + 1} has no GM drum lane for ${tone.pitch.step}${tone.pitch.octave}` });
+                continue;
+              }
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
+                pitch: tone.pitch, soundingPitch, midiNote: percussion ? percussionKey!.key : pitchToMidi(soundingPitch), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel, ...(activeInstrument === undefined ? {} : { instrumentId: activeInstrument }),
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
               addTechniqueEvents(event, `${event.id}-tone-${toneIndex + 1}`, part.id, staff.number, voice.number, occurrence.measureIndex, staffMeasure.number, occurrence.occurrence, swung.startTick, articulatedDuration, tone.string, tone.fret);

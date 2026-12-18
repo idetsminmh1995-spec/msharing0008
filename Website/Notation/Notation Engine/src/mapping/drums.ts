@@ -1,4 +1,4 @@
-import type { Pitch } from "../pitch.js";
+import { pitchToMidi, type Pitch } from "../pitch.js";
 
 export type DrumMode = "gm" | "gm2" | "xg" | "gs";
 
@@ -174,24 +174,54 @@ export function drumInstrumentFor(note: number): DrumInstrumentMapping | undefin
 }
 
 /** Finds a drum display by its written staff position when the file has no GM key. */
-export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string): DrumDisplay | undefined {
-  const key = drumKeyForPitch(pitch, notehead);
+export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string, stem?: "up" | "down"): DrumDisplay | undefined {
+  const key = drumKeyForPitch(pitch, notehead, stem) ?? (notehead === undefined ? undefined : drumKeyForPitch(pitch));
   return key === undefined ? undefined : DRUM_DISPLAY[key];
 }
 
-/** Finds the GM percussion key for a written staff position, preferring the stated notehead. */
-export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string): number | undefined {
+/** Finds the GM percussion key for a written staff position, preferring the stated notehead and stem. */
+export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string, stem?: "up" | "down"): number | undefined {
   const preferred = notehead === undefined ? DRUM_KEY_PREFERENCE[`${pitch.step}${pitch.octave}`] : undefined;
   if (preferred !== undefined) return preferred;
   const entries = Object.values(DRUM_INSTRUMENTS).filter((value) => value.step === pitch.step && value.octave === pitch.octave);
+  if (notehead !== undefined) {
+    const exact = entries.filter((value) => value.notehead === notehead);
+    if (exact.length === 0) return undefined;
+    const withStem = stem === undefined ? exact : exact.filter((value) => value.stem === stem);
+    return (withStem[0] ?? exact[0])?.key;
+  }
   const gm1 = entries.filter((value) => value.key >= 35 && value.key <= 81);
   const candidates = gm1.length > 0 ? gm1 : entries;
-  const stated = notehead === "normal" ? "normal" : notehead;
-  const exact = notehead === undefined ? undefined : entries.find((value) => value.notehead === stated);
-  const match = exact
-    ?? candidates.find((value) => value.notehead !== "normal")
-    ?? candidates[0];
+  const withStem = stem === undefined ? candidates : candidates.filter((value) => value.stem === stem);
+  const usable = withStem.length > 0 ? withStem : candidates;
+  const match = usable.find((value) => value.notehead !== "normal") ?? usable[0];
   return match === undefined ? undefined : match.key;
+}
+
+export interface PercussionKeyResolution {
+  readonly key: number;
+  readonly source: "explicit" | "lane";
+}
+
+/**
+ * Resolves a percussion note to one GM drum key. A sounding pitch that differs
+ * from the written pitch is an explicit key from the file/reader; otherwise the
+ * written lane table decides. There is deliberately no pitched fallback.
+ */
+export function percussionKeyForNote(input: {
+  readonly pitch: Pick<Pitch, "step" | "alter" | "octave">;
+  readonly soundingPitch?: Pick<Pitch, "step" | "alter" | "octave">;
+  readonly notehead?: string;
+  readonly stem?: "up" | "down";
+}): PercussionKeyResolution | undefined {
+  if (input.soundingPitch !== undefined) {
+    const explicit = pitchToMidi(input.soundingPitch);
+    if (explicit !== pitchToMidi(input.pitch) && DRUM_INSTRUMENTS[explicit] !== undefined) {
+      return { key: explicit, source: "explicit" };
+    }
+  }
+  const lane = drumKeyForPitch(input.pitch, input.notehead, input.stem);
+  return lane === undefined ? undefined : { key: lane, source: "lane" };
 }
 
 export function drumDisplayKey(note: number, mode: DrumMode = "gm"): string | undefined {

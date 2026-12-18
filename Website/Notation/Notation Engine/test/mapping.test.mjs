@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DRUM_DISPLAY, GM_PROGRAM_NAMES, accidentalGlyph, buildPlaybackTimeline, drumDisplayFor, drumKeyForPitch, layoutScore,
-  midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml, staffY,
+  midiToScore, noteheadGlyphFor, pitchAtStaffY, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml, staffY,
 } from "../dist/index.js";
 
 function midiFile(overrides = {}) {
@@ -38,12 +38,105 @@ test("GM program profiles choose names, clefs, and written transposition", () =>
   assert.equal(profileForInstrumentName("Trombone")?.clef.sign, "F");
   assert.equal(profileForInstrumentName("Tuba")?.clef.sign, "F");
   assert.equal(profileForInstrumentName("Timpani")?.clef.sign, "F");
-  assert.equal(profileForInstrumentName("Bass Flute")?.id, "woodwind.flute");
+  assert.equal(profileForInstrumentName("Bass Flute")?.id, "woodwind.bass-flute");
   assert.equal(profileForInstrumentName("Bass Drum")?.percussion, true);
   assert.equal(profileForInstrumentName("Piccolo")?.transposeChromatic, 12);
   assert.equal(profileForInstrumentName("Bass Guitar")?.transposeChromatic, -12);
   assert.equal(profileForInstrumentName("Guitar")?.clef.octaveChange, -1);
   assert.equal(profileForInstrumentName("Bass")?.transposeChromatic, -12);
+});
+
+test("named transposing instruments keep their written octave", () => {
+  assert.equal(profileForInstrumentName("Bass Flute")?.transposeChromatic, -12);
+  assert.equal(profileForInstrumentName("Alto Flute")?.transposeChromatic, -5);
+  assert.equal(profileForInstrumentName("Contrabass Flute")?.transposeChromatic, -24);
+  assert.equal(profileForInstrumentName("Eb Clarinet")?.transposeChromatic, 3);
+  assert.equal(profileForInstrumentName("Clarinet in A")?.transposeChromatic, -3);
+  assert.equal(profileForInstrumentName("Contrabass Clarinet")?.transposeChromatic, -26);
+  assert.equal(profileForInstrumentName("Trumpet in C")?.transposeChromatic, 0);
+  assert.equal(profileForInstrumentName("Trumpet in D")?.transposeChromatic, 2);
+  assert.equal(profileForInstrumentName("Flugelhorn")?.transposeChromatic, -2);
+  assert.equal(profileForInstrumentName("Cornet")?.transposeChromatic, -2);
+  assert.equal(profileForInstrumentName("Celesta")?.transposeChromatic, 12);
+  assert.equal(profileForInstrumentName("Glockenspiel")?.transposeChromatic, 24);
+  assert.equal(profileForInstrumentName("Xylophone")?.transposeChromatic, 12);
+  assert.equal(profileForInstrumentName("Tubular Bells")?.transposeChromatic, 12);
+  assert.equal(profileForInstrumentName("Alto Trombone")?.clef.sign, "C");
+  assert.equal(profileForMidiProgram(8).transposeChromatic, 12);
+  assert.equal(profileForMidiProgram(9).transposeChromatic, 24);
+  assert.equal(profileForMidiProgram(13).transposeChromatic, 12);
+  assert.equal(profileForMidiProgram(14).transposeChromatic, 12);
+});
+
+test("a real MIDI track name wins over its General MIDI program", () => {
+  const bassClarinet = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Bass Clarinet", eventCount: 1 }],
+    notes: [{ track: 0, channel: 0, note: 58, velocity: 100, startTick: 0, endTick: 480 }],
+    programChanges: [{ track: 0, channel: 0, tick: 0, program: 71 }],
+  }));
+  assert.equal(bassClarinet.parts[0].name, "Bass Clarinet");
+  assert.deepEqual(bassClarinet.parts[0].staves[0].measures[0].attributes.clef, { sign: "G", line: 2 });
+  const bassClarinetNote = bassClarinet.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(bassClarinetNote.pitch, { step: "C", alter: 0, octave: 5 });
+  assert.deepEqual(bassClarinetNote.soundingPitch, { step: "A", alter: 1, octave: 3 });
+
+  const cello = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Cello", eventCount: 1 }],
+    notes: [{ track: 0, channel: 0, note: 48, velocity: 100, startTick: 0, endTick: 480 }],
+    programChanges: [{ track: 0, channel: 0, tick: 0, program: 0 }],
+  }));
+  assert.deepEqual(cello.parts[0].staves[0].measures[0].attributes.clef, { sign: "F", line: 4 });
+
+  const piccolo = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Piccolo", eventCount: 1 }],
+    notes: [{ track: 0, channel: 0, note: 84, velocity: 100, startTick: 0, endTick: 480 }],
+    programChanges: [{ track: 0, channel: 0, tick: 0, program: 73 }],
+  }));
+  assert.deepEqual(piccolo.parts[0].staves[0].measures[0].attributes.clef, { sign: "G", line: 2 });
+  assert.deepEqual(piccolo.parts[0].staves[0].measures[0].voices[0].events[0].pitch, { step: "C", alter: 0, octave: 5 });
+});
+
+test("an octave clef changes the glyph, not the written staff position", () => {
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>1</fifths></key><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(xml);
+  const layout = layoutScore(parsed.score);
+  const staff = layout.staves[0];
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].soundingPitch, { step: "C", alter: 0, octave: 3 });
+  assert.equal(layout.symbols.find((symbol) => symbol.kind === "clef")?.glyphName, "gClef8vb");
+  assert.equal(layout.events[0].noteheads[0].y, staffY({ step: "C", alter: 0, octave: 4 }, { sign: "G", line: 2 }, staff.y, staff.height));
+  const keyYs = layout.symbols.filter((symbol) => symbol.kind === "key").map((symbol) => symbol.y);
+  const plain = layoutScore(readMusicXml(xml.replace("<clef-octave-change>-1</clef-octave-change>", "")).score);
+  assert.deepEqual(keyYs, plain.symbols.filter((symbol) => symbol.kind === "key").map((symbol) => symbol.y));
+});
+
+test("staffY and pitchAtStaffY keep the written position under an octave clef", () => {
+  const y = staffY({ step: "C", alter: 0, octave: 5 }, { sign: "G", line: 2 }, 0, 4);
+  assert.deepEqual(pitchAtStaffY(y, { sign: "G", line: 2, octaveChange: -1 }, 0, 4), { step: "C", alter: 0, octave: 5 });
+});
+
+test("an extreme clef octave change is a diagnostic, not a crash", () => {
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><clef><sign>G</sign><line>2</line><clef-octave-change>100</clef-octave-change></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(xml);
+  assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "INVALID_CLEF_OCTAVE" && diagnostic.severity === "warning"));
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.octave, 4);
+});
+
+test("a percussion clef line places the glyph but does not move the drum lanes", () => {
+  const xml = (line) => `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drums</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>2</fifths></key><clef><sign>percussion</sign>${line === undefined ? "" : `<line>${line}</line>`}</clef></attributes><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  const plain = layoutScore(readMusicXml(xml(undefined)).score);
+  const lined = layoutScore(readMusicXml(xml(3)).score);
+  assert.equal(lined.events[0].noteheads[0].y, plain.events[0].noteheads[0].y);
+  assert.equal(lined.symbols.find((symbol) => symbol.kind === "clef")?.glyphName, "unpitchedPercussionClef1");
+  assert.equal(lined.symbols.filter((symbol) => symbol.kind === "key").length, 0);
+  assert.equal(lined.events.flatMap((event) => event.accidentals ?? []).length, 0);
+});
+
+test("MusicXML lower staves without a clef default to bass clef", () => {
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Organ</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><staves>3</staves></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type><staff>1</staff></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(xml);
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].attributes.clef, { sign: "G", line: 2 });
+  assert.deepEqual(parsed.score.parts[0].staves[1].measures[0].attributes.clef, { sign: "F", line: 4 });
+  assert.deepEqual(parsed.score.parts[0].staves[2].measures[0].attributes.clef, { sign: "F", line: 4 });
 });
 
 test("MIDI program changes are read and drive the generated part", () => {

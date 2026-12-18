@@ -1015,7 +1015,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           }
         }
-        if (keyChanged && key !== undefined && entry.display !== "tab") {
+        if (keyChanged && key !== undefined && entry.display !== "tab" && clef?.sign !== "percussion" && clef?.sign !== "none") {
           if (previousKey !== undefined) {
             for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
               const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;
@@ -1480,7 +1480,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
               dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
             }
-            const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = display === "slash" || display === "numbered" ? [] : event.kind === "note"
+            const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = display === "slash" || display === "numbered" || eventClef?.sign === "percussion" || eventClef?.sign === "none" ? [] : event.kind === "note"
               ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
               : event.kind === "chord"
                 ? event.tones.map((tone) => ({ pitch: tone.pitch, soundingPitch: tone.soundingPitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }))

@@ -34,7 +34,7 @@ test("modern scores schedule grace notes before the main onset", () => {
 });
 
 test("modern percussion uses channel 10 even without a family field", () => {
-  const result = buildPlaybackEvents(modernScore(note(), { percussion: true }));
+  const result = buildPlaybackEvents(modernScore(note({ pitch: { step: "F", alter: 0, octave: 4 }, soundingPitch: { step: "F", alter: 0, octave: 4 } }), { percussion: true }));
   assert.equal(result.events[0].channel, 9);
 });
 
@@ -104,6 +104,7 @@ test("percussion never falls through to a pitched name that contains drum", () =
   score.instruments = [{ id: "i1", name: "Steel Drums" }];
   assert.equal(buildPlaybackEvents(score).events[0].program, 114);
   score.instruments = [{ id: "i1", name: "Drums", percussion: true }];
+  score.parts[0].staves[0].measures[0].voices[0].events[0] = note({ pitch: { step: "F", alter: 0, octave: 4 }, soundingPitch: { step: "F", alter: 0, octave: 4 } });
   assert.equal(buildPlaybackEvents(score).events[0].program, 0);
 });
 
@@ -119,7 +120,7 @@ test("modern parts get distinct melodic channels and percussion stays on channel
     staves: [{ id: `${id}-s`, number: 1, measures: [{
       id: `${id}-m`, number: "1", length: { numerator: 4, denominator: 4 },
       attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
-      voices: [{ id: `${id}-v`, number: 1, events: [note({ id: noteId })] }],
+      voices: [{ id: `${id}-v`, number: 1, events: [note({ id: noteId, ...(instrumentId === "i3" ? { pitch: { step: "F", alter: 0, octave: 4 }, soundingPitch: { step: "F", alter: 0, octave: 4 } } : {}) })] }],
     }] }],
   });
   const score = {
@@ -132,7 +133,7 @@ test("modern parts get distinct melodic channels and percussion stays on channel
     parts: [part("p1", "i1", "n1"), part("p2", "i2", "n2"), part("p3", "i3", "n3")],
   };
   const noteOns = buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on");
-  assert.deepEqual(noteOns.map(({ partId, channel, program }) => [partId, channel, program]), [
+  assert.deepEqual(noteOns.map(({ partId, channel, program }) => [partId, channel, program]).sort((left, right) => left[0].localeCompare(right[0])), [
     ["p1", 0, 24],
     ["p2", 1, 0],
     ["p3", 9, 0],
