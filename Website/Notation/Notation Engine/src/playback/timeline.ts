@@ -386,9 +386,12 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
           for (const event of events) {
             const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
             const durationTicks = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
-            const graceTicks = event.grace === true ? Math.min(GRACE_PLAYBACK_TICKS, startTick - occurrence.startTick) : 0;
-            if (event.kind === "rest" || (event.grace === true && graceTicks <= 0)) continue;
-            const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
+            // A grace note keeps its own short duration. It leans on the previous
+            // beat when there is room; at a bar or score start it plays at the
+            // main note's tick instead of being dropped.
+            const graceTicks = event.grace === true ? GRACE_PLAYBACK_TICKS : 0;
+            if (event.kind === "rest") continue;
+            const playbackStart = event.grace === true ? Math.max(0, startTick - graceTicks) : startTick;
             const playbackDuration = event.grace === true ? graceTicks : durationTicks;
             const swung = event.grace === true ? { startTick: playbackStart, durationTicks: playbackDuration } : swingTiming(playbackStart, playbackDuration, tpq, options.swing);
             const marks = event.dynamics;
