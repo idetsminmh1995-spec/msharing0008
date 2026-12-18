@@ -1,9 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { DRUM_INSTRUMENTS } from "../dist/index.js";
 
-const rows = Object.values(DRUM_INSTRUMENTS)
-  .sort((left, right) => left.key - right.key)
-  .map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} |`);
+const ordered = Object.values(DRUM_INSTRUMENTS).sort((left, right) => left.key - right.key);
+const rows = ordered.map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} |`);
+const conventionRows = ordered.map((mapping) => `| ${mapping.key} | ${mapping.name} | ${mapping.step}${mapping.octave} | ${mapping.notehead} | ${mapping.stem} | ${mapping.aliasOf ?? "—"} | ${mapping.convention ?? "standard"} |`);
 
 const text = `# Percussion mapping
 
@@ -36,9 +36,12 @@ Wikipedia calls percussion notation "less standardized" and its six-tom example
 is a possible legend. That picture itself uses F5, E5, D5, B4, A4 and G4. This
 table keeps the ride on F5 and the kick on F4, so it places the six toms on E5,
 D5, B4, A4, G4 and E4.
-Auxiliary and Latin instruments use ledger lanes outside the kit -- 60-85
-above the staff and 86-87 below it -- with distinct noteheads so they do not
-collide with the kit lanes.
+Auxiliary and Latin instruments stay inside two ledger lines of the staff:
+60-85 sit above it and 86-87 below it, with distinct noteheads so they do not
+collide with the kit lanes. The six-tom split, China/Splash, clap, tambourine,
+cowbell, surdo and aux/Latin placements are house conventions rather than a
+single published standard. Sources: SMuFL percussion notehead notes, Gould,
+*Behind Bars*, percussion chapter, and common drum-notation legends.
 
 Regenerate with \`npm run mapping:update\`; \`test/mapping-audit.test.mjs\` fails
 when this table drifts.
@@ -48,4 +51,30 @@ when this table drifts.
 ${rows.join("\n")}
 `;
 writeFileSync(new URL("../../Notation Doc/MAPPING.md", import.meta.url), text);
+
+const catalogue = `# Percussion mapping
+
+This is the notation-facing catalogue for \`DRUM_INSTRUMENTS\`. It repeats the
+canonical lane table and adds the **Convention** column: \`standard\` means the
+kit lane is the common published legend, while \`house\` means the placement is
+this engine's documented choice. The source comment beside the table in
+\`src/mapping/drums.ts\` names SMuFL percussion notehead notes, Gould,
+*Behind Bars* (percussion chapter), and common drum-notation guides.
+
+Every row is one instrument, one position, one notehead and one stem. A row
+marked with an **Alias of** key is the same instrument as that key and shares
+its lane. Different instruments never share the same
+\`(step, octave, notehead)\`; where a family needs another instrument on the
+same line, it uses a different notehead shape (x, diamond, triangle, cross,
+circle-x, square, slash). No aux/Latin lane needs more than two ledger lines
+above or below the staff.
+
+| Key | Instrument | Position | Notehead | Stem | Alias of | Convention |
+| ---: | --- | --- | --- | --- | ---: | --- |
+${conventionRows.join("\n")}
+
+Regenerate with \`npm run mapping:update\`; \`test/mapping-audit.test.mjs\`
+fails when this table drifts.
+`;
+writeFileSync(new URL("../../Notation Doc/PERCUSSION_MAPPING.md", import.meta.url), catalogue);
 console.log(`wrote ${rows.length} percussion instruments`);

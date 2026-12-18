@@ -1,30 +1,4 @@
-# Mapping
-
-## Instrument profiles and clefs
-
-`profileForInstrumentName()` and `profileForMidiProgram()` own the written
-clef and the written-to-sounding transposition. A real MIDI track name wins
-over its General MIDI program, so a `Bass Clarinet` track keeps the
-bass-clarinet transposition even when its program is a generic clarinet, and
-a `Cello` track keeps bass clef even when its program is a piano. Named
-profiles cover the common transposing families: guitar/bass/contrabass, the
-flute family, Eb/A/bass/contrabass clarinets, saxophones, C/D/Eb trumpets,
-cornet, flugelhorn, tenor horn, alto/bass trombone, horn, and celesta,
-glockenspiel, xylophone and tubular bells. GM 8/9/13/14 carry the same
-chromatic-percussion octave shifts.
-
-A clef's 8/15 sign is a sounding instruction. It changes `soundingPitch`, not
-the written staff position: written C4 under a G2 8vb clef stays at the
-normal treble C4 position and sounds C3. `staffY()` can apply the sign when a
-caller is converting a sounding pitch; layout passes the written basis, and
-key signatures ignore the sign entirely. MusicXML `<clef-octave-change>`
-becomes `soundingPitch` when the part has no `<transpose>`.
-
-A percussion clef has no pitch meaning. Its `<line>` places the glyph only;
-the GM lane table below decides every drum position. A percussion staff draws
-no key signature and no accidental, even when the file carries a non-zero key.
-
-## Percussion mapping
+# Percussion mapping
 
 The canonical General MIDI percussion map. Each row is one instrument with one
 fixed lane: a staff position, a notehead and a stem. The source table
@@ -43,14 +17,6 @@ When a percussion note or chord tone arrives without a notehead or stem, the
 layout resolves both from the written step and octave in this table. A
 notehead or stem the file states still wins.
 
-Playback resolves the same event to one GM drum key through
-`percussionKeyForNote()`. An explicit sounding pitch that differs from the
-written pitch wins (MusicXML `<midi-unpitched>`, MIDI, Guitar Pro, or the
-editor's resolved key); otherwise the written position + notehead + stem goes
-through `drumKeyForPitch()`. If the lane table has no match, the note is silent
-and `UNSUPPORTED_PERCUSSION_MAPPING` is reported; a written display pitch is
-never sent as a pitched MIDI key.
-
 The kit positions in the first block follow the Percussive Arts Society /
 Weinberg convention and the common drum legend reproduced by Wikipedia:
 bass drum F4, snare C5, side stick C5 x, hi-hat G5, pedal hi-hat D4, ride F5,
@@ -63,9 +29,12 @@ Wikipedia calls percussion notation "less standardized" and its six-tom example
 is a possible legend. That picture itself uses F5, E5, D5, B4, A4 and G4. This
 table keeps the ride on F5 and the kick on F4, so it places the six toms on E5,
 D5, B4, A4, G4 and E4.
-Auxiliary and Latin instruments use ledger lanes outside the kit -- 60-85
-above the staff and 86-87 below it -- with distinct noteheads so they do not
-collide with the kit lanes.
+Auxiliary and Latin instruments stay inside two ledger lines of the staff:
+60-85 sit above it and 86-87 below it, with distinct noteheads so they do not
+collide with the kit lanes. The six-tom split, China/Splash, clap, tambourine,
+cowbell, surdo and aux/Latin placements are house conventions rather than a
+single published standard. Sources: SMuFL percussion notehead notes, Gould,
+*Behind Bars*, percussion chapter, and common drum-notation legends.
 
 Regenerate with `npm run mapping:update`; `test/mapping-audit.test.mjs` fails
 when this table drifts.
@@ -108,28 +77,28 @@ when this table drifts.
 | 60 | Hi Bongo | B5 | normal | up | — |
 | 61 | Low Bongo | C6 | normal | up | — |
 | 62 | Mute Hi Conga | D6 | normal | up | — |
-| 63 | Open Hi Conga | E6 | normal | up | — |
-| 64 | Low Conga | F6 | normal | up | — |
-| 65 | High Timbale | G6 | normal | up | — |
-| 66 | Low Timbale | A6 | normal | up | — |
-| 67 | High Agogo | B6 | normal | up | — |
+| 63 | Open Hi Conga | D6 | x | up | — |
+| 64 | Low Conga | D6 | triangle | up | — |
+| 65 | High Timbale | D6 | diamond | up | — |
+| 66 | Low Timbale | D6 | cross | up | — |
+| 67 | High Agogo | D6 | circle-x | up | — |
 | 68 | Low Agogo | B5 | cross | up | — |
 | 69 | Cabasa | C6 | cross | up | — |
-| 70 | Maracas | D6 | cross | up | — |
-| 71 | Short Whistle | E6 | cross | up | — |
-| 72 | Long Whistle | F6 | cross | up | — |
-| 73 | Short Guiro | G6 | cross | up | — |
-| 74 | Long Guiro | A6 | cross | up | — |
-| 75 | Claves | B6 | cross | up | — |
-| 76 | Hi Wood Block | C6 | diamond | up | — |
-| 77 | Low Wood Block | D6 | diamond | up | — |
-| 78 | Mute Cuica | E6 | diamond | up | — |
-| 79 | Open Cuica | F6 | diamond | up | — |
-| 80 | Mute Triangle | G6 | diamond | up | — |
-| 81 | Open Triangle | A6 | diamond | up | — |
-| 82 | Shaker | B6 | diamond | up | — |
-| 83 | Jingle Bell | C6 | square | up | — |
-| 84 | Belltree | D6 | circle-x | up | — |
-| 85 | Castanets | E6 | circle-x | up | — |
+| 70 | Maracas | D6 | square | up | — |
+| 71 | Short Whistle | C6 | diamond | up | — |
+| 72 | Long Whistle | C6 | square | up | — |
+| 73 | Short Guiro | C6 | slash | up | — |
+| 74 | Long Guiro | B5 | slash | up | — |
+| 75 | Claves | B5 | square | up | — |
+| 76 | Hi Wood Block | B5 | x | up | — |
+| 77 | Low Wood Block | A5 | triangle | up | — |
+| 78 | Mute Cuica | A5 | diamond | up | — |
+| 79 | Open Cuica | A5 | circle-x | up | — |
+| 80 | Mute Triangle | A5 | cross | up | — |
+| 81 | Open Triangle | A5 | square | up | — |
+| 82 | Shaker | A5 | slash | up | — |
+| 83 | Jingle Bell | D6 | slash | up | — |
+| 84 | Belltree | A5 | normal | up | — |
+| 85 | Castanets | G5 | normal | up | — |
 | 86 | Mute Surdo | A3 | normal | down | — |
 | 87 | Open Surdo | G3 | normal | down | — |

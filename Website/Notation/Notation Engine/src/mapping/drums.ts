@@ -18,12 +18,21 @@ export interface DrumInstrumentMapping {
   readonly notehead: string;
   readonly stem: "up" | "down";
   readonly aliasOf?: number;
+  /** Present when the lane is a house convention rather than a published standard. */
+  readonly convention?: string;
 }
 
 function display(step: Pitch["step"], octave: number, notehead?: string, stem?: "up" | "down"): DrumDisplay {
   return Object.freeze({ step, octave, ...(notehead === undefined ? {} : { notehead }), ...(stem === undefined ? {} : { stem }) });
 }
 
+// Standard kit lanes: bass drum F4, snare C5, side stick C5 x, hi-hat G5,
+// pedal hi-hat D4, ride F5, crash A5 and the six-tom E5/D5/B4/A4/G4/E4 order.
+// The six-tom split, the China/Splash pair, clap, tambourine, cowbell, the
+// surdo pair and the aux/Latin keys 60-85 are house conventions, not one
+// published standard. Sources: SMuFL percussion notehead notes (x, diamond,
+// triangle, cross, circle-x, square, slash), Gould, Behind Bars, percussion
+// chapter, and common drum-notation legends.
 const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, string, "up" | "down", number?])[] = [
   [27, "High Q", "A", 3, "x", "down"],
   [28, "Slap", "A", 3, "triangle", "down"],
@@ -61,32 +70,38 @@ const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, s
   [60, "Hi Bongo", "B", 5, "normal", "up"],
   [61, "Low Bongo", "C", 6, "normal", "up"],
   [62, "Mute Hi Conga", "D", 6, "normal", "up"],
-  [63, "Open Hi Conga", "E", 6, "normal", "up"],
-  [64, "Low Conga", "F", 6, "normal", "up"],
-  [65, "High Timbale", "G", 6, "normal", "up"],
-  [66, "Low Timbale", "A", 6, "normal", "up"],
-  [67, "High Agogo", "B", 6, "normal", "up"],
+  [63, "Open Hi Conga", "D", 6, "x", "up"],
+  [64, "Low Conga", "D", 6, "triangle", "up"],
+  [65, "High Timbale", "D", 6, "diamond", "up"],
+  [66, "Low Timbale", "D", 6, "cross", "up"],
+  [67, "High Agogo", "D", 6, "circle-x", "up"],
   [68, "Low Agogo", "B", 5, "cross", "up"],
   [69, "Cabasa", "C", 6, "cross", "up"],
-  [70, "Maracas", "D", 6, "cross", "up"],
-  [71, "Short Whistle", "E", 6, "cross", "up"],
-  [72, "Long Whistle", "F", 6, "cross", "up"],
-  [73, "Short Guiro", "G", 6, "cross", "up"],
-  [74, "Long Guiro", "A", 6, "cross", "up"],
-  [75, "Claves", "B", 6, "cross", "up"],
-  [76, "Hi Wood Block", "C", 6, "diamond", "up"],
-  [77, "Low Wood Block", "D", 6, "diamond", "up"],
-  [78, "Mute Cuica", "E", 6, "diamond", "up"],
-  [79, "Open Cuica", "F", 6, "diamond", "up"],
-  [80, "Mute Triangle", "G", 6, "diamond", "up"],
-  [81, "Open Triangle", "A", 6, "diamond", "up"],
-  [82, "Shaker", "B", 6, "diamond", "up"],
-  [83, "Jingle Bell", "C", 6, "square", "up"],
-  [84, "Belltree", "D", 6, "circle-x", "up"],
-  [85, "Castanets", "E", 6, "circle-x", "up"],
+  [70, "Maracas", "D", 6, "square", "up"],
+  [71, "Short Whistle", "C", 6, "diamond", "up"],
+  [72, "Long Whistle", "C", 6, "square", "up"],
+  [73, "Short Guiro", "C", 6, "slash", "up"],
+  [74, "Long Guiro", "B", 5, "slash", "up"],
+  [75, "Claves", "B", 5, "square", "up"],
+  [76, "Hi Wood Block", "B", 5, "x", "up"],
+  [77, "Low Wood Block", "A", 5, "triangle", "up"],
+  [78, "Mute Cuica", "A", 5, "diamond", "up"],
+  [79, "Open Cuica", "A", 5, "circle-x", "up"],
+  [80, "Mute Triangle", "A", 5, "cross", "up"],
+  [81, "Open Triangle", "A", 5, "square", "up"],
+  [82, "Shaker", "A", 5, "slash", "up"],
+  [83, "Jingle Bell", "D", 6, "slash", "up"],
+  [84, "Belltree", "A", 5, "normal", "up"],
+  [85, "Castanets", "G", 5, "normal", "up"],
   [86, "Mute Surdo", "A", 3, "normal", "down"],
   [87, "Open Surdo", "G", 3, "normal", "down"],
 ];
+
+const CONVENTION_KEYS: ReadonlySet<number> = new Set([
+  39, 41, 43, 45, 47, 48, 50, 52, 54, 55, 56,
+  ...Array.from({ length: 26 }, (_, index) => 60 + index),
+  86, 87,
+]);
 
 /**
  * The canonical GM percussion mapping: one instrument, one position, one
@@ -96,7 +111,11 @@ const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, s
 export const DRUM_INSTRUMENTS: Readonly<Record<number, DrumInstrumentMapping>> = Object.freeze(
   Object.fromEntries(GM_DRUM_ROWS.map(([key, name, step, octave, notehead, stem, aliasOf]) => [
     key,
-    Object.freeze({ key, name, step, octave, notehead, stem, ...(aliasOf === undefined ? {} : { aliasOf }) }),
+    Object.freeze({
+      key, name, step, octave, notehead, stem,
+      ...(aliasOf === undefined ? {} : { aliasOf }),
+      ...(CONVENTION_KEYS.has(key) ? { convention: "house" } : {}),
+    }),
   ])) as Record<number, DrumInstrumentMapping>,
 );
 
@@ -127,11 +146,6 @@ const DRUM_KEY_PREFERENCE: Readonly<Record<string, number>> = Object.freeze({
   B5: 60,
   C6: 61,
   D6: 62,
-  E6: 63,
-  F6: 64,
-  G6: 65,
-  A6: 66,
-  B6: 67,
 });
 
 const XG_DRUM_ROWS: readonly (readonly [number, Pitch["step"], number, string | undefined, "up" | "down"])[] = [

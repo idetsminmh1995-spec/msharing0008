@@ -145,6 +145,16 @@ test("GM drum keys 35-81 each draw one lane and keep ledger lines outside the st
   assert.equal(signatures.size, 43);
 });
 
+test("auxiliary percussion lanes stay inside two ledger lines", () => {
+  const auxKeys = [...Array.from({ length: 8 }, (_, index) => 27 + index), ...Array.from({ length: 26 }, (_, index) => 60 + index), 86, 87];
+  for (const key of auxKeys) {
+    const layout = layoutScore(midiScore(key));
+    const event = layout.events[0];
+    assert.ok(event !== undefined, `GM ${key} produced no event`);
+    assert.ok(event.ledgerLines.length <= 2, `GM ${key} (${DRUM_INSTRUMENTS[key].step}${DRUM_INSTRUMENTS[key].octave}) needs ${event.ledgerLines.length} ledger lines`);
+  }
+});
+
 test("a 16th groove beams four groups and keeps kick in voice 2", () => {
   const instruments = `<score-instrument id="I42"><instrument-name>Closed Hi-Hat</instrument-name></score-instrument><midi-instrument id="I42"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>43</midi-unpitched></midi-instrument><score-instrument id="I38"><instrument-name>Acoustic Snare</instrument-name></score-instrument><midi-instrument id="I38"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument><score-instrument id="I36"><instrument-name>Bass Drum 1</instrument-name></score-instrument><midi-instrument id="I36"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>37</midi-unpitched></midi-instrument>`;
   const hat = (index) => {

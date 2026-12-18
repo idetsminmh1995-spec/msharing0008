@@ -13,7 +13,7 @@ import {
 
 const cataloguePath = fileURLToPath(new URL("../../Notation Doc/MAPPING.md", import.meta.url));
 const STEPS = new Set(["A", "B", "C", "D", "E", "F", "G"]);
-const NOTEHEADS = new Set(["normal", "x", "x-open", "diamond", "triangle", "cross", "circle-x", "square"]);
+const NOTEHEADS = new Set(["normal", "x", "x-open", "diamond", "triangle", "cross", "circle-x", "square", "slash"]);
 const expectedKeys = [
   ...Array.from({ length: 8 }, (_, index) => 27 + index),
   ...Array.from({ length: 47 }, (_, index) => 35 + index),
@@ -97,6 +97,33 @@ test("mapping audit: different instruments never share a lane", () => {
       byLane.set(name, key);
     }
   }
+});
+
+test("mapping audit: no two non-alias instruments share a (step, octave, notehead)", () => {
+  const byLane = new Map();
+  for (const key of expectedKeys) {
+    const mapping = DRUM_INSTRUMENTS[key];
+    if (mapping.aliasOf !== undefined) continue;
+    const laneKey = `${mapping.step}${mapping.octave}:${mapping.notehead}`;
+    const previous = byLane.get(laneKey);
+    assert.equal(previous, undefined, `GM ${key} (${mapping.name}) shares ${laneKey} with GM ${previous}`);
+    byLane.set(laneKey, key);
+  }
+  assert.deepEqual(
+    expectedKeys.filter((key) => DRUM_INSTRUMENTS[key].aliasOf !== undefined),
+    [36, 40, 57, 59],
+    "only the documented alias keys may repeat a lane",
+  );
+});
+
+test("mapping audit: convention lanes name their convention and source", () => {
+  const conventionKeys = [39, 41, 43, 45, 47, 48, 50, 52, 54, 55, 56, ...Array.from({ length: 26 }, (_, index) => 60 + index), 86, 87];
+  for (const key of conventionKeys) {
+    assert.equal(DRUM_INSTRUMENTS[key].convention, "house", `GM ${key} is missing its convention field`);
+  }
+  const text = readFileSync(fileURLToPath(new URL("../../Notation Doc/PERCUSSION_MAPPING.md", import.meta.url)), "utf8");
+  for (const source of ["SMuFL", "Gould", "Behind Bars", "drum-notation"]) assert.match(text, new RegExp(source));
+  for (const key of conventionKeys) assert.match(text, new RegExp(`^\\| ${key} \\|.*\\| house \\|$`, "m"), `GM ${key} is missing from PERCUSSION_MAPPING.md`);
 });
 
 test("mapping audit: the kick lane F4 holds only the two kick aliases", () => {

@@ -322,7 +322,7 @@ test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {
   assert.deepEqual(drumDisplayFor(45), { step: "A", octave: 4, stem: "down" });
   assert.deepEqual(drumDisplayFor(48), { step: "D", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(60), { step: "B", octave: 5, stem: "up" });
-  assert.deepEqual(drumDisplayFor(81), { step: "A", octave: 6, notehead: "diamond", stem: "up" });
+  assert.deepEqual(drumDisplayFor(81), { step: "A", octave: 5, notehead: "square", stem: "up" });
   assert.deepEqual(drumDisplayFor(27), { step: "A", octave: 3, notehead: "x", stem: "down" });
   assert.deepEqual(drumDisplayFor(34), { step: "G", octave: 3, notehead: "circle-x", stem: "down" });
   assert.deepEqual(drumDisplayFor(87), { step: "G", octave: 3, stem: "down" });
@@ -338,12 +338,12 @@ test("GM2 effect keys use dedicated low ledger lanes outside the kit", () => {
   for (const key of [82, 83, 84, 85]) {
     const value = drumDisplayFor(key);
     assert.ok(value !== undefined, `GM2 key ${key} has no display`);
-    assert.equal(value.octave, 6, `GM2 key ${key} left the auxiliary ledger lanes`);
+    assert.ok(value.octave <= 6, `GM2 key ${key} left the auxiliary ledger lanes`);
     assert.equal(value.stem, "up", `GM2 key ${key} should stem up`);
   }
   assert.deepEqual(drumDisplayFor(28), { step: "A", octave: 3, notehead: "triangle", stem: "down" });
   assert.deepEqual(drumDisplayFor(31), { step: "G", octave: 3, notehead: "x", stem: "down" });
-  assert.deepEqual(drumDisplayFor(82), { step: "B", octave: 6, notehead: "diamond", stem: "up" });
+  assert.deepEqual(drumDisplayFor(82), { step: "A", octave: 5, notehead: "slash", stem: "up" });
   const notes = [27, 28, 29, 30, 31, 32, 33, 34].map((note, index) => ({
     track: 0, channel: 9, note, velocity: 100, startTick: index * 120, endTick: index * 120 + 120,
   }));
@@ -362,7 +362,7 @@ test("GM2 effect keys use dedicated low ledger lanes outside the kit", () => {
 test("MusicXML midi-unpitched notes use the canonical lane table", () => {
   const cases = [
     [53, { step: "F", octave: 5 }, "diamond", "up"],
-    [66, { step: "A", octave: 6 }, "normal", "up"],
+    [66, { step: "D", octave: 6 }, "cross", "up"],
     [86, { step: "A", octave: 3 }, "normal", "down"],
     [87, { step: "G", octave: 3 }, "normal", "down"],
   ];
@@ -380,7 +380,7 @@ test("a written drum lane resolves to the one instrument that owns it", () => {
   assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "x"), 37);
   assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "normal"), 38);
   assert.equal(drumKeyForPitch({ step: "B", octave: 5 }, "circle-x"), 39);
-  assert.equal(drumKeyForPitch({ step: "B", octave: 6 }, "diamond"), 82);
+  assert.equal(drumKeyForPitch({ step: "A", octave: 5 }, "slash"), 82);
   assert.equal(drumKeyForPitch({ step: "A", octave: 3 }, "x"), 27);
   assert.equal(drumKeyForPitch({ step: "A", octave: 3 }, "normal"), 86);
   assert.equal(drumKeyForPitch({ step: "F", octave: 5 }, "x"), 51);
@@ -424,9 +424,9 @@ test("MIDI drum notes keep their display pitch and their sounding GM key", () =>
   const timeline = buildPlaybackTimeline(score);
   assert.deepEqual(timeline.notes.map((note) => note.midiNote), [35, 42, 49, 60, 81]);
   const layout = layoutScore(score);
-  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.pitch), ["F4", "G5", "A5", "B5", "A6"]);
+  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.pitch), ["F4", "G5", "A5", "B5", "A5"]);
   assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 2);
-  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadDiamondBlack").length, 1);
+  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadSquareBlack").length, 1);
 });
 
 test("a named MusicXML instrument supplies its default clef when the file omits one", () => {
