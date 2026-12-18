@@ -1441,12 +1441,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const value = dead ? "x" : String(fret);
               return ghost ? `(${value})` : value;
             };
+            const tabBase = Math.max(
+              staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing,
+              Math.max(...noteheads.map((notehead) => notehead.y)) + 1.2 * lineSpacing,
+            );
             const fretTexts: FretTextLayout[] = tablature || display === "both"
               ? event.kind === "note"
-                ? event.fret === undefined ? [] : [{ text: tabText(event.fret), x, y: tablature ? noteheads[0]!.y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing, ...(event.tie?.stop === true ? { tied: true } : {}) }]
+                ? event.fret === undefined ? [] : [{ text: tabText(event.fret), x, y: tablature ? noteheads[0]!.y : tabBase, ...(event.tie?.stop === true ? { tied: true } : {}) }]
                 : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{
                   text: tabText(tone.fret), x,
-                  y: tablature ? noteheads[index]!.y : staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + (1.8 + index * 1.35) * lineSpacing,
+                  y: tablature ? noteheads[index]!.y : tabBase + index * 1.35 * lineSpacing,
                   ...(tone.tie?.stop === true ? { tied: true } : {}),
                 }])
               : [];
@@ -1852,12 +1856,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const target = eventLayouts.get(next.event.id);
         if (target !== undefined) {
           const below = model.slur.placement === "below";
-          const edge = below
-            ? Math.max(...layout.noteheads.map((head) => head.y)) + 1.5
-            : Math.min(...layout.noteheads.map((head) => head.y)) - 1.5;
-          const targetEdge = below
-            ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5
-            : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
+          const inkY = (eventLayout: typeof layout): number[] => [
+            ...eventLayout.noteheads.map((head) => head.y),
+            ...(eventLayout.stem === undefined ? [] : [eventLayout.stem.y1, eventLayout.stem.y2]),
+          ];
+          const edge = below ? Math.max(...inkY(layout)) + 1.5 : Math.min(...inkY(layout)) - 1.5;
+          const targetEdge = below ? Math.max(...inkY(target)) + 1.5 : Math.min(...inkY(target)) - 1.5;
           const sourceHead = layout.noteheads[0]!;
           const targetHead = target.noteheads[0]!;
           const x1 = noteheadRightEdge(sourceHead) + 0.12;
