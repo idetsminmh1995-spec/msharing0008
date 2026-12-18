@@ -25,7 +25,9 @@
     "corpus:update": "node --test test/corpus-semantics.test.mjs && node test/update-real-score-corpus.mjs",
     "release:check": "node scripts/release-check.mjs",
     "diagnostics:update": "node scripts/generate-diagnostics-catalogue.mjs",
-    "mapping:update": "node scripts/generate-drum-mapping.mjs"
+    "mapping:update": "node scripts/generate-drum-mapping.mjs",
+    "debug:dump": "node scripts/debug-dump.mjs",
+    "corpus:gallery": "node scripts/corpus-gallery.mjs"
   },
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",

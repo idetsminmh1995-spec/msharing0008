@@ -3,6 +3,7 @@ import type { LayoutOptions, LayoutResult, PageLayout } from "../layout/types.js
 import { layoutScore } from "../layout/layout.js";
 import type { ScoreDocument } from "../model.js";
 import { CHORD_FRAME_SPACING, chordFrameHeight, chordFrameTop, chordFrameWidth } from "../chord-frame.js";
+import { buildPlaybackTimeline } from "../playback/timeline.js";
 
 export interface GlyphProvider {
   glyph(name: string): Glyph;
@@ -35,6 +36,14 @@ export interface RenderSourceEntry {
   readonly staffNumber?: number;
   readonly voiceNumber?: number;
   readonly measureIndex?: number;
+  /** Written lane(s) used for the event, e.g. "C5" or "G5 C5". */
+  readonly lane?: string;
+  /** Drawn notehead glyph name(s), e.g. "noteheadBlack" or "noteheadXBlack noteheadBlack". */
+  readonly notehead?: string;
+  /** Stem direction chosen by the layout. */
+  readonly stem?: "up" | "down";
+  /** Playback MIDI note for the event (first tone for a chord). */
+  readonly midiNote?: number;
 }
 
 export interface RenderResult {
@@ -363,6 +372,9 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       ...(event.staffId === undefined ? {} : { staffId: event.staffId }),
       ...(event.measureId === undefined ? {} : { measureId: event.measureId }),
       ...(event.voiceId === undefined ? {} : { voiceId: event.voiceId }),
+      ...(event.noteheads.length === 0 ? {} : { lane: event.noteheads.map((head) => head.pitch).join(" ") }),
+      ...(event.noteheads.length === 0 ? {} : { notehead: event.noteheads.map((head) => head.glyphName).join(" ") }),
+      ...(event.stem === undefined ? {} : { stem: event.stem.direction }),
     });
   }
   return { svg: parts.join(""), sourceMap };
@@ -734,7 +746,20 @@ export function renderScore(score: ScoreDocument, options: SvgOptions): RenderRe
     return { bBox: value.bBox, advanceWidth: value.advanceWidth, anchors: value.anchors };
   };
   const layout = layoutScore(score, { ...options.layout, glyphs: glyphMetrics });
-  return renderLayoutDocument(layout, options);
+  const result = renderLayoutDocument(layout, options);
+  const timeline = buildPlaybackTimeline(score);
+  const midiBySource = new Map<string, number>();
+  for (const note of timeline.notes) {
+    const key = note.sourceId.replace(/-tone-\d+$/, "");
+    if (!midiBySource.has(key)) midiBySource.set(key, note.midiNote);
+  }
+  return {
+    ...result,
+    sourceMap: result.sourceMap.map((entry) => {
+      const midiNote = midiBySource.get(entry.sourceId);
+      return midiNote === undefined ? entry : { ...entry, midiNote };
+    }),
+  };
 }
 
 export function renderSvg(score: ScoreDocument, options: SvgOptions): string {
