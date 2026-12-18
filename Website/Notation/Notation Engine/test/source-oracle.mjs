@@ -35,6 +35,10 @@ function firstChild(node, name) {
   return elementChildren(node, name)[0];
 }
 
+function attributeOf(node, name) {
+  return node?.getAttribute?.(name) ?? undefined;
+}
+
 function text(node) {
   return node?.textContent?.trim() ?? "";
 }
@@ -222,6 +226,31 @@ function museScoreXmlFromBytes(bytes, filename) {
   const path = Object.keys(files).find((name) => name.toLowerCase().endsWith(".mscx"));
   if (path === undefined || files[path] === undefined) throw new Error(`MSCZ has no MSCX score: ${filename}`);
   return strFromU8(files[path]);
+}
+
+/** Initial staff clefs read straight from the MSCX, independent of the reader model. */
+export function sourceMuseScoreStaffClefs(bytes, filename) {
+  const doc = parseXml(museScoreXmlFromBytes(bytes, filename));
+  const score = descendants(doc.documentElement, "Score")[0];
+  if (score === undefined) throw new Error("MuseScore XML has no Score element");
+  const result = new Map();
+  for (const part of elementChildren(score, "Part")) {
+    const staffIds = elementChildren(part, "Staff").map((staff) => Number(attributeOf(staff, "id"))).filter((id) => Number.isInteger(id));
+    for (const staff of elementChildren(part, "Staff")) {
+      const id = Number(attributeOf(staff, "id"));
+      const text = childText(staff, "defaultClef");
+      if (Number.isInteger(id) && text !== undefined && text.length > 0) result.set(id, text);
+    }
+    for (const instrument of elementChildren(part, "Instrument")) {
+      for (const clef of elementChildren(instrument, "clef")) {
+        const index = Number(attributeOf(clef, "staff") ?? "1");
+        const id = staffIds[index - 1];
+        const clefText = text(clef);
+        if (Number.isInteger(index) && id !== undefined && clefText.length > 0 && !result.has(id)) result.set(id, clefText);
+      }
+    }
+  }
+  return result;
 }
 
 export function sourceMuseScore(bytes, filename) {

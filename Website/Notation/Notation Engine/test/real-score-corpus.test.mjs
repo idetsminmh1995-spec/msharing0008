@@ -51,7 +51,7 @@ test("the corpus keeps every mid-measure clef change", () => {
       }
     }
   }
-  assert.deepEqual(counts, { musicxml: 31, musescore: 28 });
+  assert.deepEqual(counts, { musicxml: 31, musescore: 26 });
 });
 
 for (const entry of entries) {

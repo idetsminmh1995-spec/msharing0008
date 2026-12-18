@@ -776,6 +776,9 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
   }
   const defaultClefs = new Map<number, Clef>();
   for (const partElement of children(scoreElement, "Part")) {
+    const partStaffIds = children(partElement, "Staff")
+      .map((staffMeta) => Number(attribute(staffMeta, "id")))
+      .filter((id) => Number.isInteger(id));
     for (const staffMeta of children(partElement, "Staff")) {
       const id = Number(attribute(staffMeta, "id"));
       if (!Number.isInteger(id) || defaultClefs.has(id)) continue;
@@ -786,6 +789,24 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
         diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_DEFAULT_CLEF", severity: "warning", message: `MuseScore defaultClef ${text} on staff ${id} is not supported; treble is used` });
       } else {
         defaultClefs.set(id, clef);
+      }
+    }
+    for (const instrument of children(partElement, "Instrument")) {
+      for (const clefElement of children(instrument, "clef")) {
+        const staffIndex = Number(attribute(clefElement, "staff") ?? "1");
+        const id = partStaffIds[staffIndex - 1];
+        const text = textOf(clefElement).trim();
+        if (!Number.isInteger(staffIndex) || id === undefined) {
+          diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_INSTRUMENT_CLEF", severity: "warning", message: `MuseScore instrument clef staff ${attribute(clefElement, "staff") ?? "(missing)"} does not name a staff in this part` });
+          continue;
+        }
+        if (text.length === 0 || defaultClefs.has(id)) continue;
+        const clef = parseClefText(text);
+        if (clef === undefined) {
+          diagnostics.push({ code: "MUSESCORE_UNSUPPORTED_INSTRUMENT_CLEF", severity: "warning", message: `MuseScore instrument clef ${text} on staff ${id} is not supported; treble is used` });
+        } else {
+          defaultClefs.set(id, clef);
+        }
       }
     }
   }

@@ -80,6 +80,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `MUSESCORE_STAFF_MOVE_TARGET_MISSING` | warning | `src/read/musescore.ts` | 1 |
 | `MUSESCORE_UNSUPPORTED_CLEF` | warning | `src/read/musescore.ts` | 1 |
 | `MUSESCORE_UNSUPPORTED_DEFAULT_CLEF` | warning | `src/read/musescore.ts` | 1 |
+| `MUSESCORE_UNSUPPORTED_INSTRUMENT_CLEF` | warning | `src/read/musescore.ts` | 2 |
 | `MUSICXML_EXPORT_DIVISIONS_LIMITED` | warning | `src/write/musicxml.ts` | 1 |
 | `MUSICXML_EXPORT_DURATION_ROUNDED` | warning | `src/write/musicxml.ts` | 1 |
 | `MUSICXML_EXPORT_INVALID_DIVISIONS` | warning | `src/write/musicxml.ts` | 1 |
