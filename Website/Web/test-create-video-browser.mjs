@@ -363,6 +363,57 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").dataset.hasLogo'), 'true');
+  const highlights = await evaluate(`(async () => {
+    const kitModule = await import('/drum-kit.js');
+    const composition = await import('/video-composition.js');
+    const kit = await kitModule.loadDrumKit({ ratio: '16:9' });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 1080;
+    const context = canvas.getContext('2d');
+    const draw = (hits, timeSeconds) => {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      composition.composeVideoFrame(context, {
+        width: canvas.width,
+        height: canvas.height,
+        background: '#080d16',
+        ink: '#ffffff',
+        drumKit: kit,
+        drumHits: hits,
+        timeSeconds,
+      });
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const plain = draw([], 1.1);
+    const changedByMidi = {};
+    for (const midi of [35, 36, 44]) {
+      const active = draw([{ timeSeconds: 1, midiNote: midi, velocity: 1 }], 1.1);
+      let changed = 0;
+      for (let index = 0; index < plain.length; index += 4) {
+        if (Math.abs(plain[index] - active[index]) > 12 || Math.abs(plain[index + 1] - active[index + 1]) > 12 || Math.abs(plain[index + 2] - active[index + 2]) > 12) changed += 1;
+      }
+      changedByMidi[midi] = changed;
+    }
+    return {
+      names: kit.highlights.map((highlight) => highlight.name),
+      midis: kit.highlights.map((highlight) => highlight.midi),
+      images: kit.highlights.map((highlight) => ({
+        name: highlight.name,
+        width: highlight.image?.naturalWidth ?? 0,
+        height: highlight.image?.naturalHeight ?? 0,
+        src: highlight.image?.src ?? '',
+      })),
+      changedByMidi,
+      diagnostics: kit.diagnostics,
+    };
+  })()`);
+  assert.deepEqual(highlights.names, ['35.png', '36.png', '44.png']);
+  assert.deepEqual(highlights.midis, [35, 36, 44]);
+  assert.ok(highlights.images.every((image) => image.width === 1920 && image.height === 1080), `R2 highlight images must decode, got ${JSON.stringify(highlights.images)}`);
+  assert.ok(highlights.images.every((image) => /drums\/msdrums\/ms1\/16x9\//.test(image.src)), 'highlights must come from the 16:9 R2 folder');
+  for (const midi of [35, 36, 44]) {
+    assert.ok(highlights.changedByMidi[midi] > 1000, `MIDI ${midi} must draw its R2 highlight, changed ${highlights.changedByMidi[midi]} pixels`);
+  }
   await evaluate('document.querySelector("[data-generate-video]").click()');
   let status = '';
   for (let attempt = 0; attempt < 500; attempt += 1) {
@@ -372,7 +423,8 @@ try {
   }
   assert.match(status, /Video ready with audio/);
   assert.match(status, /1080p60/, `the best preset must be reported, got: ${status}`);
-  assert.equal(await evaluate('document.querySelector("[data-download-video]").dataset.videoName.endsWith(".webm")'), true);
+  assert.match(status, /MP4/, `the export must report MP4, got: ${status}`);
+  assert.equal(await evaluate('document.querySelector("[data-download-video]").dataset.videoName.endsWith(".mp4")'), true);
   assert.equal(await evaluate('document.querySelector("[data-download-video]").dataset.videoFrameRate'), '60');
   assert.equal(await evaluate('document.querySelector("[data-export-progress]").hidden'), false);
   assert.equal(await evaluate('Number(document.querySelector("[data-export-progress-bar]").value)'), 100);
@@ -385,8 +437,7 @@ try {
   })()`);
   assert.equal(blob.url, true);
   assert.ok(blob.size > 50_000);
-  assert.equal(blob.hasOpus, true);
-  assert.equal(blob.hasVp9, true);
+  assert.match(blob.type, /^video\/mp4/, `the Drum export must be MP4, got ${blob.type}`);
   assert.ok(blob.videoDuration > 30, `expected the score-length export, got ${blob.videoDuration}s`);
   assert.doesNotMatch(status, /capped/);
   const thankYou = await evaluate(`(() => {
@@ -438,7 +489,7 @@ try {
     return captured;
   })()`);
   assert.match(downloadClick?.href ?? '', /^blob:/, 'the download button must point at the recorded blob');
-  assert.match(downloadClick?.name ?? '', /^msharing-drum-16x9\.(webm|mp4)$/, 'the download must carry the drum video name');
+  assert.match(downloadClick?.name ?? '', /^msharing-drum-16x9\.mp4$/, 'the download must carry an MP4 drum video name');
   const visual = await evaluate(`(async () => {
     const download = document.querySelector('[data-download-video]');
     const video = document.createElement('video');
@@ -526,7 +577,7 @@ try {
   assert.equal(mp4.frameRate, 30);
   if (mp4.supportsMp4) assert.match(mp4.type, /^video\/mp4/, `MP4 preference should record MP4 when supported, got ${mp4.type}`);
   else assert.match(mp4.type, /^video\/webm/, `MP4 preference must fall back to WebM when unsupported, got ${mp4.type}`);
-  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, audio, downloadClick, visual, mp4 }, null, 2));
+  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, highlights, status, blob, audio, downloadClick, visual, mp4 }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

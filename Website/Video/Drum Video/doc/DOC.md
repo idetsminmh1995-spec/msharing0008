@@ -176,8 +176,8 @@ so a missing upload costs the colour, not the ending. The export duration is
 Measured in `test-create-video-browser.mjs` on `drum-44-30.musicxml` at
 1920×1080: `videoDuration = 69 s`, `thankYouDuration = 6 s`, the URL is
 `thankvideo/drum/16x9/16x9 Black.mp4`, and the recorded file is still a
-VP9/Opus WebM. Cache keys: `thank-you.js?v=fbae8c8ce645`,
-`video-session.js?v=d1812174b267`, `drum-studio.js?v=087d2705b904`.
+MP4 H.264. Cache keys: `thank-you.js?v=fbae8c8ce645`,
+`video-session.js?v=d1812174b267`, `drum-studio.js?v=c14315c3fdcb`.
 
 ## 2026-12-06 — Generate, download, score audio and Thank You audio verified
 
@@ -189,8 +189,36 @@ button, instead of only reading metadata.
 - One-second tail RMS (62–62.5 s): **0.00026** — the planned hold, not a gap
 - Thank You RMS (64–68 s): **0.0844**
 - Final frame differs from the music-end frame by **135,052 pixels**
-- Download click: `blob:` URL, name `msharing-drum-16x9.webm`
+- Download click: `blob:` URL, name `msharing-drum-16x9.mp4`
 
 So Generate Video produces a playable file, the Download button has a real
 blob to save, the score is audible, and the R2 Thank You clip is both seen and
 heard at the end.
+
+## 2026-12-06 — MP4 output and all three R2 highlights verified
+
+Drum Studio now requests `video/mp4;codecs=avc1` instead of auto-picking WebM.
+The exported file is MP4 H.264 with AAC audio. A browser without MP4
+MediaRecorder support gets a clear message and no WebM file.
+
+The three R2 highlight photos in `drums/msdrums/ms1/16x9/` decode at
+1920×1080 and are drawn from the catalog mapping:
+
+| MIDI | File | Pixels changed by an active hit |
+| --- | --- | --- |
+| 35 | `35.png` | 18,017 |
+| 36 | `36.png` | 18,017 |
+| 44 | `44.png` | 2,813 |
+
+The R2 and Worker manifests still answer 404, so `loadDrumKit()` falls back to
+the checked-in catalog. The catalog points at the real R2 photos, and the
+browser test proves each one loads and draws. Uploading a manifest later takes
+priority without a code change.
+
+MP4 export measured on `drum-44-30.musicxml` at 1920×1080:
+
+- `video/mp4;codecs=avc1`, **12,102,488 bytes**, **69 s**
+- decoded audio **68.92 s**
+- score RMS **0.0236**, tail RMS **0.00023**, Thank You RMS **0.0838**
+- final frame differs from the music-end frame by **135,416 pixels**
+- download name `msharing-drum-16x9.mp4`

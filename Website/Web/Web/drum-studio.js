@@ -2,7 +2,7 @@ import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
 import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
-import { VIDEO_QUALITY_PRESETS, recordCanvasVideo } from "./video-encoder.js?v=2e9248399a25";
+import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from "./video-encoder.js?v=2e9248399a25";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=d1812174b267";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
 import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./count-voice.js?v=f2053d724250";
@@ -436,12 +436,16 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       if (status) status.textContent = "This browser cannot record video. Use a browser with MediaRecorder support.";
       return;
     }
+    if (!supportedVideoMimeType(MediaRecorder, "mp4")?.startsWith("video/mp4")) {
+      if (status) status.textContent = "This browser cannot record MP4 video. Use Chrome or Edge.";
+      return;
+    }
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     if (status) status.textContent = "Rendering the video preview...";
     const generate = page.querySelector("[data-generate-video]");
     if (generate) generate.disabled = true;
     const qualityPreset = VIDEO_QUALITY_PRESETS.best;
-    const mimePreference = "auto";
+    const mimePreference = "mp4";
     resetExportProgress();
     setExportProgress(0);
     try {

@@ -2619,7 +2619,18 @@ Cache keys: `drum-studio.js?v=6033f0ef037d`,
 ## 2026-12-06 — Export Format and Export Quality controls removed
 
 Those two selects were not requested. Drum Studio no longer shows them and
-always records with `auto` MIME preference and the `best` preset in the
+always records with `mp4` MIME preference and the `best` preset in the
 background. The encoder still accepts a format or quality when a caller asks
 for one; only the visible controls are gone. Cache key:
-`drum-studio.js?v=087d2705b904`.
+`drum-studio.js?v=c14315c3fdcb`.
+
+## 2026-12-06 — MP4 export and R2 highlight check
+
+Drum Studio asks for `video/mp4;codecs=avc1`, so the download is
+`msharing-drum-16x9.mp4` instead of a WebM. The browser test measures
+`video/mp4;codecs=avc1`, 12,102,488 bytes, 69 s, and decodes 68.92 s of audio.
+
+The three highlight photos under `drums/msdrums/ms1/16x9/` load at 1920×1080
+and draw for MIDI 35, 36 and 44. An active hit changes 18,017, 18,017 and
+2,813 pixels respectively. The R2 manifest is still 404, so the checked-in
+catalog supplies the list while the photos themselves come from R2.

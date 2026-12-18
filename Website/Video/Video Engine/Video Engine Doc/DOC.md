@@ -11,7 +11,7 @@ All three halves of the Video Engine live under `Website/Video/Video Engine/`:
 ## Architecture
 
 Video Engine is downstream of Notation Engine and Sound Engine. It owns frame
-composition, frame timing, the recording loop and the exported WebM. It does
+composition, frame timing, the recording loop and the exported MP4. It does
 not parse MusicXML, lay out notation or synthesize audio.
 
 ```text
@@ -122,9 +122,9 @@ node Website/Web/test-device-audio-check-browser.mjs
 
 Current results: Video Engine **37/37**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
-pages with VP9 and Opus, a 69-second clip at 1080p60 (62 s score + 1 s tail +
-6 s Thank You), the red metadata borders and an uploaded blue logo read back
-from the exported frame.
+pages with MP4 H.264 and AAC, a 69-second clip at 1080p60 (62 s score + 1 s
+tail + 6 s Thank You), the red metadata borders and an uploaded blue logo read
+back from the exported frame.
 
 ## Limits and preview contract
 
@@ -294,24 +294,27 @@ count-in + score + 1 s tail + Thank You clip duration
 clip in the export snapshot. `composeSnapshotFrame()` holds the last music
 frame during the tail and switches to the clip at the exact tail boundary.
 The clip's audio is routed through the same `MediaStreamDestination` as the
-Sound Engine, so the recorded WebM keeps both the score and the ending.
+Sound Engine, so the recorded MP4 keeps both the score and the ending.
 
 Measured on `drum-44-30.musicxml` at 1920×1080 in
 `test-create-video-browser.mjs`: the 16:9 black export reports
 `videoDuration = 69 s` (the 62 s score plus the 1 s tail and the 6 s clip),
 the download carries `thankYouUrl` and `thankYouDuration = 6`, and the file
-remains a VP9/Opus WebM. Video Engine **37/37**.
+is an MP4 H.264. Video Engine **37/37**.
 
 
 ### End-to-end export verification
 
-`test-create-video-browser.mjs` decodes the exported WebM with WebAudio and
+`test-create-video-browser.mjs` decodes the exported MP4 with WebAudio and
 clicks the real Download button. On `drum-44-30.musicxml` at 1920×1080:
 
-- decoded audio **69.06 s**
-- score RMS **0.0238**, tail RMS **0.00026**, Thank You RMS **0.0844**
-- final frame differs from the music-end frame by **135,052 pixels**
-- Download click points at a `blob:` URL named `msharing-drum-16x9.webm`
+- file type **video/mp4;codecs=avc1**, 12,102,488 bytes
+- decoded audio **68.92 s**
+- score RMS **0.0236**, tail RMS **0.00023**, Thank You RMS **0.0838**
+- final frame differs from the music-end frame by **135,416 pixels**
+- Download click points at a `blob:` URL named `msharing-drum-16x9.mp4`
+- R2 highlights `35.png`, `36.png` and `44.png` decode at 1920×1080 and
+  change **18,017**, **18,017** and **2,813** pixels when their hit is active
 
 This covers the actual file, not only the encoder metadata.
 
@@ -327,9 +330,10 @@ exports `VIDEO_QUALITY_PRESETS`:
 | `light` | 30 fps | 4 Mbps | 128 kbps |
 
 `supportedVideoMimeType(Recorder, preference)` keeps the Plan's WebM V1 path
-first for `auto`: VP9, VP8, plain WebM, then MP4. The `mp4` preference tries
-`video/mp4;codecs=avc1`, then `video/mp4`, and falls back to WebM when the
-browser cannot record MP4. `webm` stays WebM-only.
+first for `auto`: VP9, VP8, plain WebM, then MP4. Drum Studio asks for `mp4`,
+which tries `video/mp4;codecs=avc1`, then `video/mp4`, and refuses to start
+when neither is supported rather than silently producing WebM. `webm` stays
+WebM-only.
 
 `recordCanvasVideo()` accepts `quality`, `mimePreference`, `frameRate`,
 `bitsPerSecond`, `audioBitsPerSecond` and `onProgress`; it passes the chosen
