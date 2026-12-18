@@ -1,4 +1,5 @@
 import { composeVideoFrame } from "./video-composition.js";
+import { drawThankYouFrame } from "./thank-you.js";
 
 const DEFAULT_WIDTH = 1920;
 const DEFAULT_HEIGHT = 1080;
@@ -105,6 +106,19 @@ function sanitizedDrumKit(kit) {
   };
 }
 
+function sanitizedThankYou(clip) {
+  if (!clip || typeof clip !== "object") return null;
+  return {
+    url: String(clip.url ?? ""),
+    color: String(clip.color ?? ""),
+    ratio: String(clip.ratio ?? ""),
+    durationSeconds: Math.max(0, finite(clip.durationSeconds)),
+    width: positive(clip.width, DEFAULT_WIDTH),
+    height: positive(clip.height, DEFAULT_HEIGHT),
+    video: clip.video ?? null,
+  };
+}
+
 function sanitizedDrumHits(hits) {
   return Array.isArray(hits)
     ? hits.filter((hit) => !hit?.type || hit.type === "note-on").map((hit) => ({
@@ -134,6 +148,13 @@ export function createExportSnapshot(input = {}) {
   const height = positive(input.height ?? input.ratio?.height, DEFAULT_HEIGHT);
   const durationSeconds = Math.max(0, finite(input.durationSeconds));
   const countInSeconds = Math.max(0, finite(input.countInSeconds));
+  const timeline = sanitizedTimeline(input.timeline);
+  const thankYou = sanitizedThankYou(input.thankYou);
+  const tailSeconds = Math.max(0, finite(input.tailSeconds, thankYou ? 1 : 0));
+  const musicDurationSeconds = Math.max(0, finite(
+    input.musicDurationSeconds,
+    timeline?.durationSeconds ?? Math.max(0, durationSeconds - countInSeconds - tailSeconds),
+  ));
   const snapshot = {
     version: 1,
     width,
@@ -160,6 +181,9 @@ export function createExportSnapshot(input = {}) {
     countPattern: input.countPattern === undefined ? null : String(input.countPattern),
     durationSeconds,
     countInSeconds,
+    musicDurationSeconds,
+    tailSeconds,
+    thankYou,
     capped: input.capped === true,
     audioMode: input.audioMode === "required" ? "required" : "optional",
     soundModel: input.soundModel === undefined ? null : String(input.soundModel),
@@ -170,7 +194,7 @@ export function createExportSnapshot(input = {}) {
     drumKit: sanitizedDrumKit(input.drumKit),
     drumHits: sanitizedDrumHits(input.drumHits),
     pages: sanitizedPages(input.pages),
-    timeline: sanitizedTimeline(input.timeline),
+    timeline,
     cursorEvents: Array.isArray(input.cursorEvents)
       ? input.cursorEvents.map((event) => ({
         time: finite(event?.time),
@@ -226,7 +250,20 @@ export function composeSnapshotFrame(context, snapshot, seconds) {
   if (!snapshot) throw new TypeError("composeSnapshotFrame requires an export snapshot");
   const time = Math.max(0, Math.min(snapshot.durationSeconds, finite(seconds)));
   const countIn = Math.max(0, finite(snapshot.countInSeconds));
-  const musicTime = Math.max(0, time - countIn);
+  const musicDuration = Math.max(0, finite(snapshot.musicDurationSeconds, snapshot.timeline?.durationSeconds ?? 0));
+  const musicEnd = countIn + musicDuration;
+  const tailEnd = musicEnd + Math.max(0, finite(snapshot.tailSeconds));
+  if (snapshot.thankYou && time >= tailEnd - 1e-6) {
+    drawThankYouFrame(context, snapshot.thankYou, { width: snapshot.width, height: snapshot.height });
+    return {
+      phase: "thank-you",
+      pageIndex: Math.max(0, snapshot.notationImages.length - 1),
+      cursor: null,
+      countLabel: "—",
+      thankYouTime: time - tailEnd,
+    };
+  }
+  const musicTime = Math.max(0, Math.min(musicDuration, time - countIn));
   const cursor = cursorAtTime(snapshot, musicTime);
   const pageIndex = cursor?.pageIndex ?? pageIndexAtTime(snapshot, musicTime);
   const notationImage = snapshot.notationImages[pageIndex] ?? null;
@@ -254,5 +291,10 @@ export function composeSnapshotFrame(context, snapshot, seconds) {
     drumHits: snapshot.drumHits,
     timeSeconds: musicTime,
   });
-  return { pageIndex, cursor, countLabel };
+  return {
+    phase: time < countIn ? "count-in" : "performance",
+    pageIndex,
+    cursor,
+    countLabel,
+  };
 }

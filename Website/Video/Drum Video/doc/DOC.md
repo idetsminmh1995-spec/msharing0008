@@ -154,3 +154,27 @@ Page has 2. The same run exports a 62-second VP9/Opus WebM at 1080p60.
 
 This replaces the earlier note that Page view rendered a full page: it still
 renders a page of two systems, but at the same readable size as Horizontal.
+
+## 2026-12-06 — The final video ends on the R2 Thank You clip
+
+Drum Studio now appends the R2 Thank You clip after the one-second music tail.
+The clip is chosen by the frame's ratio and the Video Color control:
+
+```text
+thankvideo/drum/16x9/16x9 Black.mp4
+thankvideo/drum/16x9/16x9 White.mp4
+thankvideo/drum/1x1/1x1 Black.mp4
+thankvideo/drum/9x16/9x16 Black.mp4
+```
+
+The Video Engine's `thank-you.js` builds the path, reads the clip duration,
+draws its frames and routes its audio into the same export destination as the
+Sound Engine. The exact colour is used first; the other colour is the fallback
+so a missing upload costs the colour, not the ending. The export duration is
+`count-in + score + 1 s tail + clip duration`.
+
+Measured in `test-create-video-browser.mjs` on `drum-44-30.musicxml` at
+1920×1080: `videoDuration = 69 s`, `thankYouDuration = 6 s`, the URL is
+`thankvideo/drum/16x9/16x9 Black.mp4`, and the recorded file is still a
+VP9/Opus WebM. Cache keys: `thank-you.js?v=fbae8c8ce645`,
+`video-session.js?v=d1812174b267`, `drum-studio.js?v=97cebe3c6f6b`.

@@ -3,9 +3,10 @@ import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDur
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
 import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo } from "./video-encoder.js?v=2e9248399a25";
-import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=784163d49c41";
+import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=d1812174b267";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
 import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./count-voice.js?v=f2053d724250";
+import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./thank-you.js?v=fbae8c8ce645";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -76,6 +77,10 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
   let currentCursorEvents = [];
   let currentPlaybackEvents = [];
   let currentDrumKit = null;
+  let currentThankYouClip = null;
+  let thankYouClipKey = "";
+  let thankYouClipPromise = null;
+  let thankYouPlayback = null;
   let drumKitPromise = null;
   let drumKitPromiseKey = "";
   let drumKitKey = "";
@@ -356,6 +361,30 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     return drumKitPromise;
   };
 
+  const selectedThankYou = () => ({
+    ratio: fields.ratio?.value || "16:9",
+    color: fields.color?.value || "black",
+  });
+
+  const ensureThankYouClip = async () => {
+    const selection = selectedThankYou();
+    const key = `${selection.ratio}/${selection.color}`;
+    if (currentThankYouClip && thankYouClipKey === key) return currentThankYouClip;
+    if (thankYouClipPromise && thankYouClipKey === key) return thankYouClipPromise;
+    thankYouClipKey = key;
+    thankYouClipPromise = loadThankYouClip(selection).then((clip) => {
+      currentThankYouClip = clip;
+      return clip;
+    }).catch((error) => {
+      currentThankYouClip = null;
+      thankYouClipKey = "";
+      throw error;
+    }).finally(() => {
+      thankYouClipPromise = null;
+    });
+    return thankYouClipPromise;
+  };
+
   const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null, countSeconds = timeSeconds) => {
     composeVideoFrame(context, {
       width,
@@ -427,6 +456,10 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
         ? currentNotationImages
         : await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
       const drumKit = await ensureDrumKit();
+      const thankYou = await ensureThankYouClip();
+      const tailSeconds = 1;
+      const musicDurationSeconds = timeline.durationSeconds;
+      const totalDurationSeconds = countIn + musicDurationSeconds + tailSeconds + thankYou.durationSeconds;
       let countVoice = { buffers: new Map(), source: null, diagnostics: [] };
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
@@ -448,8 +481,11 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
         meter: currentMeter,
         bpm: currentBpm,
         countMode: fields.count?.value,
-        durationSeconds: countIn + timeline.durationSeconds,
+        durationSeconds: totalDurationSeconds,
         countInSeconds: countIn,
+        musicDurationSeconds,
+        tailSeconds,
+        thankYou,
         capped: duration.capped,
         soundModel: selectedSoundModel(),
         soundVolume: Number(fields.soundModelVolume?.value) || 80,
@@ -491,6 +527,12 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
           if (exportEngine && currentNotationDocument) {
             const startTime = Number.isFinite(audioContextTime) ? audioContextTime : soundAudioContext.currentTime;
             playCountIn(exportAudioDestination, startTime + 0.05, countIn);
+            connectThankYouAudio(soundAudioContext, thankYou, exportAudioDestination);
+            thankYouPlayback?.cancel();
+            thankYouPlayback = startThankYouClip(thankYou, {
+              context: soundAudioContext,
+              startTime: startTime + 0.05 + countIn + musicDurationSeconds + tailSeconds,
+            });
             exportEngine.play(currentNotationDocument, {
               defaultTempoBpm: Number(currentBpm) || undefined,
               startDelaySeconds: countIn + 0.05,
@@ -510,10 +552,13 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
         download.dataset.videoType = blob.videoMimeType || "video/webm";
         download.dataset.videoSize = String(blob.size);
         download.dataset.videoFrameRate = String(blob.videoFrameRate || qualityPreset.frameRate);
+        download.dataset.thankYouUrl = thankYou.url;
+        download.dataset.thankYouDuration = thankYou.durationSeconds.toFixed(3);
+        download.dataset.videoTail = String(tailSeconds);
       }
       setExportProgress(1);
       const sizeMb = (blob.size / (1024 * 1024)).toFixed(1);
-      const capNote = snapshot.capped ? ` Video is capped at ${snapshot.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
+      const capNote = snapshot.capped ? ` Video is capped at ${duration.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
       const countNote = countVoice.source ? "" : " Count Voice R2 is unavailable; a click was used.";
       if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)} · ${qualityPreset.label} · ${sizeMb} MB). Download video is enabled.${capNote}${countNote}`;
     } catch (error) {
@@ -526,6 +571,8 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     } finally {
       exportController = null;
       exportEngine?.stop();
+      thankYouPlayback?.cancel();
+      thankYouPlayback = null;
       if (generate) generate.disabled = false;
     }
   };

@@ -120,10 +120,11 @@ node Website/Web/test-create-video-browser.mjs
 node Website/Web/test-device-audio-check-browser.mjs
 ```
 
-Current results: Video Engine **31/31**, Web drum map **3/3**, Create Video
+Current results: Video Engine **37/37**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
-pages with VP9 and Opus, a 62-second score-length clip at 1080p60, the red
-metadata borders and an uploaded blue logo read back from the exported frame.
+pages with VP9 and Opus, a 69-second clip at 1080p60 (62 s score + 1 s tail +
+6 s Thank You), the red metadata borders and an uploaded blue logo read back
+from the exported frame.
 
 ## Limits and preview contract
 
@@ -264,6 +265,42 @@ event, including active controllers, so the host can start the score after the
 Count Voice bar without a `setTimeout` race. The Video Engine suite is **29/29**;
 the Sound Engine suite is **68/68**. Cache keys:
 `video-session.js?v=fc13a85b8beb`, `sound-engine.js?v=253a8a8458ce`.
+
+
+## 2026-12-06 — The ending is the R2 Thank You clip
+
+Drum Studio now appends the R2 Thank You clip after the score. The bucket
+layout is one clip per ratio and colour:
+
+```text
+thankvideo/drum/16x9/16x9 Black.mp4
+thankvideo/drum/16x9/16x9 White.mp4
+thankvideo/drum/1x1/1x1 Black.mp4
+thankvideo/drum/9x16/9x16 Black.mp4
+```
+
+`thank-you.js` owns the path rule, the metadata load and the frame draw. The
+selected clip is the exact ratio and colour; the other colour is the fallback
+when an upload is missing. A clip with no readable duration is rejected rather
+than appended as an empty tail.
+
+The export timeline is now:
+
+```text
+count-in + score + 1 s tail + Thank You clip duration
+```
+
+`video-session.js` stores `musicDurationSeconds`, `tailSeconds` and the loaded
+clip in the export snapshot. `composeSnapshotFrame()` holds the last music
+frame during the tail and switches to the clip at the exact tail boundary.
+The clip's audio is routed through the same `MediaStreamDestination` as the
+Sound Engine, so the recorded WebM keeps both the score and the ending.
+
+Measured on `drum-44-30.musicxml` at 1920×1080 in
+`test-create-video-browser.mjs`: the 16:9 black export reports
+`videoDuration = 69 s` (the 62 s score plus the 1 s tail and the 6 s clip),
+the download carries `thankYouUrl` and `thankYouDuration = 6`, and the file
+remains a VP9/Opus WebM. Video Engine **37/37**.
 
 ## 2026-12-06 — Selectable export quality and format
 

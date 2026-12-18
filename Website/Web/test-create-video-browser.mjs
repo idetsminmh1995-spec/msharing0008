@@ -391,6 +391,19 @@ try {
   assert.equal(blob.hasVp9, true);
   assert.ok(blob.videoDuration > 30, `expected the score-length export, got ${blob.videoDuration}s`);
   assert.doesNotMatch(status, /capped/);
+  const thankYou = await evaluate(`(() => {
+    const download = document.querySelector('[data-download-video]');
+    return {
+      url: download.dataset.thankYouUrl,
+      duration: Number(download.dataset.thankYouDuration),
+      tail: Number(download.dataset.videoTail),
+      videoDuration: Number(download.dataset.videoDuration),
+    };
+  })()`);
+  assert.match(thankYou.url, /thankvideo\/drum\/16x9\/16x9%20Black\.mp4$/, 'the 16:9 black export must use the matching Thank You clip');
+  assert.equal(thankYou.duration, 6, 'the R2 Thank You clip is six seconds');
+  assert.equal(thankYou.tail, 1, 'the music tail is one second');
+  assert.ok(thankYou.videoDuration > 65, `the export must include the 1s tail and 6s Thank You clip, got ${thankYou.videoDuration}s`);
   const visual = await evaluate(`(async () => {
     const download = document.querySelector('[data-download-video]');
     const video = document.createElement('video');
