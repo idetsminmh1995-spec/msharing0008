@@ -20,6 +20,8 @@ export interface DrumInstrumentMapping {
   readonly aliasOf?: number;
   /** Present when the lane is a house convention rather than a published standard. */
   readonly convention?: string;
+  /** Present when this lane deliberately differs from the hand/feet stem rule. */
+  readonly stemReason?: string;
 }
 
 function display(step: Pitch["step"], octave: number, notehead?: string, stem?: "up" | "down"): DrumDisplay {
@@ -33,7 +35,7 @@ function display(step: Pitch["step"], octave: number, notehead?: string, stem?: 
 // published standard. Sources: SMuFL percussion notehead notes (x, diamond,
 // triangle, cross, circle-x, square, slash), Gould, Behind Bars, percussion
 // chapter, and common drum-notation legends.
-const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, string, "up" | "down", number?])[] = [
+const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, string, "up" | "down", ...(number | string | undefined)[]])[] = [
   [27, "High Q", "A", 3, "x", "down"],
   [28, "Slap", "A", 3, "triangle", "down"],
   [29, "Scratch Push", "A", 3, "cross", "down"],
@@ -48,11 +50,11 @@ const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, s
   [38, "Acoustic Snare", "C", 5, "normal", "up"],
   [39, "Hand Clap", "B", 5, "circle-x", "up"],
   [40, "Electric Snare", "C", 5, "normal", "up", 38],
-  [41, "Low Floor Tom", "E", 4, "normal", "down"],
+  [41, "Low Floor Tom", "E", 4, "normal", "up"],
   [42, "Closed Hi-Hat", "G", 5, "x", "up"],
-  [43, "High Floor Tom", "G", 4, "normal", "down"],
+  [43, "High Floor Tom", "G", 4, "normal", "up"],
   [44, "Pedal Hi-Hat", "D", 4, "x", "down"],
-  [45, "Low Tom", "A", 4, "normal", "down"],
+  [45, "Low Tom", "A", 4, "normal", "up"],
   [46, "Open Hi-Hat", "G", 5, "x-open", "up"],
   [47, "Low-Mid Tom", "B", 4, "normal", "up"],
   [48, "Hi-Mid Tom", "D", 5, "normal", "up"],
@@ -93,8 +95,8 @@ const GM_DRUM_ROWS: readonly (readonly [number, string, Pitch["step"], number, s
   [83, "Jingle Bell", "D", 6, "slash", "up"],
   [84, "Belltree", "A", 5, "normal", "up"],
   [85, "Castanets", "G", 5, "normal", "up"],
-  [86, "Mute Surdo", "A", 3, "normal", "down"],
-  [87, "Open Surdo", "G", 3, "normal", "down"],
+  [86, "Mute Surdo", "A", 3, "normal", "down", undefined, "low surdo sits below the staff and keeps a down stem"],
+  [87, "Open Surdo", "G", 3, "normal", "down", undefined, "low surdo sits below the staff and keeps a down stem"],
 ];
 
 const CONVENTION_KEYS: ReadonlySet<number> = new Set([
@@ -109,15 +111,24 @@ const CONVENTION_KEYS: ReadonlySet<number> = new Set([
  * instrument's notation field by field.
  */
 export const DRUM_INSTRUMENTS: Readonly<Record<number, DrumInstrumentMapping>> = Object.freeze(
-  Object.fromEntries(GM_DRUM_ROWS.map(([key, name, step, octave, notehead, stem, aliasOf]) => [
+  Object.fromEntries(GM_DRUM_ROWS.map(([key, name, step, octave, notehead, stem, aliasOf, stemReason]) => [
     key,
     Object.freeze({
       key, name, step, octave, notehead, stem,
-      ...(aliasOf === undefined ? {} : { aliasOf }),
+      ...(typeof aliasOf === "number" ? { aliasOf } : {}),
       ...(CONVENTION_KEYS.has(key) ? { convention: "house" } : {}),
+      ...(typeof stemReason === "string" ? { stemReason } : {}),
     }),
   ])) as Record<number, DrumInstrumentMapping>,
 );
+
+/** Keys whose stem is a foot/stick-down stroke rather than a hand stroke. */
+export const PERCUSSION_FOOT_KEYS: ReadonlySet<number> = Object.freeze(new Set([35, 36, 44]));
+
+/** The one stem rule: feet down, every other kit and auxiliary instrument up. */
+export function percussionStemRule(key: number): "up" | "down" {
+  return PERCUSSION_FOOT_KEYS.has(key) ? "down" : "up";
+}
 
 /** General MIDI percussion keys (GM1 35-81 and GM2 27-34, 82-87) and their staff notation. */
 export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = Object.freeze(

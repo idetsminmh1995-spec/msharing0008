@@ -41,3 +41,23 @@ test("the 16th groove has one beam group per beat and separate voice stems", () 
   const chord = layout.events.find((event) => event.sourceId === "groove-4");
   assert.deepEqual(chord?.noteheads.map((head) => head.glyphName), ["noteheadXBlack", "noteheadBlack"]);
 });
+
+test("the hands and feet voices keep separate beams and no stem crosses another voice's notehead", () => {
+  const layout = layoutScore(percussionFixtureScore());
+  const byId = new Map(layout.events.map((event) => [event.sourceId, event]));
+  for (const beam of layout.beams) {
+    const voices = new Set(beam.eventIds.map((id) => byId.get(id)?.voiceNumber));
+    assert.equal(voices.size, 1, `beam ${beam.eventIds.join(",")} mixes voices ${[...voices].join(",")}`);
+  }
+  const noteheads = layout.events.flatMap((event) => event.noteheads.map((head) => ({ ...head, sourceId: event.sourceId })));
+  for (const event of layout.events) {
+    if (event.stem === undefined) continue;
+    const low = Math.min(event.stem.y1, event.stem.y2) - 0.05;
+    const high = Math.max(event.stem.y1, event.stem.y2) + 0.05;
+    for (const head of noteheads) {
+      if (head.sourceId === event.sourceId) continue;
+      if (Math.abs(head.x - event.stem.x) > 0.25) continue;
+      assert.ok(head.y < low || head.y > high, `${event.sourceId} stem crosses ${head.sourceId} notehead at ${head.pitch}`);
+    }
+  }
+});

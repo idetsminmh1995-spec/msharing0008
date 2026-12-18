@@ -9,6 +9,7 @@ import {
   drumDisplayFor,
   drumInstrumentFor,
   drumKeyForPitch,
+  percussionStemRule,
 } from "../dist/index.js";
 
 const cataloguePath = fileURLToPath(new URL("../../Notation Doc/MAPPING.md", import.meta.url));
@@ -123,7 +124,7 @@ test("mapping audit: convention lanes name their convention and source", () => {
   }
   const text = readFileSync(fileURLToPath(new URL("../../Notation Doc/PERCUSSION_MAPPING.md", import.meta.url)), "utf8");
   for (const source of ["SMuFL", "Gould", "Behind Bars", "drum-notation"]) assert.match(text, new RegExp(source));
-  for (const key of conventionKeys) assert.match(text, new RegExp(`^\\| ${key} \\|.*\\| house \\|$`, "m"), `GM ${key} is missing from PERCUSSION_MAPPING.md`);
+  for (const key of conventionKeys) assert.match(text, new RegExp(`^\\| ${key} \\|.*\\| house \\| .+ \\|$`, "m"), `GM ${key} is missing from PERCUSSION_MAPPING.md`);
 });
 
 test("mapping audit: the kick lane F4 holds only the two kick aliases", () => {
@@ -166,3 +167,24 @@ test("mapping audit: MAPPING.md lists the canonical table exactly", () => {
   });
   assert.deepEqual(rows, expected, "MAPPING.md is stale; run npm run mapping:update");
 });
+
+test("mapping audit: stems follow the hand/feet rule, with a stated reason for every exception", () => {
+  for (let key = 35; key <= 87; key += 1) {
+    const mapping = DRUM_INSTRUMENTS[key];
+    const expected = percussionStemRule(key);
+    if (mapping.stem !== expected) {
+      assert.ok(mapping.stemReason !== undefined && mapping.stemReason.trim().length > 0, `GM ${key} ${mapping.name} breaks the stem rule without a stemReason`);
+    }
+  }
+  assert.equal(percussionStemRule(41), "up");
+  assert.equal(percussionStemRule(43), "up");
+  assert.equal(percussionStemRule(45), "up");
+  assert.equal(percussionStemRule(47), "up");
+  assert.equal(percussionStemRule(48), "up");
+  assert.equal(percussionStemRule(50), "up");
+  assert.equal(percussionStemRule(35), "down");
+  assert.equal(percussionStemRule(36), "down");
+  assert.equal(percussionStemRule(44), "down");
+  assert.equal(DRUM_INSTRUMENTS[86].stemReason, "low surdo sits below the staff and keeps a down stem");
+});
+
