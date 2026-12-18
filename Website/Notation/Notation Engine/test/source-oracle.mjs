@@ -131,6 +131,10 @@ export function sourceMusicXml(bytes, filename) {
   const spellings = [];
   const durationByMeasure = {};
   const keyTimes = [];
+  const clefs = [];
+  let ties = 0;
+  let slurs = 0;
+  let tuplets = 0;
   for (const part of parts) {
     const measures = elementChildren(part, "measure");
     const staves = musicXmlStaves(part, measures);
@@ -138,6 +142,7 @@ export function sourceMusicXml(bytes, filename) {
     let divisions = 1;
     let key = { fifths: 0, mode: "major" };
     let time = { beats: 4, beatUnit: 4 };
+    let clef = "G2";
     measures.forEach((measure, measureIndex) => {
       for (const attributes of elementChildren(measure, "attributes")) {
         const nextDivisions = Number(childText(attributes, "divisions"));
@@ -153,9 +158,18 @@ export function sourceMusicXml(bytes, filename) {
           const beatUnit = Number(childText(timeNode, "beat-type"));
           if (Number.isInteger(beats) && Number.isInteger(beatUnit)) time = { beats, beatUnit };
         }
+        for (const clefNode of elementChildren(attributes, "clef")) {
+          clef = `${childText(clefNode, "sign") ?? "G"}${childText(clefNode, "line") ?? ""}`;
+        }
       }
-      for (let staff = 0; staff < staves; staff += 1) keyTimes.push(`${measureIndex}|${key.fifths}|${key.mode}|${time.beats}/${time.beatUnit}`);
+      for (let staff = 0; staff < staves; staff += 1) {
+        keyTimes.push(`${measureIndex}|${key.fifths}|${key.mode}|${time.beats}/${time.beatUnit}`);
+        clefs.push(clef);
+      }
       for (const note of elementChildren(measure, "note")) {
+        ties += descendants(note, "tie").filter((tie) => attributeOf(tie, "type") === "start").length;
+        slurs += descendants(note, "slur").filter((slur) => attributeOf(slur, "type") === "start").length;
+        tuplets += descendants(note, "time-modification").length;
         const pitch = firstChild(note, "pitch");
         if (pitch !== undefined) {
           const parsed = musicXmlPitch(pitch);
@@ -170,7 +184,7 @@ export function sourceMusicXml(bytes, filename) {
       }
     });
   }
-  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets };
 }
 
 function parseFraction(value) {
@@ -361,6 +375,10 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
   const percussionPitches = [];
   const durationByMeasure = {};
   const keyTimes = [];
+  const clefs = [];
+  let ties = 0;
+  let slurs = 0;
+  let tuplets = 0;
   for (const part of score.parts) {
     const isPercussion = part.instrumentId !== undefined && percussion.has(part.instrumentId);
     for (const staff of part.staves) {
@@ -370,10 +388,14 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
       staff.measures.forEach((measure, measureIndex) => {
         if (measure.attributes?.key !== undefined) key = measure.attributes.key;
         if (measure.attributes?.time !== undefined) time = measure.attributes.time;
+        if (measure.attributes?.clef !== undefined) clefs.push(`${measure.attributes.clef.sign}${measure.attributes.clef.line ?? ""}`);
         keyTimes.push(`${measureIndex}|${key?.fifths ?? 0}|${includeKeyMode ? (key?.mode ?? "major") : ""}|${time?.beats ?? 4}/${time?.beatUnit ?? 4}`);
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind !== "rest") addMeasureDuration(durationByMeasure, measureIndex, fractionToNumber(event.duration) * 4);
+            if (event.tie?.start === true) ties += 1;
+            if (event.slur?.start === true) slurs += 1;
+            if (event.writtenDuration?.tuplet !== undefined) tuplets += 1;
             if (isPercussion) {
               if (event.kind === "note") percussionPitches.push(enginePitchMidi(event.soundingPitch));
               else if (event.kind === "chord") for (const tone of event.tones) percussionPitches.push(enginePitchMidi(tone.soundingPitch));
@@ -393,7 +415,7 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
       });
     }
   }
-  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets };
 }
 
 export function sourceFacts(bytes, filename) {

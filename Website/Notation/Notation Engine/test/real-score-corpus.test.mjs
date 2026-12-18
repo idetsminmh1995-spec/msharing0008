@@ -21,12 +21,12 @@ function expectedFormat(directory, name) {
   throw new Error(`Unclassified corpus file ${directory}/${name}`);
 }
 
-test("corpus expectations cover exactly the 31 real-score files", () => {
+test("corpus expectations cover exactly the 32 real-score files", () => {
   assert.equal(expected.schemaVersion, 1);
-  assert.equal(entries.length, 31);
+  assert.equal(entries.length, 32);
   assert.deepEqual(Object.keys(expected.files).sort(), entries.map((entry) => entry.key).sort());
   assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 10);
-  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 11);
+  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 12);
   assert.equal(entries.filter((entry) => entry.directory === "guitarpro").length, 10);
 });
 

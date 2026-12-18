@@ -41,7 +41,7 @@ test("corpus:gallery renders every corpus file into one JSON and SVG set", () =>
     execFileSync(process.execPath, ["scripts/corpus-gallery.mjs", "--out", directory], { cwd: root, encoding: "utf8", timeout: 300_000 });
     const gallery = JSON.parse(readFileSync(join(directory, "gallery.json"), "utf8"));
     assert.equal(gallery.schemaVersion, 1);
-    assert.equal(gallery.files.length, 31);
+    assert.equal(gallery.files.length, 32);
     for (const entry of gallery.files) {
       assert.ok(entry.error === undefined, `${entry.key} failed: ${JSON.stringify(entry.diagnostics)}`);
       assert.ok(entry.svg !== undefined && entry.svg.endsWith(".svg"));
