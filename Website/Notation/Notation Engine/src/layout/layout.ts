@@ -2367,7 +2367,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (first !== undefined && last !== undefined && ratio !== undefined) {
           const direction = layouts.find((layout) => layout.stem !== undefined)?.stem?.direction ?? "up";
           const ys = layouts.flatMap((layout) => layout.noteheads.length === 0 ? [layout.y] : layout.noteheads.map((head) => head.y));
-          const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
+          const runIds = new Set(run.map((record) => record.event.id));
+          const runBeams = beams.filter((beam) => beam.eventIds.some((id) => runIds.has(id)));
+          const beamTop = Math.min(...runBeams.map((beam) => Math.min(beam.y1, beam.y2) - beam.thickness / 2));
+          const beamBottom = Math.max(...runBeams.map((beam) => Math.max(beam.y1, beam.y2) + beam.thickness / 2));
+          const y = direction === "up"
+            ? Math.min(Math.min(...ys) - 2.5 * lineSpacing, beamTop - 1.5 * lineSpacing)
+            : Math.max(Math.max(...ys) + 2.5 * lineSpacing, beamBottom + 1.5 * lineSpacing);
           const digitNames = String(ratio.actual).split("").map((digit) => `tuplet${digit}`);
           const glyphNames = digitNames.every((name) => glyphSource(name) !== undefined) ? digitNames : undefined;
           tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...(ratio.bracket === false ? { bracket: false } : {}), ...(glyphNames === undefined ? {} : { glyphNames }) });
