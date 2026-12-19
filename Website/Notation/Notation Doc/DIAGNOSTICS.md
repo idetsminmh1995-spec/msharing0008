@@ -24,6 +24,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `CURSOR_STAFF_NOT_FOUND` | warning | `src/render/cursor-map.ts` | 1 |
 | `DUPLICATE_ID` | error | `src/validate.ts` | 1 |
 | `DURATION_MISMATCH` | error | `src/validate.ts` | 1 |
+| `DYNAMIC_PLACEMENT_DISPLACED` | warning | `src/layout/layout.ts` | 1 |
 | `EMPTY_CHORD` | error | `src/validate.ts` | 1 |
 | `EMPTY_MEASURE` | error | `src/validate.ts` | 1 |
 | `EMPTY_PART` | error | `src/validate.ts` | 1 |

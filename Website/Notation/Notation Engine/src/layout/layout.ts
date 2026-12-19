@@ -52,6 +52,9 @@ function layoutSpacingAt(score: ScoreDocument, measureIndex: number): LayoutSpac
 
 const DURATION_SPACING_SCALE = 8;
 const DIRECTION_STACK_GAP = 2;
+const DYNAMIC_STANDARD_GAP = 1.5;
+const DYNAMIC_COLLISION_STEP = 1.2;
+const DYNAMIC_MAX_DISPLACEMENT = 6;
 const NAVIGATION_STACK_GAP = 4;
 const SPACING_POWER = 0.6;
 const NOTE_SPACING_BY_DURATION: readonly (readonly [number, number])[] = [
@@ -551,6 +554,39 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       return fallbackMetrics();
     }
     return value;
+  };
+  type InkBox = { readonly x1: number; readonly x2: number; readonly y1: number; readonly y2: number };
+  const boxesOverlap = (left: InkBox, right: InkBox): boolean => left.x1 < right.x2 - 1e-9 && right.x1 < left.x2 - 1e-9 && left.y1 < right.y2 - 1e-9 && right.y1 < left.y2 - 1e-9;
+  const glyphBox = (name: string, x: number, y: number, scale = 1): InkBox => {
+    const bBox = metrics(name).bBox;
+    return { x1: x + bBox.bBoxSW[0] * scale, x2: x + bBox.bBoxNE[0] * scale, y1: y - bBox.bBoxNE[1] * scale, y2: y - bBox.bBoxSW[1] * scale };
+  };
+  const placeDynamic = (
+    glyphName: string,
+    x: number,
+    placement: "above" | "below",
+    staffTop: number,
+    staffBottom: number,
+    occupied: InkBox[],
+    sourceId: string | undefined,
+  ): number => {
+    const bBox = metrics(glyphName).bBox;
+    const baseY = placement === "above"
+      ? staffTop - DYNAMIC_STANDARD_GAP + bBox.bBoxSW[1]
+      : staffBottom + DYNAMIC_STANDARD_GAP + bBox.bBoxNE[1];
+    let y = baseY;
+    let displacement = 0;
+    let box = glyphBox(glyphName, x, y);
+    while (occupied.some((other) => boxesOverlap(box, other)) && displacement < DYNAMIC_MAX_DISPLACEMENT) {
+      y += placement === "above" ? -DYNAMIC_COLLISION_STEP : DYNAMIC_COLLISION_STEP;
+      displacement += DYNAMIC_COLLISION_STEP;
+      box = glyphBox(glyphName, x, y);
+    }
+    if (occupied.some((other) => boxesOverlap(box, other))) {
+      diagnostics.push({ code: "DYNAMIC_PLACEMENT_DISPLACED", severity: "warning", message: `Dynamic ${glyphName} could not clear nearby ink within ${DYNAMIC_MAX_DISPLACEMENT} staff spaces`, ...(sourceId === undefined ? {} : { path: sourceId }) });
+    }
+    occupied.push(box);
+    return y;
   };
   const timeSignatureDigits = (value: number): readonly string[] => [...String(Math.max(0, Math.trunc(value)))].map((digit) => `timeSig${digit}`);
   const timeSignatureNumerator = (time: TimeSignature): readonly string[] => {
@@ -1141,6 +1177,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         }
         const spacingFraction = (position: Fraction): number => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
 
+        const pendingDynamics: { readonly target: "symbol" | "mark"; readonly sourceId?: string; readonly value: string; readonly glyphName: string; readonly x: number; readonly placement: "above" | "below"; readonly order: number }[] = [];
         const directionStackAbove = new Map<string, number>();
         const directionStackBelow = new Map<string, number>();
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
@@ -1211,6 +1248,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           }
           const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
           const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
+          if (direction.kind === "dynamic" && glyphName !== undefined) {
+            pendingDynamics.push({ target: "symbol", sourceId: direction.id, value: direction.value, glyphName, x: directionX, placement, order: pendingDynamics.length });
+            continue;
+          }
           const directionKey = fractionKey(direction.position);
           const stacks = placement === "below" ? directionStackBelow : directionStackAbove;
           const stack = stacks.get(directionKey) ?? 0;
@@ -1676,16 +1717,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 : safeTop - (2 + aboveArticulations * 1.2 + stackIndex * 1.2) * lineSpacing;
               marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...(event.ornamentPlacements?.[ornament] === undefined ? {} : { placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
-            let aboveDynamicIndex = 0;
-            let belowDynamicIndex = 0;
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
-              const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
-              const stackIndex = dynamic.placement === "above" ? aboveDynamicIndex++ : belowDynamicIndex++;
-              const y = dynamic.placement === "above"
-                ? safeTop - (3 + stackIndex * 1.2) * lineSpacing
-                : dynamicBottom + (2.2 + stackIndex * 1.2) * lineSpacing;
-              marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y, ...(dynamic.placement === undefined ? {} : { placement: dynamic.placement }), ...(glyphName === undefined ? {} : { glyphName }) });
+              const placement = dynamic.placement === "above" ? "above" : "below";
+              if (glyphName !== undefined) {
+                pendingDynamics.push({ target: "mark", sourceId: event.id, value: dynamic.value, glyphName, x, placement, order: pendingDynamics.length });
+              } else {
+                const dynamicBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+                marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y: placement === "above" ? safeTop - 3 * lineSpacing : dynamicBottom + 2.2 * lineSpacing, placement });
+              }
             }
             lyrics.push(...eventLyrics);
             const eventDrumLike = entry.percussion || (event.kind === "note" && event.notehead === "x");
@@ -1707,6 +1747,45 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               crossBucket.push(event.id);
               crossBeamCandidates.set(crossKey, crossBucket);
               if (beamState === "end") group.closed = true;
+            }
+          }
+        }
+        if (pendingDynamics.length > 0) {
+          const staffBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+          const occupied: InkBox[] = [];
+          const addGlyph = (name: string, x: number, y: number, scale = 1): void => { occupied.push(glyphBox(name, x, y, scale)); };
+          for (const symbol of symbols) {
+            if (symbol.pageIndex !== pageIndex || symbol.partId !== entry.partId || symbol.staffNumber !== entry.staffNumber || symbol.measureIndex !== measureIndex || symbol.systemIndex !== systemIndex) continue;
+            if (symbol.glyphName !== undefined) addGlyph(symbol.glyphName, symbol.x, symbol.y, symbol.scale ?? 1);
+            if (symbol.text !== undefined) occupied.push({ x1: symbol.textX ?? symbol.x, x2: (symbol.textX ?? symbol.x) + symbol.text.length * 0.58, y1: symbol.y - 1.2, y2: symbol.y + 0.2 });
+          }
+          for (const mark of marks) {
+            if (mark.pageIndex !== undefined && mark.pageIndex !== pageIndex) continue;
+            if (mark.glyphName !== undefined) addGlyph(mark.glyphName, mark.x, mark.y, mark.glyphScale ?? 1);
+            else occupied.push({ x1: mark.x, x2: mark.x + mark.value.length * 0.58, y1: mark.y - 1.2, y2: mark.y + 0.2 });
+          }
+          for (const lyric of lyrics) {
+            if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;
+            occupied.push({ x1: lyric.x, x2: lyric.x + lyric.text.length * 0.58, y1: lyric.y - 1.15, y2: lyric.y + 0.25 });
+          }
+          for (const event of events) {
+            if (event.pageIndex !== pageIndex || event.partId !== entry.partId || event.staffNumber !== entry.staffNumber || event.measureIndex !== measureIndex || event.systemIndex !== systemIndex) continue;
+            for (const head of event.noteheads) {
+              if (head.glyphName.length > 0) addGlyph(head.glyphName, head.x, head.y, head.scale ?? 1);
+            }
+            for (const flag of event.flags) addGlyph(flag.glyphName, flag.x, flag.y, flag.scale ?? 1);
+            for (const dot of event.dots) addGlyph(dot.glyphName, dot.x, dot.y);
+            for (const accidental of event.accidentals ?? []) addGlyph(accidental.glyphName, accidental.x, accidental.y);
+            for (const ledger of event.ledgerLines) occupied.push({ x1: ledger.x1, x2: ledger.x2, y1: ledger.y - 0.08, y2: ledger.y + 0.08 });
+            if (event.stem !== undefined) occupied.push({ x1: event.stem.x - event.stem.thickness / 2, x2: event.stem.x + event.stem.thickness / 2, y1: Math.min(event.stem.y1, event.stem.y2), y2: Math.max(event.stem.y1, event.stem.y2) });
+          }
+          pendingDynamics.sort((left, right) => left.x - right.x || left.order - right.order);
+          for (const pending of pendingDynamics) {
+            const y = placeDynamic(pending.glyphName, pending.x, pending.placement, staffTop, staffBottom, occupied, pending.sourceId);
+            if (pending.target === "symbol") {
+              symbols.push({ kind: "dynamic", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: pending.x, y, placement: pending.placement, glyphName: pending.glyphName });
+            } else {
+              marks.push({ kind: "dynamic", pageIndex, ...(pending.sourceId === undefined ? {} : { sourceId: pending.sourceId }), value: pending.value, x: pending.x, y, placement: pending.placement, glyphName: pending.glyphName });
             }
           }
         }
