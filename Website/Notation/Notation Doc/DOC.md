@@ -11,9 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run typecheck`, `npm run build` and
-`npm test` pass **658/658** Engine tests; the published browser bundle has not
-been rebuilt in this pass because `build:browser` writes outside `Website/Notation/`.
+**Last verified:** 2026-12-06 — `npm run verify` passes **778/778** Engine
+tests (typecheck, build, browser bundle and the full suite).
 
 ## Responsibilities and boundary
 
@@ -63,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify        # typecheck + build + browser bundle + 655 tests
+npm run verify        # typecheck + build + browser bundle + 778 tests
 npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 
@@ -797,3 +796,29 @@ runs those Notation checks without `build:browser`, so it does not write
 `Website/Web/Web/notation-engine-public.js`. That host asset must be rebuilt by
 the owner before a release that consumes the new `RenderSourceEntry` fields or
 the changed percussion SVG.
+
+
+## 2026-12-06 — Engraving hardening: beams, tuplets, marks and signatures
+
+Each item below started as a failing assertion, not a visual hunch. The test
+name is the proof; the code change is the minimum that makes it pass.
+
+| Area | Defect found | Fix | Test |
+| --- | --- | --- | --- |
+| Beams | No guard tied a beam to its first/last stem or to one measure. | Layout already did both; the test now pins it. | `beam-barline.test.mjs` |
+| Tuplets | A beamed tuplet bracket sat 2.5 spaces from the noteheads, inside an up-stem beam and across the stems. | The bracket also clears the beam's own top/bottom edge. | `tuplet-geometry.test.mjs` |
+| Articulations | A `below` articulation forced onto a stem-down note crossed the stem. | The mark shifts horizontally by the overlap when its ink box meets the stem. | `articulation-placement.test.mjs` |
+| Dynamics | Every level already sat below the staff and cleared lyrics and stems. | No change; the test pins all three rules. | `dynamic-placement.test.mjs` |
+| Slurs | A slur's height came from its endpoints only and was capped at 3.6 spaces, so it ran through a higher intervening note. | The curve grows until every intervening notehead and stem is clear, above or below. | `slur-tie-geometry.test.mjs` |
+| Clefs | A G2 clef on a one-line staff was placed one space above the only line. | The named line is clamped to the staff's line count. | `signature-placement.test.mjs` |
+| Part names | A part name was centred on its own staves and a group bracket spanned only its parts. | No change; the test pins both. | `part-name-group.test.mjs` |
+| Hairpins | Every wedge was drawn below the staff; a parsed `placement="above"` was ignored. | The wedge uses its placement, defaulting below. | `hairpin-placement.test.mjs` |
+
+Measured facts added to [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md):
+a beam is cut at a barline, a tuplet bracket clears its beam by at least one
+staff space, a slur clears every notehead it spans, a clef never leaves the
+staff's own lines, and a hairpin honours above/below placement.
+
+No golden layout or SVG hash moved in this pass: the fixtures that exercise
+these paths are the focused tests above, and the corpus has no case where the
+old and new geometry differ.
