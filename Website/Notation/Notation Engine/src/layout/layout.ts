@@ -1586,7 +1586,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < 2 * lineSpacing) column += 1;
               accidentalColumns[column] = toneY;
               const parenthesized = tone.display !== undefined && tone.display !== "normal";
-              accidentals.push({ glyphName, x: x - (1.3 + column * 1.1 + (parenthesized ? 0.3 : 0)) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
+              const accidentalWidth = metrics(glyphName).bBox.bBoxNE[0] - metrics(glyphName).bBox.bBoxSW[0];
+              const parenthesisWidth = parenthesized ? 0.78 + metrics("accidentalParensRight").advanceWidth : 0;
+              accidentals.push({ glyphName, x: x - (0.3 + accidentalWidth + column * 1.1 + parenthesisWidth) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
             }
             const ledgerExtents = new Map<number, { x1: number; x2: number }>();
             const addLedgerLine = (lineY: number, left: number, right: number): void => {
