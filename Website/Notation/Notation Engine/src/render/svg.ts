@@ -123,6 +123,21 @@ function tabBottomFor(page: LayoutResult, partId: string, staffNumber: number, s
 
 function measureLines(page: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
+  const key = (value: number): number => Math.round(value * 1e6) / 1e6;
+  const groupBarlineXs = new Set<number>();
+  for (const group of page.partGroups) {
+    if (group.barline !== true || group.pageIndex !== pageIndex) continue;
+    for (const measure of page.measures) {
+      if (measure.systemIndex !== group.systemIndex || group.partIds?.includes(measure.partId) !== true) continue;
+      groupBarlineXs.add(key(measure.x + measure.width));
+    }
+  }
+  const systemEdgeXs = new Set<number>();
+  for (const staff of page.staves) {
+    if (staff.pageIndex !== pageIndex) continue;
+    systemEdgeXs.add(key(staff.x));
+    systemEdgeXs.add(key(staff.x + staff.width));
+  }
   for (const measure of page.measures) {
     if (measure.pageIndex !== pageIndex) continue;
     const right = measure.barlines.find((barline) => barline.location === "right");
@@ -140,7 +155,7 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
         parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
         parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
       }
-    } else {
+    } else if (!groupBarlineXs.has(key(x)) && !systemEdgeXs.has(key(x))) {
       parts.push(line(x, top, x, bottom, ink, 0.1));
     }
     if (left?.repeat?.direction === "forward") {
@@ -164,8 +179,12 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
       : { left: Math.min(current.left, left), right: Math.max(current.right, right), top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom) });
   }
   for (const system of systems.values()) {
-    parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
-    parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    if (!groupBarlineXs.has(key(system.left))) {
+      parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    }
+    if (!groupBarlineXs.has(key(system.right))) {
+      parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    }
   }
   const groupBarlines = new Set<string>();
   for (const group of page.partGroups) {
