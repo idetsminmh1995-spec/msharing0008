@@ -1576,18 +1576,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const parenthesized = tone.display !== undefined && tone.display !== "normal";
               accidentals.push({ glyphName, x: x - (1.3 + column * 1.1 + (parenthesized ? 0.3 : 0)) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
             }
-            const ledgerLines: LedgerLineLayout[] = [];
+            const ledgerExtents = new Map<number, { x1: number; x2: number }>();
+            const addLedgerLine = (lineY: number, left: number, right: number): void => {
+              const key = Math.round(lineY * 1e6) / 1e6;
+              const previous = ledgerExtents.get(key);
+              ledgerExtents.set(key, previous === undefined ? { x1: left, x2: right } : { x1: Math.min(previous.x1, left), x2: Math.max(previous.x2, right) });
+            };
+            const staffBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             for (const notehead of noteheads) {
+              const scale = notehead.scale ?? 1;
+              const left = notehead.x + notehead.bBox.bBoxSW[0] * scale - 0.4 * lineSpacing;
+              const right = notehead.x + notehead.bBox.bBoxNE[0] * scale + 0.4 * lineSpacing;
               if (notehead.y < staffTop - 0.01) {
-                for (let lineY = staffTop - lineSpacing; lineY >= notehead.y - 0.01; lineY -= lineSpacing) {
-                  ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
-                }
-              } else if (notehead.y > staffTop + ((entry.lines ?? 5) - 1) * lineSpacing + 0.01) {
-                for (let lineY = staffTop + (entry.lines ?? 5) * lineSpacing; lineY <= notehead.y + 0.01; lineY += lineSpacing) {
-                  ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
-                }
+                for (let lineY = staffTop - lineSpacing; lineY >= notehead.y - 0.01; lineY -= lineSpacing) addLedgerLine(lineY, left, right);
+              } else if (notehead.y > staffBottom + 0.01) {
+                for (let lineY = staffBottom + lineSpacing; lineY <= notehead.y + 0.01; lineY += lineSpacing) addLedgerLine(lineY, left, right);
               }
             }
+            const ledgerLines: LedgerLineLayout[] = [...ledgerExtents.entries()]
+              .sort((left, right) => left[0] - right[0])
+              .map(([y, extent]) => ({ x1: extent.x1, x2: extent.x2, y }));
             const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
             const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const safeTop = Math.min(topY, staffTop);
