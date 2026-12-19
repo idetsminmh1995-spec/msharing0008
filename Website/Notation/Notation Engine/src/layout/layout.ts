@@ -2015,7 +2015,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const targetHead = target.noteheads[0]!;
           const x1 = noteheadRightEdge(sourceHead) + 0.12;
           const x2 = noteheadLeftEdge(targetHead) - 0.12;
-          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below), fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          let height = Math.abs(spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below));
+          const base = below ? Math.max(edge, targetEdge) : Math.min(edge, targetEdge);
+          for (const other of events) {
+            if (other === layout || other === target || other.partId !== layout.partId || other.staffNumber !== layout.staffNumber || other.systemIndex !== layout.systemIndex) continue;
+            const otherHead = other.noteheads[0];
+            if (otherHead === undefined) continue;
+            const center = otherHead.x + (otherHead.bBox.bBoxNE[0] + otherHead.bBox.bBoxSW[0]) / 2;
+            if (!(center > x1 && center < x2)) continue;
+            const t = (center - x1) / (x2 - x1);
+            if (!(t > 0 && t < 1)) continue;
+            const inkTop = Math.min(...other.noteheads.map((head) => head.y - head.bBox.bBoxNE[1]), ...(other.stem === undefined ? [] : [Math.min(other.stem.y1, other.stem.y2)]));
+            const inkBottom = Math.max(...other.noteheads.map((head) => head.y - head.bBox.bBoxSW[1]), ...(other.stem === undefined ? [] : [Math.max(other.stem.y1, other.stem.y2)]));
+            const required = below ? inkBottom + 0.6 : inkTop - 0.6;
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+              const control = below ? base + height : base - height;
+              const curve = (1 - t) ** 2 * edge + 2 * (1 - t) * t * control + t ** 2 * targetEdge;
+              const delta = below ? required - curve : curve - required;
+              if (delta <= 1e-6) break;
+              height += delta / (2 * t * (1 - t)) + 0.05;
+            }
+          }
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: below ? -height : height, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
     }
