@@ -1683,7 +1683,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const stack = placement === "below"
                 ? bottomY + (1.5 + stackIndex * 1.2) * lineSpacing
                 : safeTop - (1.5 + stackIndex * 1.2) * lineSpacing;
-              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y: stack, placement, ...(glyphName === undefined ? {} : { glyphName }) });
+              let markX = x;
+              if (glyphName !== undefined && stem !== undefined) {
+                const markMetrics = metrics(glyphName);
+                const markLeft = markX + markMetrics.bBox.bBoxSW[0];
+                const markRight = markX + markMetrics.bBox.bBoxNE[0];
+                const markTop = stack - markMetrics.bBox.bBoxNE[1];
+                const markBottom = stack - markMetrics.bBox.bBoxSW[1];
+                const stemLeft = stem.x - stem.thickness / 2;
+                const stemRight = stem.x + stem.thickness / 2;
+                const stemTop = Math.min(stem.y1, stem.y2);
+                const stemBottom = Math.max(stem.y1, stem.y2);
+                if (markLeft < stemRight && markRight > stemLeft && markTop < stemBottom && markBottom > stemTop) {
+                  markX += stem.x < (markLeft + markRight) / 2 ? stemRight + 0.2 - markLeft : stemLeft - 0.2 - markRight;
+                }
+              }
+              marks.push({ kind: "articulation", pageIndex, value: articulation, x: markX, y: stack, placement, ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
               if (technique.kind === "dead-note" || technique.kind === "ghost-note") continue;
