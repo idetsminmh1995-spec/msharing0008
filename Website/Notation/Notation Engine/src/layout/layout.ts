@@ -1452,9 +1452,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const eventClef = clefAtPosition(measure, clef, event.position, entry.attributes[measureIndex]?.clefChanges);
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
+              const staffMiddle = staffTop + Math.max(0, (entry.lines ?? 5) - 1) / 2 * lineSpacing;
               const restY = tablature
                 ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
-                : event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
+                : event.displayPitch === undefined ? staffMiddle : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
               const restMetrics = metrics(glyphName);
               const restDots: DotLayout[] = Array.from({ length: event.writtenDuration.dots ?? 0 }, (_, dot) => ({
                 glyphName: "augmentationDot",
