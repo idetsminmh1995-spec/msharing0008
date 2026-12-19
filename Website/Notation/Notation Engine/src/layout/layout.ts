@@ -1544,13 +1544,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const stemX = tablature ? x : direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing * cueScale;
             const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
-            const stem: StemLayout = tablature
+            const stem: StemLayout | undefined = base === 1 ? undefined : tablature
               ? { direction: "down", x, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: 0.12 * lineSpacing * cueScale }
               : direction === "up"
                 ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale }
                 : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
             const flags: FlagLayout[] = [];
-            if (event.beam === undefined || entry.percussion) {
+            if (stem !== undefined && (event.beam === undefined || entry.percussion)) {
               const flagName = flagGlyph(base, direction);
               if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2, ...(cueScale === 1 ? {} : { scale: cueScale }) });
             }
@@ -1656,7 +1656,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             };
             const eventLayout: EventLayout = {
               sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
-              staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
+              staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, ...(stem === undefined ? {} : { stem }), flags, dots,
               ...(accidentals.length === 0 ? {} : { accidental: accidentals[0]!, accidentals }), ledgerLines,
               articulations, dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,
