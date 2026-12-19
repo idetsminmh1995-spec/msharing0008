@@ -1057,7 +1057,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             ? value.line
             : value?.sign === "F" ? 4 : value?.sign === "C" ? 3 : 2;
           return value?.sign === "G" || value?.sign === "F" || value?.sign === "C"
-            ? staffTop + (entry.lines - line) * lineSpacing
+            ? staffTop + (entry.lines - Math.min(entry.lines, line)) * lineSpacing
             : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
         };
         let symbolX = measureX + 1;
