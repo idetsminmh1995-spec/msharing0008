@@ -394,7 +394,7 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   const parts: string[] = [];
   for (const symbol of layout.symbols) {
     if (symbol.pageIndex !== pageIndex) continue;
-    if (symbol.glyphName !== undefined) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
+    if (symbol.glyphName !== undefined) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink, symbol.scale));
     if (symbol.text !== undefined) {
       const size = symbol.kind === "title" ? 2.2 : symbol.kind === "subtitle" ? 1.55 : symbol.kind === "composer" || symbol.kind === "lyricist" ? 1.15 : symbol.kind === "copyright" ? 1 : symbol.kind === "pageNumber" ? 0.9 : symbol.kind === "tempo" ? 1.9 : 1.5;
       const anchor = symbol.kind === "title" || symbol.kind === "subtitle" || symbol.kind === "copyright" || symbol.kind === "pageNumber" ? "middle" : symbol.kind === "composer" ? "end" : "start";

@@ -558,7 +558,23 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if (groups === undefined || groups.length < 2) return timeSignatureDigits(time.beats);
     return groups.flatMap((group, index) => [...(index === 0 ? [] : ["timeSigPlus"]), ...timeSignatureDigits(group)]);
   };
-  const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
+  const timeSignatureGlyphScale = (name: string): number => {
+    const bBox = metrics(name).bBox;
+    const height = bBox.bBoxNE[1] - bBox.bBoxSW[1];
+    return height > 0 ? 2 / height : 1;
+  };
+  const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name, index) => {
+    const glyphMetrics = metrics(name);
+    const scale = timeSignatureGlyphScale(name);
+    let width = sum + glyphMetrics.advanceWidth * scale;
+    if (index === 0) width -= glyphMetrics.bBox.bBoxSW[0] * scale;
+    if (index === names.length - 1) width -= (glyphMetrics.advanceWidth - glyphMetrics.bBox.bBoxNE[0]) * scale;
+    return width;
+  }, 0);
+  const timeSignatureRowLeftBearing = (names: readonly string[]): number => {
+    const first = names[0];
+    return first === undefined ? 0 : metrics(first).bBox.bBoxSW[0] * timeSignatureGlyphScale(first);
+  };
   const staffEntries = collectStaffEntries(score, settings.staffDisplay);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
   const lineSpacing = settings.staffHeight / 4;
@@ -1032,23 +1048,29 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           if (key.fifths !== 0) symbolX += 0.4;
         }
         if (timeChanged && time !== undefined) {
+          const staffCenter = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing / 2;
           if (time.symbol === "common" || time.symbol === "cut") {
             const glyphName = time.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
-            symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
+            const bBox = metrics(glyphName).bBox;
+            const glyphCenter = (bBox.bBoxNE[1] + bBox.bBoxSW[1]) / 2;
+            symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffCenter + glyphCenter, glyphName });
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           } else {
             const numerator = timeSignatureNumerator(time);
             const denominator = timeSignatureDigits(time.beatUnit);
             const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
-            const pushRow = (names: readonly string[], y: number): void => {
-              let x = symbolX + (columnWidth - timeSignatureRowWidth(names)) / 2;
+            const pushRow = (names: readonly string[], centerY: number): void => {
+              let x = symbolX + (columnWidth - timeSignatureRowWidth(names)) / 2 - timeSignatureRowLeftBearing(names);
               for (const glyphName of names) {
-                symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x, y, glyphName });
-                x += metrics(glyphName).advanceWidth;
+                const scale = timeSignatureGlyphScale(glyphName);
+                const bBox = metrics(glyphName).bBox;
+                const glyphCenter = (bBox.bBoxNE[1] + bBox.bBoxSW[1]) / 2;
+                symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x, y: centerY + glyphCenter * scale, glyphName, scale });
+                x += metrics(glyphName).advanceWidth * scale;
               }
             };
-            pushRow(numerator, staffTop + lineSpacing);
-            pushRow(denominator, staffTop + 3 * lineSpacing);
+            pushRow(numerator, staffCenter - lineSpacing);
+            pushRow(denominator, staffCenter + lineSpacing);
             symbolX += columnWidth + 0.5;
           }
         }

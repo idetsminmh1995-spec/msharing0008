@@ -243,6 +243,7 @@ export interface SymbolLayout {
   readonly x: number;
   readonly y: number;
   readonly glyphName?: string;
+  readonly scale?: number;
   readonly text?: string;
   readonly textX?: number;
   readonly placement?: "above" | "below";
