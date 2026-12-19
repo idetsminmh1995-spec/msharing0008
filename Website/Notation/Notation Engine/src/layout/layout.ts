@@ -2438,7 +2438,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const staff of staves) staffLayoutByKey.set(`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff);
   const systemByIndex = new Map(systems.map((system) => [system.index, system]));
   const hairpinX = (measure: MeasureLayout, position: Fraction): number => measure.x + 1 + fractionToNumber(position) * Math.max(1, measure.width - 2);
-  const addHairpin = (partId: string, staffNumber: number, startMeasure: number, startPosition: Fraction, endMeasure: number, endPosition: Fraction, kind: "crescendo" | "diminuendo", sourceId: string): void => {
+  const addHairpin = (partId: string, staffNumber: number, startMeasure: number, startPosition: Fraction, endMeasure: number, endPosition: Fraction, kind: "crescendo" | "diminuendo", placement: "above" | "below" | undefined, sourceId: string): void => {
     const start = measureLayoutByKey.get(`${partId}:${staffNumber}:${startMeasure}`);
     const end = measureLayoutByKey.get(`${partId}:${staffNumber}:${endMeasure}`);
     if (start === undefined || end === undefined) return;
@@ -2464,30 +2464,30 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         sourceId, kind, pageIndex: system.pageIndex, systemIndex,
         x1: systemIndex === startSystem ? hairpinX(start, startPosition) : system.x + 1,
         x2: systemIndex === endSystem ? hairpinX(end, endPosition) : system.x + system.width - 1,
-        y: staff.y + staff.height + 0.8 * staff.lineSpacing,
+        y: placement === "above" ? staff.y - 0.8 * staff.lineSpacing : staff.y + staff.height + 0.8 * staff.lineSpacing,
         startSpread, endSpread,
       });
     }
   };
   for (const entry of staffEntries) {
     if (entry.staffNumber !== 1) continue;
-    let active: { measure: number; position: Fraction; kind: "crescendo" | "diminuendo"; sourceId: string } | undefined;
+    let active: { measure: number; position: Fraction; kind: "crescendo" | "diminuendo"; placement: "above" | "below" | undefined; sourceId: string } | undefined;
     for (const [index, measure] of entry.measures.entries()) {
       const directions = [...(measure.directions ?? [])].filter((direction) => direction.kind === "hairpin").sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
       for (const direction of directions) {
         if (direction.value === "stop") {
           if (active !== undefined) {
-            addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
+            addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.placement, active.sourceId);
             active = undefined;
           }
         } else if (direction.value === "crescendo" || direction.value === "diminuendo") {
-          if (active !== undefined) addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
-          active = { measure: index, position: direction.position, kind: direction.value, sourceId: direction.id };
+          if (active !== undefined) addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.placement, active.sourceId);
+          active = { measure: index, position: direction.position, kind: direction.value, placement: direction.placement, sourceId: direction.id };
         }
       }
     }
     if (active !== undefined && entry.measures.length > 0) {
-      addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, entry.measures.length - 1, fraction(1, 1), active.kind, active.sourceId);
+      addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, entry.measures.length - 1, fraction(1, 1), active.kind, active.placement, active.sourceId);
     }
   }
 
