@@ -1393,8 +1393,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           let right = Math.max(...glyphs.map((glyph) => metrics(glyph).bBox.bBoxNE[0]));
           const dots = event.writtenDuration.dots ?? 0;
           if (dots > 0) {
-            const head = metrics(glyphs[0]!);
-            right = Math.max(right, head.advanceWidth + 0.4 + (dots - 1) * 0.5 + metrics("augmentationDot").bBox.bBoxNE[0]);
+            const headRight = Math.max(...glyphs.map((glyph) => metrics(glyph).bBox.bBoxNE[0]));
+            right = Math.max(right, headRight + 0.4 + (dots - 1) * 0.5 + metrics("augmentationDot").bBox.bBoxNE[0]);
           }
           return right;
         };
@@ -1554,8 +1554,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2, ...(cueScale === 1 ? {} : { scale: cueScale }) });
             }
             const dots: DotLayout[] = [];
-            for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
-              dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
+            const dotKeys = new Set<string>();
+            for (const notehead of noteheads) {
+              const headScale = notehead.scale ?? 1;
+              const headRight = notehead.x + notehead.bBox.bBoxNE[0] * headScale;
+              const staffOffset = (notehead.y - staffTop) / lineSpacing;
+              const dotY = Math.abs(staffOffset - Math.round(staffOffset)) <= 0.01 ? notehead.y - 0.5 * lineSpacing : notehead.y;
+              for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
+                const key = `${dotY}:${dot}`;
+                if (dotKeys.has(key)) continue;
+                dotKeys.add(key);
+                dots.push({ glyphName: "augmentationDot", x: headRight + (0.4 + dot * 0.5) * lineSpacing, y: dotY });
+              }
             }
             const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = display === "slash" || display === "numbered" || eventClef?.sign === "percussion" || eventClef?.sign === "none" ? [] : event.kind === "note"
               ? [{ pitch: event.pitch, soundingPitch: event.soundingPitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
