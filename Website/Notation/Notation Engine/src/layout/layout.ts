@@ -443,6 +443,7 @@ function percussionStem(percussion: boolean, pitch: Pick<Pitch, "step" | "octave
 function autoBeamUnit(time: TimeSignature | undefined): Fraction {
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
+  if (beatUnit >= 8 && beats <= 2) return fraction(beats, beatUnit);
   const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
@@ -2139,10 +2140,33 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const top = Math.min(...layout.noteheads.map((head) => head.y));
     percussionBeamTops.set(key, Math.min(percussionBeamTops.get(key) ?? Infinity, top));
   }
+  const splitBeamRun = (ids: readonly string[]): string[][] => {
+    const runs: string[][] = [];
+    let current: string[] = [];
+    let previous: EventRecord | undefined;
+    for (const id of ids) {
+      const record = eventModels.get(id);
+      if (record === undefined) continue;
+      const contiguous = previous !== undefined
+        && previous.partId === record.partId
+        && previous.measureIndex === record.measureIndex
+        && (previous.event.beamVoice ?? previous.voiceNumber) === (record.event.beamVoice ?? record.voiceNumber)
+        && compareFractions(addFractions(previous.event.position, writtenDurationToFraction(previous.event.writtenDuration)), record.event.position) === 0;
+      if (record.event.kind === "rest" || (previous !== undefined && !contiguous)) {
+        if (current.length > 0) runs.push(current);
+        current = [];
+      }
+      if (record.event.kind !== "rest") current.push(id);
+      previous = record;
+    }
+    if (current.length > 0) runs.push(current);
+    return runs;
+  };
   const beamGroups = [...beamBuckets.values()]
     .map((ids) => ids.filter((id) => !crossBeamIds.has(id)))
+    .flatMap(splitBeamRun)
     .filter((ids) => ids.length >= 2)
-    .concat(crossBeamGroups);
+    .concat(crossBeamGroups.flatMap(splitBeamRun));
   for (const ids of beamGroups) {
     if (ids.length < 2) continue;
     const layouts = ids.map((id) => eventLayouts.get(id)).filter((value): value is EventLayout => value !== undefined);
@@ -2219,7 +2243,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const segments: BeamSegment[] = [];
     if (beamCount > 1) {
       segments.push({ level: 0, x1: firstStemX, x2: lastStemX, y1: beamYAt(firstStemX), y2: beamYAt(lastStemX) });
-      const stub = 0.9;
+      const stub = 1;
       for (let level = 1; level < beamCount; level += 1) {
         let runStart = -1;
         for (let index = 0; index <= layouts.length; index += 1) {
