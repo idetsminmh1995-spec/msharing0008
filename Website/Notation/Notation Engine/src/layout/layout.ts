@@ -16,10 +16,13 @@ import type {
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
 
+const TAB_STEM_LENGTH = 3.5;
+const TAB_CLEF_TIME_GAP = 1.05;
 const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = {
   bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", slide: "sl.",
   "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T",
   "dead-note": "x", "ghost-note": "( )", "whammy-bar": "whammy",
+  "pick-up": "∨", "pick-down": "∧", rasgueado: "Rasg.",
 };
 const GUITAR_TECHNIQUE_SPANS = new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
 
@@ -597,22 +600,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if (groups === undefined || groups.length < 2) return timeSignatureDigits(time.beats);
     return groups.flatMap((group, index) => [...(index === 0 ? [] : ["timeSigPlus"]), ...timeSignatureDigits(group)]);
   };
-  const timeSignatureGlyphScale = (name: string): number => {
+  const timeSignatureGlyphScale = (name: string, targetHeight: number): number => {
     const bBox = metrics(name).bBox;
     const height = bBox.bBoxNE[1] - bBox.bBoxSW[1];
-    return height > 0 ? 2 / height : 1;
+    return height > 0 ? targetHeight / height : 1;
   };
-  const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name, index) => {
+  const timeSignatureRowWidth = (names: readonly string[], targetHeight: number): number => names.reduce((sum, name, index) => {
     const glyphMetrics = metrics(name);
-    const scale = timeSignatureGlyphScale(name);
+    const scale = timeSignatureGlyphScale(name, targetHeight);
     let width = sum + glyphMetrics.advanceWidth * scale;
     if (index === 0) width -= glyphMetrics.bBox.bBoxSW[0] * scale;
     if (index === names.length - 1) width -= (glyphMetrics.advanceWidth - glyphMetrics.bBox.bBoxNE[0]) * scale;
     return width;
   }, 0);
-  const timeSignatureRowLeftBearing = (names: readonly string[]): number => {
+  const timeSignatureRowLeftBearing = (names: readonly string[], targetHeight: number): number => {
     const first = names[0];
-    return first === undefined ? 0 : metrics(first).bBox.bBoxSW[0] * timeSignatureGlyphScale(first);
+    return first === undefined ? 0 : metrics(first).bBox.bBoxSW[0] * timeSignatureGlyphScale(first, targetHeight);
   };
   const staffEntries = collectStaffEntries(score, settings.staffDisplay);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
@@ -842,12 +845,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     return { above, below };
   };
   // Staff spacing includes below-staff lyrics and the above lyrics of the next staff.
+  const tabStemExtent = (entry: StaffEntry): number => entry.display === "tab" ? TAB_STEM_LENGTH * lineSpacing : 0;
   const entryBodyHeights = staffEntries.map(entryHeight);
+  const entryLayoutHeights = staffEntries.map((entry) => entryHeight(entry) + tabStemExtent(entry));
   const lyricExtentsByEntry = staffEntries.map(lyricExtents);
   const entryHeights = staffEntries.map((entry, index) => {
     const own = lyricExtentsByEntry[index]!;
     const nextAbove = lyricExtentsByEntry[index + 1]?.above ?? 0;
-    return Math.max(entryHeight(entry), own.below + nextAbove);
+    return Math.max(entryLayoutHeights[index]!, own.below + nextAbove);
   });
   const entryTopsFor = (
     spacing: LayoutSpacing | undefined,
@@ -967,7 +972,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const systemEntryHeights = staffEntries.map((entry, index) => {
       const ownBelow = Math.max(lyricExtentsByEntry[index]?.below ?? 0, systemMarkBelow[index] ?? 0);
       const nextAbove = Math.max(lyricExtentsByEntry[index + 1]?.above ?? 0, systemMarkAbove[index + 1] ?? 0);
-      return Math.max(entryBodyHeights[index] ?? entryHeight(entry), ownBelow + nextAbove);
+      return Math.max(entryLayoutHeights[index] ?? entryHeight(entry), ownBelow + nextAbove);
     });
     let systemEntryTops: number[] = [];
     let systemStaffGapTotal = 0;
@@ -1109,11 +1114,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
         };
         let symbolX = measureX + 1;
+        const tablatureClef = entry.display === "tab" && clef?.sign === "TAB";
         if (clefChanged) {
           const glyphName = clefGlyph(clef, entry.lines);
           if (glyphName !== undefined) {
-            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefYFor(clef), glyphName });
-            symbolX += metrics(glyphName).advanceWidth + 0.5;
+            const clefMetrics = metrics(glyphName);
+            const staffHeight = Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+            const inkHeight = clefMetrics.bBox.bBoxNE[1] - clefMetrics.bBox.bBoxSW[1];
+            const scale = tablatureClef && inkHeight > 0 ? staffHeight / inkHeight : 1;
+            const centerOffset = tablatureClef ? (clefMetrics.bBox.bBoxNE[1] + clefMetrics.bBox.bBoxSW[1]) / 2 * scale : 0;
+            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefYFor(clef) + centerOffset, glyphName, ...(scale === 1 ? {} : { scale }) });
+            symbolX += clefMetrics.advanceWidth * scale + (tablatureClef ? TAB_CLEF_TIME_GAP : 0.5);
           }
         }
         if (keyChanged && key !== undefined && entry.display !== "tab" && clef?.sign !== "percussion" && clef?.sign !== "none") {
@@ -1143,19 +1154,23 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           } else {
             const numerator = timeSignatureNumerator(time);
             const denominator = timeSignatureDigits(time.beatUnit);
-            const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
+            const staffHeight = Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+            const tablatureTime = entry.display === "tab";
+            const targetHeight = tablatureTime ? Math.max(1.2 * lineSpacing, Math.min(2 * lineSpacing, staffHeight / 2 - 0.1 * lineSpacing)) : 2;
+            const columnWidth = Math.max(timeSignatureRowWidth(numerator, targetHeight), timeSignatureRowWidth(denominator, targetHeight));
+            const rowOffset = tablatureTime ? targetHeight / 2 + 0.05 * lineSpacing : lineSpacing;
             const pushRow = (names: readonly string[], centerY: number): void => {
-              let x = symbolX + (columnWidth - timeSignatureRowWidth(names)) / 2 - timeSignatureRowLeftBearing(names);
+              let x = symbolX + (columnWidth - timeSignatureRowWidth(names, targetHeight)) / 2 - timeSignatureRowLeftBearing(names, targetHeight);
               for (const glyphName of names) {
-                const scale = timeSignatureGlyphScale(glyphName);
+                const scale = timeSignatureGlyphScale(glyphName, targetHeight);
                 const bBox = metrics(glyphName).bBox;
                 const glyphCenter = (bBox.bBoxNE[1] + bBox.bBoxSW[1]) / 2;
                 symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x, y: centerY + glyphCenter * scale, glyphName, scale });
                 x += metrics(glyphName).advanceWidth * scale;
               }
             };
-            pushRow(numerator, staffCenter - lineSpacing);
-            pushRow(denominator, staffCenter + lineSpacing);
+            pushRow(numerator, staffCenter - rowOffset);
+            pushRow(denominator, staffCenter + rowOffset);
             symbolX += columnWidth + 0.5;
           }
         }
@@ -1607,7 +1622,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const direction: "up" | "down" = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
             const stemX = tablature ? x : direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
-            const stemLength = 3.5 * lineSpacing * cueScale;
+            const stemLength = (tablature ? TAB_STEM_LENGTH : 3.5) * lineSpacing * cueScale;
             const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const stem: StemLayout | undefined = base === 1 ? undefined : tablature
               ? { direction: "down", x, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: 0.12 * lineSpacing * cueScale }
@@ -1625,12 +1640,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const headScale = notehead.scale ?? 1;
               const headRight = notehead.x + notehead.bBox.bBoxNE[0] * headScale;
               const staffOffset = (notehead.y - staffTop) / lineSpacing;
-              const dotY = Math.abs(staffOffset - Math.round(staffOffset)) <= 0.01 ? notehead.y - 0.5 * lineSpacing : notehead.y;
+              const dotY = tablature ? notehead.y : Math.abs(staffOffset - Math.round(staffOffset)) <= 0.01 ? notehead.y - 0.5 * lineSpacing : notehead.y;
+              const dotStart = tablature ? notehead.x + 1.0 * lineSpacing : headRight + 0.4 * lineSpacing;
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 const key = `${dotY}:${dot}`;
                 if (dotKeys.has(key)) continue;
                 dotKeys.add(key);
-                dots.push({ glyphName: "augmentationDot", x: headRight + (0.4 + dot * 0.5) * lineSpacing, y: dotY });
+                dots.push({ glyphName: "augmentationDot", x: dotStart + dot * 0.5 * lineSpacing, y: dotY });
               }
             }
             const accidentalTones: { pitch: Pitch; soundingPitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = display === "slash" || display === "numbered" || eventClef?.sign === "percussion" || eventClef?.sign === "none" ? [] : event.kind === "note"

@@ -364,8 +364,8 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
         body.push(`<text class="tab-fret" data-fret-center="${number(fret.y)}" x="${number(fret.x)}" y="${number(fret.y + baselineOffset)}" font-size="${number(fontSize)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(text)}</text>`);
       }
     }
+    for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
     if (event.tablature !== true) {
-      for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
       for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
         const marks = [glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink)];
         if (accidental.display !== undefined && accidental.display !== "normal") {

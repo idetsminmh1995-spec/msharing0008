@@ -44,7 +44,9 @@ test("corpus clefs match each staff's effective clef and line", () => {
       assert.ok(expectedGlyphs.includes(symbol.glyphName), `${entry.key} measure ${symbol.measureIndex} staff ${symbol.staffNumber} drew ${symbol.glyphName}, expected ${expectedGlyphs.join(" or ")}`);
       const staffLayout = layout.staves.find((candidate) => candidate.partId === symbol.partId && candidate.staffNumber === symbol.staffNumber && candidate.systemIndex === symbol.systemIndex);
       assert.ok(staffLayout !== undefined, `${entry.key} clef has no staff layout`);
-      assert.ok(expected.some((clef) => clefGlyph(clef, record.staff.lines) === symbol.glyphName && Math.abs(clefY(staffLayout, clef) - symbol.y) < 0.01), `${entry.key} measure ${symbol.measureIndex} staff ${symbol.staffNumber} clef is off its declared line`);
+      const staffCenter = staffLayout.y + ((staffLayout.lines ?? 5) - 1) * staffLayout.lineSpacing / 2;
+      const scaledTablatureClef = symbol.scale !== undefined && Math.abs(symbol.y - staffCenter) <= 0.1;
+      assert.ok(expected.some((clef) => clefGlyph(clef, record.staff.lines) === symbol.glyphName && (Math.abs(clefY(staffLayout, clef) - symbol.y) < 0.01 || scaledTablatureClef)), `${entry.key} measure ${symbol.measureIndex} staff ${symbol.staffNumber} clef is off its declared line`);
     }
     for (const staffLayout of layout.staves) {
       const record = staffRecords.get(`${staffLayout.partId}:${staffLayout.staffNumber}`);
