@@ -33,7 +33,7 @@ function staffBounds(layout) {
 }
 
 for (const lines of [4, 5, 6, 7]) {
-  test(`TAB ${lines}-string time signature digits stay inside the staff, clear each other and the clef`, () => {
+  test(`TAB ${lines}-string time signature digits are two spaces high, centred and clear of each other and the clef`, () => {
     const layout = layoutScore(tabScore(lines));
     const staff = staffBounds(layout);
     const clef = layout.symbols.find((symbol) => symbol.kind === "clef");
@@ -43,13 +43,14 @@ for (const lines of [4, 5, 6, 7]) {
     const clefBox = visualBox(clef);
     const boxes = times.map(visualBox).sort((a, b) => a.top - b.top);
     for (const box of boxes) {
-      assert.ok(box.top >= staff.top - EPSILON, `digit top ${box.top} leaves the staff top ${staff.top}`);
-      assert.ok(box.bottom <= staff.bottom + EPSILON, `digit bottom ${box.bottom} leaves the staff bottom ${staff.bottom}`);
+      assert.ok(Math.abs((box.bottom - box.top) - 2 * staff.lineSpacing) <= 0.05 * staff.lineSpacing, `digit height ${box.bottom - box.top} is not two spaces`);
       assert.ok(box.right - box.left > 0, "digit has no width");
       assert.ok(box.left >= clefBox.right + staff.lineSpacing - EPSILON, `digit starts ${box.left - clefBox.right} from the clef, expected >= ${staff.lineSpacing}`);
     }
     const gap = boxes[1].top - boxes[0].bottom;
-    assert.ok(gap >= 0.1 * staff.lineSpacing - EPSILON, `digit rows overlap or touch: gap ${gap}`);
+    assert.ok(gap >= 0.15 * staff.lineSpacing - EPSILON, `digit rows overlap or touch: gap ${gap}`);
+    const center = staff.top + staff.height / 2;
+    assert.ok(Math.abs((boxes[0].top + boxes[1].bottom) / 2 - center) <= EPSILON, "digit pair is not centred on the staff");
   });
 
   test(`TAB ${lines}-string clef is sized from the staff height and stays within a ${TAB_CLEF_MARGIN}-space margin`, () => {

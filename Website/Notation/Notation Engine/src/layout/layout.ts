@@ -21,6 +21,7 @@ const TAB_CLEF_TIME_GAP = 1.05;
 const SETUP_TEXT_SIZE = 1.1;
 const SETUP_TEXT_LINE_HEIGHT = 1.35;
 const SETUP_TEXT_CLEARANCE = 0.8;
+const TAB_TIME_ROW_GAP = 0.15;
 const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = {
   bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", slide: "sl.",
   "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T",
@@ -1217,9 +1218,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const denominator = timeSignatureDigits(time.beatUnit);
             const staffHeight = Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const tablatureTime = entry.display === "tab";
-            const targetHeight = tablatureTime ? Math.max(1.2 * lineSpacing, Math.min(2 * lineSpacing, staffHeight / 2 - 0.1 * lineSpacing)) : 2;
+            const targetHeight = 2 * lineSpacing;
             const columnWidth = Math.max(timeSignatureRowWidth(numerator, targetHeight), timeSignatureRowWidth(denominator, targetHeight));
-            const rowOffset = tablatureTime ? targetHeight / 2 + 0.05 * lineSpacing : lineSpacing;
+            const rowOffset = tablatureTime ? targetHeight / 2 + (TAB_TIME_ROW_GAP / 2) * lineSpacing : lineSpacing;
             const pushRow = (names: readonly string[], centerY: number): void => {
               let x = symbolX + (columnWidth - timeSignatureRowWidth(names, targetHeight)) / 2 - timeSignatureRowLeftBearing(names, targetHeight);
               for (const glyphName of names) {
