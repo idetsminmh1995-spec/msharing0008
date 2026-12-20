@@ -188,7 +188,7 @@ function readNoteEffects(r: GpReader, version: number, techniques: GuitarTechniq
   if ((flags & 0x01) !== 0) {
     const bend = readBend(r);
     const magnitude = Math.max(Math.abs(bend.max), Math.abs(bend.min));
-    if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / GP_BEND_UNITS_PER_SEMITONE, ...(bend.min < 0 ? { direction: "down" as const } : {}) });
+    if (magnitude > 0) addTechnique(techniques, { kind: "bend", alter: magnitude / GP_BEND_UNITS_PER_SEMITONE, ...(bend.min < 0 ? { direction: "down" as const, bendType: "release" as const } : { bendType: "bend" as const }) });
   }
   if ((flags & 0x10) !== 0) {
     r.s8();

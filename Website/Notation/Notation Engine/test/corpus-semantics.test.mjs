@@ -131,10 +131,10 @@ test("corpus bend marks keep the parsed semitone value", () => {
   const layout = layoutScore(read.score);
   const marks = layout.marks.filter((mark) => mark.shape === "bend");
   assert.deepEqual(marks.map((mark) => mark.sourceId), bends.map((bend) => bend.sourceId));
-  assert.deepEqual(marks.map((mark) => mark.value), bends.map((bend) => `B +${bend.alter}`));
+  assert.deepEqual(marks.map((mark) => mark.value), bends.map((bend) => bend.alter === 6 ? "2" : "full"));
   for (const mark of marks) {
     const event = layout.events.find((candidate) => candidate.sourceId === mark.sourceId);
     assert.ok(event !== undefined);
-    assert.ok(mark.x > event.x && mark.x2 > mark.x && mark.y2 < mark.y, "a bend arrow must rise from its note");
+    assert.ok(Math.abs(mark.x - event.x) <= 0.1 && mark.x2 > mark.x && mark.y2 < mark.y, "a bend arrow must rise from its note");
   }
 });

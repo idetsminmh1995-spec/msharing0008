@@ -76,8 +76,8 @@ test("every guitar technique the format table names is read, drawn or diagnosed"
   const values = layout.marks.map((mark) => mark.value);
   for (const value of ["P.M.", "let ring", "wide-vibrato", "natural", "artificial", "pinch"]) assert.ok(values.includes(value), `missing ${value} mark`);
   assert.ok(layout.marks.some((mark) => mark.glyphName === "guitarRightHandTapping"));
-  assert.ok(layout.marks.some((mark) => mark.shape === "bend" && mark.value.includes("2")));
-  assert.ok(layout.marks.some((mark) => mark.shape === "whammy" && mark.value.includes("-1")));
+  assert.ok(layout.marks.some((mark) => mark.shape === "bend" && mark.value === "full"));
+  assert.ok(layout.marks.some((mark) => mark.shape === "whammy" && mark.value === "whammy"));
   assert.ok(layout.spans.some((span) => span.kind === "slide"));
   assert.ok(layout.spans.some((span) => span.kind === "hammer-on"));
   assert.ok(layout.spans.some((span) => span.kind === "pull-off"));

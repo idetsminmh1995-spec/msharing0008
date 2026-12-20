@@ -796,7 +796,7 @@ test("MusicXML guitar technical marks are read in order", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><bend><bend-alter>1</bend-alter></bend><hammer-on type="start">H</hammer-on><palm-mute/></technical></notations></note></measure></part></score-partwise>`;
   const result = readMusicXml(source);
   assert.deepEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].guitarTechniques, [
-    { kind: "bend", alter: 1 },
+    { kind: "bend", alter: 1, bendType: "bend" },
     { kind: "hammer-on", type: "start", text: "H" },
     { kind: "palm-mute" },
   ]);

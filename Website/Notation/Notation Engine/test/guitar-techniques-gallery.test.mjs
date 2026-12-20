@@ -84,13 +84,14 @@ test("gallery: standard slide joins the two noteheads", () => {
   assert.deepEqual([span.y1, span.y2], [heads[0], heads[1]]);
 });
 
-test("gallery: TAB slide sits above the string line instead of hiding in it", () => {
+test("gallery: TAB slide joins the two fret anchors", () => {
   const score = pair("slide", makeClef("TAB", 5));
   const { layout } = render(score);
   const span = layout.spans.find((candidate) => candidate.kind === "slide");
-  const head = layout.events[0].noteheads[0];
-  assert.ok(span.y1 < head.y);
-  assert.equal(span.y1, head.y - 0.55 * getLineSpacing(layout));
+  const start = layout.events[0].fretTexts[0];
+  const stop = layout.events[1].fretTexts[0];
+  assert.deepEqual([span.x1, span.y1], [start.x, start.y]);
+  assert.deepEqual([span.x2, span.y2], [stop.x, stop.y]);
 });
 
 function getLineSpacing(layout) {
@@ -103,14 +104,14 @@ test("gallery: bend and whammy draw a direction-aware arrow with an interval", (
     const mark = above.layout.marks.find((candidate) => candidate.kind === "technique");
     assert.equal(mark.shape, shape);
     assert.equal(mark.placement, "above");
-    assert.ok(mark.value.includes("+2"));
+    assert.equal(mark.value, kind === "bend" ? "full" : "whammy");
     assert.ok(mark.x2 > mark.x);
     assert.ok(mark.y2 < mark.y);
     assert.match(above.svg, new RegExp(`data-technique="${shape}"`));
 
     const down = render(single(kind, makeClef("G", 2), { alter: -1 }));
     const downMark = down.layout.marks.find((candidate) => candidate.kind === "technique");
-    assert.ok(downMark.value.includes("-1"));
+    assert.equal(downMark.value, kind === "bend" ? "1/2" : "whammy");
     assert.ok(downMark.y2 > downMark.y);
   }
 });
@@ -119,14 +120,14 @@ test("gallery: single vibrato and tap marks carry a visible glyph scale", () => 
   const vibrato = render(single("vibrato"));
   const vibratoMark = vibrato.layout.marks.find((candidate) => candidate.kind === "technique");
   assert.equal(vibratoMark.glyphName, "guitarVibratoStroke");
-  assert.equal(vibratoMark.glyphScale, 2.4);
+  assert.equal(vibratoMark.glyphScale, 1);
   assert.match(vibrato.svg, /transform="translate\(/);
 
   for (const [hand, glyphName] of [[undefined, "guitarRightHandTapping"], ["left", "guitarLeftHandTapping"]]) {
     const tap = render(single("tap", makeClef("G", 2), { hand }));
     const tapMark = tap.layout.marks.find((candidate) => candidate.kind === "technique");
     assert.equal(tapMark.glyphName, glyphName);
-    assert.equal(tapMark.glyphScale, 1.6);
+    assert.equal(tapMark.glyphScale, 1);
     assert.match(tap.svg, /transform="translate\(/);
   }
 });
@@ -160,13 +161,14 @@ test("gallery: below placement moves marks and spans below the staff", () => {
   const aboveBend = render(single("bend", makeClef("G", 2), { alter: 1 })).layout.marks.find((mark) => mark.shape === "bend");
   const belowBend = render(single("bend", makeClef("G", 2), { alter: 1, placement: "below" })).layout.marks.find((mark) => mark.shape === "bend");
   assert.equal(belowBend.placement, "below");
-  assert.ok(belowBend.y > aboveBend.y);
+  assert.ok(belowBend.y2 > aboveBend.y2);
 
   for (const kind of ["hammer-on", "palm-mute", "vibrato"]) {
     const above = layoutScore(pair(kind)).spans.find((span) => span.kind === kind);
     const below = layoutScore(pair(kind, makeClef("G", 2), { placement: "below" }, { placement: "below" })).spans.find((span) => span.kind === kind);
     assert.equal(below.placement, "below");
-    assert.ok(below.y1 > above.y1);
+    if (kind === "hammer-on") assert.equal(below.y1, above.y1);
+    else assert.ok(below.y1 > above.y1);
   }
 });
 

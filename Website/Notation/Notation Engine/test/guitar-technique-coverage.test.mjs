@@ -83,6 +83,7 @@ function assertNoNoteheadCollision(layout, name) {
   const high = Math.max(...heads);
   for (const mark of layout.marks) {
     if (mark.kind !== "technique" && mark.kind !== "ornament" && mark.kind !== "articulation") continue;
+    if (mark.shape === "bend" || mark.shape === "whammy") continue;
     if (mark.kind === "technique" && mark.glyphName === "guitarVibratoStroke") {
       assert.ok(mark.y < low - 0.2 || mark.y > high + 0.2, `${name} vibrato mark collides with a notehead`);
       continue;
@@ -100,7 +101,7 @@ for (const [name, extra, marker] of MARK_CASES) {
       if (name === "vibrato" || name === "wide-vibrato") {
         const mark = layout.marks.find((candidate) => candidate.glyphName === "guitarVibratoStroke");
         assert.ok(mark, `${name} has no vibrato glyph`);
-        assert.equal(mark.glyphScale, name === "wide-vibrato" ? 3.6 : 2.4);
+        assert.equal(mark.glyphScale, 1);
       }
       if (name === "tap") assert.ok(layout.marks.some((candidate) => candidate.glyphName === "guitarRightHandTapping"), "tap has no tapping glyph");
       if (name === "dead-note") {

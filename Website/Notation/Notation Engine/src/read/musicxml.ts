@@ -485,9 +485,12 @@ function parseTechnical(note: XmlElement, diagnostics: Diagnostic[] = []): { str
   if (bend !== undefined) {
     const alterText = textAt(bend, "bend-alter");
     const alter = alterText === undefined ? undefined : Number(alterText);
+    const preBend = child(bend, "pre-bend") !== undefined;
+    const release = child(bend, "release") !== undefined;
     addGuitarTechnique(guitarTechniques, {
       ...parseGuitarTechniqueNode(bend, "bend"),
       ...(alter === undefined || !Number.isFinite(alter) ? {} : { alter }),
+      bendType: preBend && release ? "pre-bend-release" : preBend ? "pre-bend" : release ? "release" : "bend",
     });
   }
   const whammy = child(technical, "whammy");

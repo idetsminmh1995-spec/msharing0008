@@ -22,11 +22,11 @@ export function guitarTechniqueScore() {
     pitch: makePitch("E", 0, 4), string: 1, fret: index, ...extra,
   }));
   const span = [
-    makeNote({ id: "hammer-start", position: fraction(3, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 0, guitarTechniques: [{ kind: "hammer-on", type: "start", number: 1 }] }),
-    makeNote({ id: "hammer-stop", position: fraction(4, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4), string: 1, fret: 3, guitarTechniques: [{ kind: "hammer-on", type: "stop", number: 1 }] }),
+    makeNote({ id: "hammer-start", position: fraction(12, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 0, guitarTechniques: [{ kind: "hammer-on", type: "start", number: 1 }] }),
+    makeNote({ id: "hammer-stop", position: fraction(13, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4), string: 1, fret: 3, guitarTechniques: [{ kind: "hammer-on", type: "stop", number: 1 }] }),
   ];
   const measure = makeMeasure({
-    id: "m1", number: "1", length: fraction(5, 4),
+    id: "m1", number: "1", length: fraction(14, 4),
     attributes: makeAttributes({ clef: makeClef("TAB"), time: makeTime(4, 4) }),
     voices: [makeVoice({ id: "v1", number: 1, events: [...events, ...span] })],
   });

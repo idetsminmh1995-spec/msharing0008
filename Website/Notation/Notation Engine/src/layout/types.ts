@@ -306,6 +306,9 @@ export interface SpanLayout {
   readonly placement?: "above" | "below";
   readonly fromSystemIndex?: number;
   readonly toSystemIndex?: number;
+  readonly lane?: number;
+  readonly labelX?: number;
+  readonly labelY?: number;
 }
 
 export interface MarkLayout {
@@ -321,6 +324,10 @@ export interface MarkLayout {
   readonly glyphName?: string;
   readonly glyphScale?: number;
   readonly placement?: "above" | "below";
+  readonly lane?: number;
+  readonly labelX?: number;
+  readonly labelY?: number;
+  readonly bendType?: "bend" | "release" | "pre-bend" | "pre-bend-release";
 }
 
 export interface LyricLayout {

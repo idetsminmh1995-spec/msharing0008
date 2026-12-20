@@ -42,6 +42,8 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `GPIF_PROPERTY_VALUE_ASSUMED` | warning | `src/read/guitarpro.ts` | 1 |
 | `GPIF_ROOT_INVALID` | error | `src/read/guitarpro.ts` | 1 |
 | `GPIF_RSE_IGNORED` | info | `src/read/guitarpro.ts` | 1 |
+| `GUITAR_MARK_LANE_OVERFLOW` | warning | `src/layout/layout.ts` | 1 |
+| `GUITAR_SETUP_TEXT_WRAPPED` | warning | `src/layout/layout.ts` | 1 |
 | `INVALID_ACCIDENTAL_DISPLAY` | error | `src/validate.ts` | 1 |
 | `INVALID_CHORD` | error | `src/validate.ts` | 2 |
 | `INVALID_CHORD_FRAME` | error | `src/validate.ts` | 10 |

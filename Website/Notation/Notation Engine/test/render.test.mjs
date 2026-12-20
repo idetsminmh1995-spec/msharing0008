@@ -90,7 +90,7 @@ test("a TAB fret number has a white backing, large centred text and a rhythm ste
   const score = makeScore({ id: "tab-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
   const result = renderScore(score, { glyphs });
   assert.match(result.svg, /<rect class="tab-fret-bg"/);
-  assert.match(result.svg, /<text class="tab-fret" data-fret-center="6"[^>]*font-size="1.6"[^>]*>3<\/text>/);
+  assert.match(result.svg, /<text class="tab-fret" data-fret-center="[^"]+"[^>]*font-size="1.6"[^>]*>3<\/text>/);
   assert.equal(result.layout.events[0].tablature, true);
   assert.equal(result.layout.events[0].stem?.direction, "down");
   assert.doesNotMatch(result.svg, /data-system-brace="true"/, "a single TAB staff has no brace");

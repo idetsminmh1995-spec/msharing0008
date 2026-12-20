@@ -1501,7 +1501,7 @@ test("guitar techniques become text marks", () => {
     ] })],
   });
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })]));
-  assert.deepEqual(result.marks.filter((mark) => mark.kind === "technique").map((mark) => mark.value), ["B +1", "H", "P.M."]);
+  assert.deepEqual(result.marks.filter((mark) => mark.kind === "technique").map((mark) => mark.value), ["1/2", "P.M.", "H"]);
 });
 
 test("a beam that spans two staves becomes one cross-staff beam", () => {

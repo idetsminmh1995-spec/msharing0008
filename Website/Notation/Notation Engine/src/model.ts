@@ -317,6 +317,8 @@ export interface GuitarTechnique {
   readonly placement?: VerticalPlacement;
   /** Text the file stated, such as "P.M." or "let ring". */
   readonly text?: string;
+  /** How a bend is articulated; absent means a plain bend. */
+  readonly bendType?: "bend" | "release" | "pre-bend" | "pre-bend-release";
 }
 
 export interface ChordFrame {

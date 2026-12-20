@@ -642,7 +642,7 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
     if (span.kind === "slide") {
       if (span.x2 <= span.x1) continue;
       parts.push(`<line data-span="slide" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
-      if (span.text !== undefined) parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+      if (span.text !== undefined) parts.push(`<text x="${number(span.labelX ?? (span.x1 + span.x2) / 2)}" y="${number(span.labelY ?? Math.min(span.y1, span.y2) - 0.35)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
       continue;
     }
     if (span.kind === "hammer-on" || span.kind === "pull-off" || span.kind === "tap") {
@@ -652,14 +652,14 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
       const below = span.placement === "below";
       const edgeY = below ? Math.max(span.y1, span.y2) + span.height : Math.min(span.y1, span.y2) - span.height;
       parts.push(`<path data-span="${span.kind}" d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(edgeY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      parts.push(`<text x="${number(mid)}" y="${number(below ? edgeY + 1.0 : edgeY - 0.3)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+      parts.push(`<text x="${number(span.labelX ?? mid)}" y="${number(span.labelY ?? (below ? edgeY + 1.0 : edgeY - 0.55))}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
       continue;
     }
     if (span.kind === "palm-mute" || span.kind === "let-ring") {
       if (span.x2 <= span.x1) continue;
       parts.push(`<line data-span="${span.kind}" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08" stroke-dasharray="0.35 0.25"/>`);
       const label = span.text ?? (span.kind === "palm-mute" ? "P.M." : "let ring");
-      parts.push(`<text x="${number(span.x1)}" y="${number(span.placement === "below" ? span.y1 + 1.0 : span.y1 - 0.3)}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
+      parts.push(`<text x="${number(span.labelX ?? span.x1)}" y="${number(span.labelY ?? (span.placement === "below" ? span.y1 + 1.0 : span.y1 - 0.3))}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(label)}</text>`);
       continue;
     }
     if (span.kind === "vibrato") {
@@ -692,17 +692,21 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
       const mid = (mark.x + mark.x2) / 2;
       const below = mark.placement === "below";
       const controlY = below ? Math.max(mark.y, mark.y2) + 0.45 : Math.min(mark.y, mark.y2) - 0.45;
-      parts.push(`<path data-technique="${mark.shape}" d="M ${number(mark.x)} ${number(mark.y)} Q ${number(mid)} ${number(controlY)} ${number(mark.x2)} ${number(mark.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<path data-technique="${mark.shape}" data-bend-type="${mark.bendType ?? mark.shape}" d="M ${number(mark.x)} ${number(mark.y)} Q ${number(mid)} ${number(controlY)} ${number(mark.x2)} ${number(mark.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      if (mark.bendType === "release" || mark.bendType === "pre-bend-release") {
+        parts.push(`<path data-technique="${mark.shape}-release" d="M ${number(mark.x2)} ${number(mark.y2)} Q ${number(mid)} ${number(mark.y2)} ${number(mark.x)} ${number(mark.y)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      }
       const arrow = mark.y2 <= mark.y ? -1 : 1;
       parts.push(`<path d="M ${number(mark.x2)} ${number(mark.y2)} L ${number(mark.x2 - 0.28)} ${number(mark.y2 + arrow * 0.45)} L ${number(mark.x2 + 0.28)} ${number(mark.y2 + arrow * 0.45)} Z" fill="${escapeXml(ink)}"/>`);
-      if (mark.value.length > 0) parts.push(`<text x="${number(mark.x2 + 0.25)}" y="${number(below ? mark.y2 + 1.0 : mark.y2 + 0.35)}" font-size="1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+      if (mark.value.length > 0) parts.push(`<text x="${number(mark.labelX ?? mark.x2 + 0.25)}" y="${number(mark.labelY ?? (below ? mark.y2 + 1.0 : mark.y2 + 0.35))}" font-size="1.1" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
     } else if (mark.glyphName !== undefined) {
       const glyph = glyphAt(provider, mark.glyphName, mark.x, mark.y, ink, mark.glyphScale ?? 1);
       const marker = mark.kind === "articulation"
         ? ` data-articulation="${escapeXml(mark.value)}"`
-        : mark.kind === "ornament" ? ` data-ornament="${escapeXml(mark.value)}"` : "";
+        : mark.kind === "ornament" ? ` data-ornament="${escapeXml(mark.value)}"`
+          : mark.kind === "technique" ? ` data-mark-kind="${mark.kind}"` : "";
       parts.push(marker.length === 0 ? glyph : `<g${marker}>${glyph}</g>`);
-    } else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+    } else parts.push(`<text data-mark-kind="${mark.kind}" x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" || mark.kind === "technique" ? "1.1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
   }
   for (const lyric of layout.lyrics) {
     if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;
