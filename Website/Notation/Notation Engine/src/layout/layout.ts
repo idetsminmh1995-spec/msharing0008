@@ -6,7 +6,7 @@ import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import { CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
-import { GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
+import { GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
 import { drumDisplayForPitch } from "../mapping/drums.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
@@ -1665,6 +1665,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           let graceOffset = 0;
           let lastGraceX: number | undefined;
+          let previousLetRing = false;
           for (const event of sorted) {
             const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
             if (event.grace === true) graceOffset += 1;
@@ -2002,14 +2003,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 x: markAnchor.x - width / 2, y: guitarMarkLaneY(topY, fingerIndex, lineSpacing), placement: "above",
               });
             }
+            const hasLetRing = (event.guitarTechniques ?? []).some((technique) => technique.kind === "let-ring");
             const markTechniques = (event.guitarTechniques ?? [])
               .filter((technique) => technique.kind !== "dead-note" && technique.kind !== "ghost-note")
+              .filter((technique) => !(technique.kind === "let-ring" && previousLetRing))
               .filter((technique) => !((technique.type === "start" || technique.type === "stop") && GUITAR_TECHNIQUE_SPANS.has(technique.kind)))
               .map((technique, index) => ({ technique, index }))
               .sort((left, right) => guitarMarkLane(left.technique.kind) - guitarMarkLane(right.technique.kind) || left.index - right.index);
             for (const [markIndex, { technique }] of markTechniques.entries()) {
               const placement = technique.placement ?? "above";
-              const lane = fingerings.length + markIndex;
+              const neededLetRingLane = technique.kind === "let-ring"
+                ? Math.ceil((topY - (staffTop - GUITAR_TEXT_SIZE) - GUITAR_MARK_BASE * lineSpacing) / (GUITAR_MARK_LANE_GAP * lineSpacing))
+                : 0;
+              const lane = Math.max(fingerings.length + markIndex, neededLetRingLane);
               if (lane >= GUITAR_MARK_MAX_LANES) {
                 diagnostics.push({ code: "GUITAR_MARK_LANE_OVERFLOW", severity: "warning", message: `${technique.kind} on ${event.id} needs lane ${lane + 1}, above the ${GUITAR_MARK_MAX_LANES}-lane limit` });
               }
@@ -2079,6 +2085,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               }
             }
             lyrics.push(...eventLyrics);
+            previousLetRing = hasLetRing;
             const eventDrumLike = entry.percussion || (event.kind === "note" && event.notehead === "x");
             if (event.beam !== undefined && !eventDrumLike) {
               const [beamNumber = "1", beamState = ""] = event.beam.split(":");
@@ -2298,7 +2305,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
       const target = eventLayouts.get(next.event.id);
       const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
-      if (target !== undefined && targetHead !== undefined && !(layout.tablature === true && target.tablature === true)) {
+      if (target !== undefined && targetHead !== undefined) {
         const tieX1 = noteheadRightEdge(sourceHead) + 0.12;
         const tieX2 = noteheadLeftEdge(targetHead) - 0.12;
         const below = layout.stem?.direction === "up";
@@ -2863,6 +2870,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
   separateGuitarMarkText(marks, lineSpacing, settings.pageWidth - settings.margin);
+  const keptLetRingMarks = marks.filter((mark, index) => mark.value !== "let ring" || !marks.slice(0, index).some((other) => other.value === "let ring" && other.pageIndex === mark.pageIndex && mark.x < other.x + guitarTextWidth(other.value) + 0.3));
+  marks.splice(0, marks.length, ...keptLetRingMarks);
   alignChordGrids(chordSymbols);
   const firstSystemByStaff = new Map<string, number>();
   for (const staff of staves) {

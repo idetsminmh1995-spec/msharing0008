@@ -34,6 +34,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `FILE_TOO_LARGE` | error | `src/read/midi.ts`<br>`src/read/musicxml.ts` | 2 |
 | `GP_HEADER_INVALID` | error | `src/read/guitarpro.ts` | 1 |
 | `GP_INTAKE_LIMIT` | error | `src/read/guitarpro.ts` | 3 |
+| `GP_TIE_ORPHAN` | warning | `src/read/guitarpro.ts` | 2 |
 | `GP_VERSION_UNSUPPORTED` | error | `src/read/guitarpro.ts` | 1 |
 | `GPIF_EFFECTS_IGNORED` | info | `src/read/guitarpro.ts` | 1 |
 | `GPIF_ENCODING_INVALID` | error | `src/read/guitarpro.ts` | 1 |

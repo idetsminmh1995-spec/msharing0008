@@ -69,11 +69,11 @@ function anchorObstacles(layout) {
   const boxes = [];
   for (const event of layout.events) {
     if (event.tablature === true) {
-      for (const fret of event.fretTexts ?? []) boxes.push({ what: `fret ${fret.text}`, sourceId: event.eventId, anchor: true, ...box(fret.x - 0.6, fret.x + 0.6, fret.y - 0.8, fret.y + 0.8) });
+      for (const fret of event.fretTexts ?? []) boxes.push({ what: `fret ${fret.text}`, pageIndex: event.pageIndex, sourceId: event.eventId, anchor: true, ...box(fret.x - 0.6, fret.x + 0.6, fret.y - 0.8, fret.y + 0.8) });
     } else {
-      for (const head of event.noteheads) boxes.push({ what: `notehead ${head.sourceId}`, sourceId: event.eventId, anchor: true, ...box(head.x - 0.6, head.x + 0.6, head.y - 0.6, head.y + 0.6) });
+      for (const head of event.noteheads) boxes.push({ what: `notehead ${head.sourceId}`, pageIndex: event.pageIndex, sourceId: event.eventId, anchor: true, ...box(head.x - 0.6, head.x + 0.6, head.y - 0.6, head.y + 0.6) });
     }
-    if (event.stem !== undefined) boxes.push({ what: `stem ${event.eventId}`, sourceId: event.eventId, ...box(event.stem.x - event.stem.thickness / 2, event.stem.x + event.stem.thickness / 2, Math.min(event.stem.y1, event.stem.y2), Math.max(event.stem.y1, event.stem.y2)) });
+    if (event.stem !== undefined) boxes.push({ what: `stem ${event.eventId}`, pageIndex: event.pageIndex, sourceId: event.eventId, ...box(event.stem.x - event.stem.thickness / 2, event.stem.x + event.stem.thickness / 2, Math.min(event.stem.y1, event.stem.y2), Math.max(event.stem.y1, event.stem.y2)) });
   }
   return boxes;
 }
@@ -83,12 +83,12 @@ function symbolObstacles(layout) {
   for (const symbol of layout.symbols) {
     if (!["measureNumber", "tempo", "text", "part", "dynamic"].includes(symbol.kind)) continue;
     const width = textWidth(symbol.text ?? "", symbol.kind === "tempo" ? 1.3 : GUITAR_TEXT_SIZE);
-    boxes.push({ what: `${symbol.kind} ${symbol.text}`, ...box(symbol.x, symbol.x + width, symbol.y - GUITAR_TEXT_SIZE, symbol.y + GUITAR_TEXT_SIZE * 0.25) });
+    boxes.push({ what: `${symbol.kind} ${symbol.text}`, pageIndex: symbol.pageIndex, ...box(symbol.x, symbol.x + width, symbol.y - GUITAR_TEXT_SIZE, symbol.y + GUITAR_TEXT_SIZE * 0.25) });
   }
   for (const chord of layout.chordSymbols) {
     const height = chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame);
     const left = chord.frameX ?? chord.x;
-    boxes.push({ what: `chord ${chord.value}`, ...box(left, left + (chord.slotWidth ?? 4), (chord.y ?? 0) - height, chord.y ?? 0) });
+    boxes.push({ what: `chord ${chord.value}`, pageIndex: chord.pageIndex, ...box(left, left + (chord.slotWidth ?? 4), (chord.y ?? 0) - height, chord.y ?? 0) });
   }
   return boxes;
 }
@@ -96,18 +96,18 @@ function symbolObstacles(layout) {
 function lineObstacles(layout) {
   return layout.spans
     .filter((span) => span.kind === "tie" || span.kind === "slur")
-    .map((span) => ({ what: `${span.kind} ${span.fromSourceId}`, ...box(span.x1, span.x2, Math.min(span.y1, span.y2) - Math.abs(span.height), Math.max(span.y1, span.y2) + Math.abs(span.height)) }));
+    .map((span) => ({ what: `${span.kind} ${span.fromSourceId}`, pageIndex: span.pageIndex, ...box(span.x1, span.x2, Math.min(span.y1, span.y2) - Math.abs(span.height), Math.max(span.y1, span.y2) + Math.abs(span.height)) }));
 }
 
 function guitarMarkBoxes(layout) {
   const marks = [];
   for (const mark of layout.marks) {
     if (!["technique", "fingering"].includes(mark.kind)) continue;
-    for (const [index, boxValue] of markBoxes(mark).entries()) marks.push({ what: `${mark.kind} ${mark.value || mark.glyphName || "glyph"}`, kind: mark.kind, shape: mark.shape, sourceId: mark.sourceId, owner: `${mark.sourceId}:${mark.kind}:${mark.shape ?? ""}`, index, ...boxValue });
+    for (const [index, boxValue] of markBoxes(mark).entries()) marks.push({ what: `${mark.kind} ${mark.value || mark.glyphName || "glyph"}`, kind: mark.kind, shape: mark.shape, pageIndex: mark.pageIndex, sourceId: mark.sourceId, owner: `${mark.sourceId}:${mark.kind}:${mark.shape ?? ""}`, index, ...boxValue });
   }
   for (const span of layout.spans) {
     if (!["hammer-on", "pull-off", "slide", "palm-mute", "let-ring", "tap"].includes(span.kind)) continue;
-    for (const [index, boxValue] of spanBoxes(span).entries()) marks.push({ what: `${span.kind} ${span.text ?? ""}`, kind: span.kind, sourceId: span.fromSourceId, targetId: span.toSourceId, owner: `${span.fromSourceId}:${span.kind}:${span.toSourceId}`, index, ...boxValue });
+    for (const [index, boxValue] of spanBoxes(span).entries()) marks.push({ what: `${span.kind} ${span.text ?? ""}`, kind: span.kind, pageIndex: span.pageIndex, sourceId: span.fromSourceId, targetId: span.toSourceId, owner: `${span.fromSourceId}:${span.kind}:${span.toSourceId}`, index, ...boxValue });
   }
   return marks;
 }
@@ -117,11 +117,11 @@ function assertNoOverlaps(label, layout) {
   const obstacles = [...anchorObstacles(layout), ...symbolObstacles(layout), ...lineObstacles(layout)];
   for (let left = 0; left < marks.length; left += 1) {
     for (let right = left + 1; right < marks.length; right += 1) {
-      if (marks[left].owner === marks[right].owner) continue;
+      if (marks[left].owner === marks[right].owner || marks[left].pageIndex !== marks[right].pageIndex) continue;
       if (overlap(marks[left], marks[right])) assert.fail(`${label}: ${marks[left].what} overlaps ${marks[right].what}`);
     }
     for (const obstacle of obstacles) {
-      if (!overlap(marks[left], obstacle)) continue;
+      if (marks[left].pageIndex !== obstacle.pageIndex || !overlap(marks[left], obstacle)) continue;
       const markKind = marks[left].shape ?? marks[left].kind;
       const allowed = ALLOWED.find((entry) => entry.mark === markKind && entry.obstacle === "anchor" && obstacle.anchor === true
         && (marks[left].sourceId === obstacle.sourceId || marks[left].targetId === obstacle.sourceId));

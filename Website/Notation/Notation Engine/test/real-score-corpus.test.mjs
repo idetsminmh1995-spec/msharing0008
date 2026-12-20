@@ -93,7 +93,8 @@ for (const entry of entries) {
       assert.ok(Number.isInteger(source.pageIndex) && source.pageIndex >= 0 && source.pageIndex < layout.pages.length);
     }
 
-    assert.deepEqual(metrics, expected.files[entry.key], `${entry.key} changed; run npm run corpus:update after verifying the new render`);
+    const { oracle: _oracle, ...stored } = expected.files[entry.key];
+    assert.deepEqual(metrics, stored, `${entry.key} changed; run npm run corpus:update after verifying the new render`);
     assert.equal(metrics.pageSha256.length, metrics.pages);
     assert.equal(metrics.pages, pages.length);
   });

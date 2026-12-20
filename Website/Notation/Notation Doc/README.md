@@ -18,6 +18,8 @@
 - [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md) — measured engraving facts.
 - [`GLYPH_VISUAL_REVIEW.md`](GLYPH_VISUAL_REVIEW.md) — every glyph family and its review sheet.
 - [`LAYOUT_VISUAL_REVIEW.md`](LAYOUT_VISUAL_REVIEW.md) — placement differences and open gaps by layout family.
+- [`ORACLE_FINDINGS.md`](ORACLE_FINDINGS.md) — alphaTab scratch-oracle comparison, tie loss, mismatch verdicts and unverified keys.
+- [`ENGRAVING_RULES.md`](ENGRAVING_RULES.md) — sourced engraving values and house-style decisions.
 - [`Notation-Engraving-Conformance-2026-12-06.md`](Notation-Engraving-Conformance-2026-12-06.md) — this pass: Bravura strokes, header clearance, grace spacing, voice clearance and the visual reviews.
 - [`INTEGRATION_CONTRACT.md`](INTEGRATION_CONTRACT.md) — Writer, Sound and Video boundary.
 - [`SOUND_ENGINE_CONTRACT.md`](SOUND_ENGINE_CONTRACT.md) — playback timeline contract.

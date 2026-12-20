@@ -426,6 +426,20 @@
           "UNMATCHED_TIE_START",
           "UNMATCHED_TIE_STOP"
         ]
+      },
+      "oracle": {
+        "attacks": [
+          69,
+          937
+        ],
+        "tieOrigins": [
+          12,
+          30
+        ],
+        "tuplets": [
+          6,
+          15
+        ]
       }
     },
     "musicxml/beach-fairy-lullaby.mxl": {
@@ -472,6 +486,20 @@
           "SLUR_HEIGHT_CLAMPED"
         ],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          184,
+          588
+        ],
+        "tieOrigins": [
+          23,
+          2
+        ],
+        "tuplets": [
+          0,
+          0
+        ]
       }
     },
     "musicxml/beach-o-mistress-mine.musicxml": {
@@ -526,6 +554,20 @@
           "UNMATCHED_TIE_START",
           "UNMATCHED_TIE_STOP"
         ]
+      },
+      "oracle": {
+        "attacks": [
+          234,
+          963
+        ],
+        "tieOrigins": [
+          19,
+          22
+        ],
+        "tuplets": [
+          6,
+          0
+        ]
       }
     },
     "musicxml/beethoven-die-ehre-gottes.musicxml": {
@@ -564,6 +606,20 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          85,
+          634
+        ],
+        "tieOrigins": [
+          0,
+          0
+        ],
+        "tuplets": [
+          0,
+          0
+        ]
       }
     },
     "musicxml/beethoven-gottes-macht.musicxml": {
@@ -597,6 +653,20 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          30,
+          168
+        ],
+        "tieOrigins": [
+          0,
+          6
+        ],
+        "tuplets": [
+          0,
+          0
+        ]
       }
     },
     "musicxml/dorico-enharmonics.musicxml": {
@@ -626,6 +696,26 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "tieOrigins": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "tuplets": [
+          0,
+          0,
+          0,
+          0
+        ]
       }
     },
     "musicxml/finale-enharmonics.musicxml": {
@@ -655,6 +745,26 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "tieOrigins": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "tuplets": [
+          0,
+          0,
+          0,
+          0
+        ]
       }
     },
     "musicxml/round3-band-orchestra.musicxml": {
@@ -684,6 +794,26 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          7,
+          6,
+          6,
+          6
+        ],
+        "tieOrigins": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "tuplets": [
+          3,
+          0,
+          0,
+          0
+        ]
       }
     },
     "musicxml/sibelius-enharmonics.musicxml": {
@@ -713,6 +843,26 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "tieOrigins": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "tuplets": [
+          0,
+          0,
+          0,
+          0
+        ]
       }
     },
     "musicxml/wolf-das-staendchen.mxl": {
@@ -762,6 +912,20 @@
           "UNMATCHED_TIE_START",
           "UNMATCHED_TIE_STOP"
         ]
+      },
+      "oracle": {
+        "attacks": [
+          132,
+          739
+        ],
+        "tieOrigins": [
+          11,
+          23
+        ],
+        "tuplets": [
+          0,
+          21
+        ]
       }
     },
     "musicxml/wolf-der-freund.mxl": {
@@ -806,6 +970,20 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          110,
+          1080
+        ],
+        "tieOrigins": [
+          6,
+          0
+        ],
+        "tuplets": [
+          12,
+          315
+        ]
       }
     },
     "musicxml/wolf-der-schreckenberger.mxl": {
@@ -849,6 +1027,20 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          145,
+          892
+        ],
+        "tieOrigins": [
+          3,
+          6
+        ],
+        "tuplets": [
+          0,
+          68
+        ]
       }
     },
     "guitarpro/bach-prelude.gp": {
@@ -864,15 +1056,15 @@
       "marks": 0,
       "lyrics": 0,
       "chordSymbols": 0,
-      "spans": 0,
+      "spans": 12,
       "beams": 4,
       "tuplets": 0,
-      "notes": 59,
+      "notes": 47,
       "durationTicks": 11520,
       "tracks": 1,
-      "svgSha256": "1b5635d0ad13df2c4a6fe11cd0ea8fd11e519c21a4a30e3cd7875a3537465d2c",
+      "svgSha256": "0b5d2324645db762c2ef82baa670800544c0a26ed3082b0ff21de16ca99cbcda",
       "pageSha256": [
-        "4d8383e8eb752d4f6302bee2bf21cbae745c4fdac1daed63b6b8d35c58763c7d"
+        "ab7d2cc2fec24dfa2dbeda4adaab5149ba8747b3d33a36f6f509052391c2dc9b"
       ],
       "diagnostics": {
         "read": [
@@ -881,8 +1073,17 @@
           "GPIF_RSE_IGNORED"
         ],
         "layout": [],
-        "playback": [
-          "UNMATCHED_TIE_STOP"
+        "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          47
+        ],
+        "tieOrigins": [
+          12
+        ],
+        "tuplets": [
+          0
         ]
       }
     },
@@ -913,6 +1114,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          3
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          0
+        ]
       }
     },
     "guitarpro/chords.gp5": {
@@ -942,6 +1154,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          36
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          0
+        ]
       }
     },
     "guitarpro/chords.gpx": {
@@ -975,6 +1198,17 @@
         ],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          36
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          0
+        ]
       }
     },
     "guitarpro/percussion-all.gp5": {
@@ -1004,6 +1238,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          61
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          0
+        ]
       }
     },
     "guitarpro/serenade.gp": {
@@ -1016,28 +1261,28 @@
       "systems": 64,
       "sourceMap": 1349,
       "symbols": 414,
-      "marks": 0,
+      "marks": 43,
       "lyrics": 0,
       "chordSymbols": 0,
-      "spans": 0,
+      "spans": 34,
       "beams": 80,
       "tuplets": 14,
-      "notes": 2462,
+      "notes": 2450,
       "durationTicks": 223200,
       "tracks": 4,
-      "svgSha256": "ad503d2bee00ab1f40c57b52d84f2f3686f886f4fabf0ea755106afe1da92f99",
+      "svgSha256": "bc06b5ef1e3d12f7dfe057db11355036a44f6ef4aef1fdea2fe746f2d1b9905a",
       "pageSha256": [
-        "8d2df8956fc576f9e3e6a455725b9ad16cd334014818c48c9c453f9fe51b9aee",
-        "fc43f3e1eb8ce4fd1d048b27fc408574d80776b8b3f881a6ff4f2797e4d311f7",
+        "cd66b123f4721f17e8c68e05306dafc8e6b9d2058f4e601a0d6f168ccb087870",
+        "f77880c5aba024862bd53607dcb2ad346041bb8a62fbcd8ef25fb794061bde52",
         "472215a5ab5147efe6fd875e047c793e5026cf274c465467549faaee49cd6789",
-        "75cc5f3de6b8d41dc0f5f15a5ae851acb5139730bf3d4c8dde6a10511ef937ee",
-        "db767bdd24bc32b3a4bbc255cd3907cf3fc331f5a3397cc19860ef4d20df28af",
-        "4b4079f1cd8f8e5a40d31068c46028d30ea80bbe94ac2c51bc7405b29b61c92f",
-        "d967c48ecb7e00a1a6389d7f4b46e96200f139f36a0965a497f7b6412ce527f2",
+        "0261097c53bac3cfe13d31742cc8408ee32b773af13d24ef8d7ac790a9cc5a32",
+        "f71c81a288df15531481be6df49cdaaef337a9d3715f891bfbce5aab47f5ecbb",
+        "cf414197b60f6d0ec9fa134bd6fc3cfe5da122081bf55f1bd55fdc8f6bee4ef2",
+        "49c8be84c73be8956ec6faea80e1dabfc70753c4617ae29f737e239242042372",
         "f081e4779ea5663b284ba198a1eda37aca55e272c5837af033de6c366c9df22e",
-        "b79bca01f3665270c13890f421d8f94ce3fad35d9766fbdb09ca6e148afaaa16",
-        "8aba1ecb975f57b988dbb131216d38c44e9542fb7426a0f60e9b0e3ad194f715",
-        "5d6c6b208e7de3f4b28d9b0d7c0ba843c3d4d6fdf9a5b22540cf4ec9e52d9bf0",
+        "88eccd5fef347af51166ba46d5c71bcc618a2fe0f9ba66d5edceffaae07a8107",
+        "08984ff26ef7359c6596653e0be2e7d67939cdbfc06a7ca476ff24ee6ce44bf7",
+        "04ceab170bd028332d45ad848e3d64c55ed115de1c57e707ca63517c05e6e31c",
         "bbc626f7f7d257e6b69d2c5cacd8c47a66c67fdaf3a8d9867ec538ee4e729f15",
         "2595d1275e89f54cbb8fad60ff0b6ba97932350b41ecab1df221e6a73f9b8af5",
         "843917abea4b74d3cc3809aeedc2cf72f3d6de25a94e2138e4f02a5eccc73bee",
@@ -1049,13 +1294,13 @@
         "b50feaeeaf266867586e89d9fb160d3dcb090fbbb8e8208c444dd1a7ec98e550",
         "c9981a2712cb568b5a6c7f836d617bb83936b65d19519179a399255123475b7a",
         "d5c2dd7af751471e1e329b90244a9d45aba8f927b36ccf89b443d78388994b28",
-        "de0d3bdc55117ad78f3f151472d9366b264b6c61d2fd014ca189e84627cbac29",
-        "9aea1c9e82528a790b51e7e3796bf8bc74f590555fd61cae403843342c86e408",
-        "0ac31ad2300c38c37a792ccdfa6bc2f1316aa090b28bca9d8dd729b4f37b88b0",
-        "8531eb8622bb387d695eeb98bd60d00c4d785e01dd5ee30b8ff006504a8d2fb0",
-        "152554373dd91505a9a87222d863456e3981cd3e4b0bd5d05716fc49cee455d5",
-        "c9850ce8ccd734e96af951c4a9a265d9c99a9ce7ea1d06b806fb6867013f5728",
-        "dff16ed3e4e2bc00203b450d524d33715cdf203d3fefeaa29b838f06ded6432a",
+        "0ac7f286aa93cb63ed422f31cf3fd00b9156c676313c19783d4d3cfe59a18ed8",
+        "8e1fbb6b57e6ad1413ccad3a30929d2522101300f2506402aa98f96aa31cb396",
+        "5a612433c0304780187e89d41b65d00a48fec707485380991e5f80ecff34b02b",
+        "aac612016b8dc43a5fecd4578dac4d07816a01396bda44c699c1f33dd25b3bd3",
+        "b2e994246eff1407c0c4fe858c64dc19617bd92e70831a900117991e17eb5853",
+        "c786703b37e4ee265867e6f89bd05c8ab808049cbccc581317a0f3acfd8faecd",
+        "4f6e4c35283cd196bc6ad27a29ce3b3462a67fc4f379f735e1708238b8a78211",
         "bdc54227f70d56ae964a2884a911ef52258c1d4a242d70b3d22dbf20afae5774",
         "9ef3d1592026a2ff04ddda72f34e83b69af03b86414ac9ae493367249846bc58",
         "5be55872e94fb209fb1ed9edefc9ad054a540fc8b4bfa1fb704e41ae30504c7d",
@@ -1064,12 +1309,12 @@
         "59b1cd6c124ee80f39a6d4dc689ca17f8b2149a376f05ac014542f10e0091e34",
         "f6268b703514195583e81206cf3232e677118c24e3aed8f4cef41e087f4e078a",
         "8f828adb2fb3e5f2da8e4b39c54337eae032e5666c6c00538d27d2c49be3df69",
-        "0614479ebc127727f4a7a0cfcf335ce51554024d49c043ffacb4ccfcd78f6217",
-        "faaec14edf59a3b82c1ce6a5cbb0b50c1d77c19d497b7bf7fe66900708fb81f2",
-        "d197cb549784d2cf4291a47438250e4383be6f2f3de011f0950642582bf441ae",
-        "6220eb3097025caa8e40a5a651496bd21dc0372adbf6c6ebdccaa7d34175f0d4",
-        "af284b4e622190549432bf517b287c7075089096e83d55fb5500e028742ab8a3",
-        "614192734156237378b7c79762ed00cbfc7b4551971708d8e08a1283419c4ef8",
+        "25d88d88247ac34e5f7a40176b19ace7749caf7cb5d3a90db1ee9a32396372ec",
+        "1464f739640bc3c50f7d44c37a26489c406157601c1f86084258e543b8f0b65a",
+        "95ca71e7baec5c693330792ecd9bdee43fe326ab17f6719a28b212476fbc45ae",
+        "6fe8cf796f488cda2440f8cfdd68c21f3760075a038edfbb3efca3b17d2d7715",
+        "32bccd694c9a2e18905e2948d295c56bc7e79e5d26aad7b951ce84e7fd6bc393",
+        "125d0506d9d6ed6a8679470047c92d4dd63ca76947bff8db2f4459e5bf5aec18",
         "463a01f9f3ea41d877b7ddd711e4ed56851727077f76a332a1e995445191f779",
         "11584f30851375bfacde63deb371f42a44165b972e3c1cf88c438481da8540cf",
         "e807c40d46589f3bd0583c4f4d20016fd835dc508718a6ee9bc6bae4b485d7cb",
@@ -1078,11 +1323,11 @@
         "4cebb3acadb0869f8beedaa910705913fee915851a0a7756cacc88039f279d0b",
         "4264f41809517c8de32cb4cb6e4b07fac81be8610b77f177b300e1b7e377d335",
         "7958fa9a9c1b151a4d7f3164e5b47dacbf0bc2a209c3bc7e8509227cea06c8e0",
-        "f5e1f03216649825ebb923e27e6b75ffabf2661dada1a502f602a66787b5d055",
-        "c0f7baccc90bfef98300a91088d6f077d2b93f6062fca57f64884e8585709504",
-        "07f8f9034bb5d4a97bf7a4b0bb7a6e85b556be4070db47e38e9017c10bec8d04",
-        "6aa90d06d4ea424ec7734daf20f65691065f8966df96a63f8edb03a224bf5c50",
-        "c8da6a4c85951033253bc016574a444b24568bc3d575a71e2d48c1caa1a7f19c",
+        "90d35681757f7606af794f5e673280425576a9d2e71a027fcf9fcacc14adb4b6",
+        "ea2e94e8156acd6e35c563c577c21e78fa3390005e0219cdd97f405561ebbd1d",
+        "d2a302123ab776adf1911223bc35eca69e2713dc88d4eafe2b8aca0cfcec2ec5",
+        "1db3e8760944bf86c56e7a05f6a56bf7a5f9ed00f9e9e60187250fb296bf3ea8",
+        "59c74550d28df9ab78ce668fe2a084e30a2476180f2542ae6f967d1edc52bb1e",
         "4e8a071362242fa43a4da826fdd6b5c3058fb275969c123edfa350eb33e96687",
         "4853aee45a50cd17a9860f98a0c1ed9414618338a6ce521fafc681a705420db4",
         "35747b748ef0ef60b6ac87cb4c9c11c8511ef2f77b698788a5aa973b7a908776",
@@ -1099,8 +1344,26 @@
           "GPIF_RSE_IGNORED"
         ],
         "layout": [],
-        "playback": [
-          "UNMATCHED_TIE_STOP"
+        "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          472,
+          1788,
+          112,
+          78
+        ],
+        "tieOrigins": [
+          5,
+          0,
+          13,
+          6
+        ],
+        "tuplets": [
+          42,
+          0,
+          0,
+          0
         ]
       }
     },
@@ -1131,6 +1394,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          10
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          0
+        ]
       }
     },
     "guitarpro/tuplets.gp3": {
@@ -1160,6 +1434,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          8
+        ]
       }
     },
     "guitarpro/tuplets.gp4": {
@@ -1189,6 +1474,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          8
+        ]
       }
     },
     "guitarpro/tuplets.gp5": {
@@ -1218,6 +1514,17 @@
         "read": [],
         "layout": [],
         "playback": []
+      },
+      "oracle": {
+        "attacks": [
+          8
+        ],
+        "tieOrigins": [
+          0
+        ],
+        "tuplets": [
+          8
+        ]
       }
     }
   }

@@ -42,6 +42,7 @@ interface GpNote {
   readonly fret: number;
   readonly velocity: number;
   readonly tieStop: boolean;
+  readonly tieStart: boolean;
   readonly dead: boolean;
   readonly ghost: boolean;
   readonly notehead?: string;
@@ -352,7 +353,7 @@ function readNote(r: GpReader, version: number, stringIndex: number): GpNote {
   if (noteType === 3) addTechnique(techniques, { kind: "dead-note" });
   return {
     stringIndex, fret, velocity: dynamic > 0 ? Math.min(127, dynamic * 16) : 96,
-    tieStop: noteType === 2, dead: noteType === 3, ghost: (flags & 0x04) !== 0,
+    tieStop: noteType === 2, tieStart: false, dead: noteType === 3, ghost: (flags & 0x04) !== 0,
     ...(noteType === 3 ? { notehead: "x" } : {}),
     ...((flags & 0x04) !== 0 ? { noteheadParentheses: true } : {}),
     articulations, ornaments, guitarTechniques: techniques,
@@ -554,6 +555,36 @@ function endingNumbers(mask: number | undefined): number[] {
   return numbers;
 }
 
+interface PendingTie {
+  readonly events: ScoreEvent[];
+  readonly index: number;
+  readonly toneIndex: number;
+  readonly sourceId: string;
+  readonly declared: boolean;
+  resolved: boolean;
+}
+
+function toneIndexForString(event: ScoreEvent, stringIndex: number): number {
+  const stringNumber = stringIndex + 1;
+  if (event.kind === "note") return event.string === stringNumber ? 0 : -1;
+  if (event.kind === "chord") return event.tones.findIndex((tone) => tone.string === stringNumber);
+  return -1;
+}
+
+function markTieStart(pending: PendingTie): void {
+  const event = pending.events[pending.index];
+  if (event === undefined) return;
+  if (event.kind === "note") {
+    Object.assign(event, { tie: { ...event.tie, start: true } });
+    return;
+  }
+  if (event.kind === "chord") {
+    Object.assign(event, {
+      tones: event.tones.map((tone, index) => index === pending.toneIndex ? { ...tone, tie: { ...tone.tie, start: true } } : tone),
+    });
+  }
+}
+
 function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnostics: Diagnostic[], _options: ReadOptions): ReadResult {
   const tracks = file.tracks.length === 0
     ? [{ name: "Guitar", stringCount: 6, tunings: DEFAULT_TUNING, capo: 0, fretCount: 24, percussion: false, showTab: true, showStandard: false }]
@@ -577,19 +608,43 @@ function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnosti
     const stringSetup = track.percussion || tuningPitches.length === 0
       ? undefined
       : makeStringSetup({ count: tuningPitches.length, tuning: tuningPitches, ...(track.capo > 0 ? { capo: track.capo } : {}) });
+    const pendingTies = new Map<string, PendingTie>();
+    const declaredTieOrigins: PendingTie[] = [];
     const measures = masterBars.map((masterBar, barIndex) => {
       const gpBar = file.bars[barIndex]?.[trackIndex];
       const voices = (gpBar?.voices ?? [[]]).map((beats, voiceIndex) => {
         const events: ScoreEvent[] = [];
-        let previousNote: { index: number; event: Extract<ScoreEvent, { kind: "note" }> } | undefined;
+        const voicePrefix = `${voiceIndex}:`;
         for (const [beatIndex, beat] of beats.entries()) {
-          const event = gpBeatToEvent(beat, track, `gp-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}-${beatIndex + 1}`);
+          const id = `gp-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}-${beatIndex + 1}`;
+          const event = gpBeatToEvent(beat, track, id);
           if (event === undefined) continue;
-          if (event.kind === "note" && beat.notes[0]?.tieStop === true && previousNote !== undefined) {
-            events[previousNote.index] = { ...previousNote.event, tie: { start: true } };
+          if (event.kind === "rest") {
+            for (const key of [...pendingTies.keys()]) if (key.startsWith(voicePrefix)) pendingTies.delete(key);
+            events.push(event);
+            continue;
           }
-          if (event.kind === "note") previousNote = { index: events.length, event };
-          else previousNote = undefined;
+          for (const note of beat.notes) {
+            const key = `${voiceIndex}:${note.stringIndex}`;
+            const toneIndex = toneIndexForString(event, note.stringIndex);
+            if (toneIndex < 0) continue;
+            if (note.tieStop) {
+              const origin = pendingTies.get(key);
+              if (origin === undefined) {
+                diagnostics.push({
+                  code: "GP_TIE_ORPHAN", severity: "warning",
+                  message: `Tie destination on string ${note.stringIndex + 1} has no earlier note to tie from`,
+                  path: id,
+                });
+              } else {
+                markTieStart(origin);
+                origin.resolved = true;
+              }
+            }
+            const pending: PendingTie = { events, index: events.length, toneIndex, sourceId: id, declared: note.tieStart, resolved: false };
+            pendingTies.set(key, pending);
+            if (note.tieStart) declaredTieOrigins.push(pending);
+          }
           events.push(event);
         }
         return makeVoice({ id: `gp-voice-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}`, number: voiceIndex + 1, events });
@@ -625,6 +680,13 @@ function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnosti
         ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
       });
     });
+    for (const pending of declaredTieOrigins) {
+      if (!pending.resolved) diagnostics.push({
+        code: "GP_TIE_ORPHAN", severity: "warning",
+        message: "Tie origin has no later destination on the same string",
+        path: pending.sourceId,
+      });
+    }
     return makePart({
       id: `gp-part-${trackIndex + 1}`, name: track.name, instrumentId: `gp-instrument-${trackIndex + 1}`,
       ...(stringSetup === undefined ? {} : { stringSetup }),
@@ -880,32 +942,39 @@ function gpifNote(note: XmlElement, stringCount: number, diagnostics: Diagnostic
     return true;
   };
   const techniques: GuitarTechnique[] = [];
+  const direct = (name: string): boolean => child(note, name) !== undefined;
   if (has("Bend")) {
     const alter = numberFromText(property("Bend"));
     addTechnique(techniques, { kind: "bend", ...(alter === undefined ? {} : { alter }) });
   }
   if (has("HammerOn") || has("Hammer")) addTechnique(techniques, { kind: "hammer-on" });
   if (has("PullOff") || has("Pull")) addTechnique(techniques, { kind: "pull-off" });
-  if (has("Vibrato")) addTechnique(techniques, { kind: "vibrato" });
+  if (has("Vibrato") || direct("Vibrato")) addTechnique(techniques, { kind: "vibrato" });
   if (has("Slide")) addTechnique(techniques, { kind: "slide" });
-  if (has("PalmMute")) addTechnique(techniques, { kind: "palm-mute" });
-  if (has("LetRing")) addTechnique(techniques, { kind: "let-ring" });
+  if (has("PalmMute") || direct("PalmMuted")) addTechnique(techniques, { kind: "palm-mute" });
+  if (has("LetRing") || direct("LetRing")) addTechnique(techniques, { kind: "let-ring" });
   if (has("Harmonic")) addTechnique(techniques, { kind: "harmonic" });
   if (has("Tap")) addTechnique(techniques, { kind: "tap" });
   if (has("Whammy") || has("WhammyBar")) addTechnique(techniques, { kind: "whammy-bar" });
   const element = (textAtAny(note, ["Element"]) ?? "").toLowerCase();
-  const dead = has("Dead") || element === "x";
-  const ghost = has("Ghost");
+  const dead = has("Dead") || direct("Muted") || element === "x";
+  const ghost = has("Ghost") || (textOf(child(note, "AntiAccent")).toLowerCase() === "normal");
+  const accent = numberFromText(textOf(child(note, "Accent")));
+  const accentArticulation = accent !== undefined && (accent & 0x1c) !== 0 ? ["accent"] : [];
   if (dead) addTechnique(techniques, { kind: "dead-note" });
   if (ghost) addTechnique(techniques, { kind: "ghost-note" });
   const tie = child(note, "Tie");
   return {
     // GPIF <String> is 0-based from the lowest string; the internal index is 0-based from the highest.
     stringIndex: Math.max(0, Math.min(stringCount - 1, stringCount - 1 - stringValue)), fret, velocity: Math.max(1, Math.min(127, velocity)),
-    tieStop: attribute(tie, "destination") === "true" || has("TieDestination") || has("TieStop"), dead, ghost,
+    tieStop: attribute(tie, "destination") === "true" || has("TieDestination") || has("TieStop"),
+    tieStart: attribute(tie, "origin") === "true" || has("TieOrigin") || has("TieStart"), dead, ghost,
     ...(dead ? { notehead: "x" } : {}), ...(ghost ? { noteheadParentheses: true } : {}),
-    articulations: has("Staccato") ? ["staccato"] : [],
-    ornaments: has("Trill") ? ["trill"] : [],
+    articulations: [
+      ...(has("Staccato") || (accent !== undefined && (accent & 0x01) !== 0) ? ["staccato"] : []),
+      ...accentArticulation,
+    ],
+    ornaments: has("Trill") || direct("Trill") ? ["trill"] : [],
     guitarTechniques: techniques,
   };
 }
@@ -919,10 +988,11 @@ function parseGpifBeat(beat: XmlElement, lookup: GpifLookup, stringCount: number
   const dotElement = child(rhythm ?? beat, "AugmentationDot") ?? child(rhythm ?? beat, "Dots");
   const dots = numberFromText(attribute(dotElement, "count")) ?? numberFromText(textAtAny(rhythm ?? beat, ["Dots"])) ?? 0;
   const tuplet = gpifTuplet(child(rhythm ?? beat, "PrimaryTuplet") ?? child(rhythm ?? beat, "SecondaryTuplet") ?? descendants(rhythm ?? beat, "Tuplet")[0]);
-  const noteRefs = referenceIds(beat, "Notes");
-  const noteElements = noteRefs.length > 0
-    ? noteRefs.flatMap((id) => { const note = lookup.notes.get(String(id)); return note === undefined ? [] : [note]; })
-    : descendants(beat, "Note");
+  const inlineNotes = descendants(beat, "Note");
+  const noteRefs = inlineNotes.length > 0 ? [] : referenceIds(beat, "Notes");
+  const noteElements = inlineNotes.length > 0
+    ? inlineNotes
+    : noteRefs.flatMap((id) => { const note = lookup.notes.get(String(id)); return note === undefined ? [] : [note]; });
   const notes = noteElements.map((note) => gpifNote(note, stringCount, diagnostics));
   const text = textAtAny(beat, ["Text", "Lyrics"]);
   const chordRef = textAtAny(beat, ["Chord"]);

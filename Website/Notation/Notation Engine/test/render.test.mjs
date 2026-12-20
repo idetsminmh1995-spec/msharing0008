@@ -125,7 +125,7 @@ test("a tied TAB fret is drawn in parentheses", () => {
   const score = makeScore({ id: "tab-tie-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
   const result = renderScore(score, { glyphs });
   assert.match(result.svg, /<text class="tab-fret"[^>]*>\(3\)<\/text>/);
-  assert.doesNotMatch(result.svg, /data-span="tie"/);
+  assert.match(result.svg, /data-span="tie"/);
 });
 
 test("a part-group bracket reaches the SVG", () => {
