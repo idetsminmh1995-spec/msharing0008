@@ -1664,6 +1664,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           let graceOffset = 0;
+          let lastGraceX: number | undefined;
           for (const event of sorted) {
             const baseX = eventLeft + spacingFraction(event.position) * contentWidth + clefShiftAt(event.position);
             if (event.grace === true) graceOffset += 1;
@@ -1711,11 +1712,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const changeX = eventLeft + spacingFraction(entryChange.change.position) * contentWidth + entryChange.offsetBefore;
               accidentalBoundary = Math.max(accidentalBoundary, changeX + metrics(entryChange.glyphName).bBox.bBoxNE[0]);
             }
-            const headerFloor = accidentalInk > 0
-              ? accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing
-              : 0;
+            const headerFloor = accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing;
             let x = Math.max(baseX - (event.grace === true ? graceOffset * 1.1 : 0), headerFloor) + voiceOffset;
-            if (voiceRank > 0) {
+            if (event.grace === true) {
+              lastGraceX = x;
+            } else if (lastGraceX !== undefined) {
+              x = Math.max(x, lastGraceX + 1.1);
+              lastGraceX = undefined;
+            }
+            if (voiceRank > 0 && !(entry.percussion === true && event.kind !== "rest")) {
               let earlierRight = Number.NEGATIVE_INFINITY;
               for (const other of eventLayouts.values()) {
                 if (other.measureId !== measure.id || other.voiceNumber === voice.number) continue;
