@@ -1711,10 +1711,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const changeX = eventLeft + spacingFraction(entryChange.change.position) * contentWidth + entryChange.offsetBefore;
               accidentalBoundary = Math.max(accidentalBoundary, changeX + metrics(entryChange.glyphName).bBox.bBoxNE[0]);
             }
-            const x = Math.max(
-              baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset,
-              accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing,
-            );
+            const headerFloor = accidentalInk > 0
+              ? accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing
+              : 0;
+            const x = Math.max(baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset, headerFloor);
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
