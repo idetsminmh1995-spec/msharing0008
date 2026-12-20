@@ -6,7 +6,7 @@ import {
   createGlyphLibrary, fraction, layoutScore, makeAttributes, makeClef, makeMeasure, makeNote, makePart,
   makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration, renderSvg,
 } from "../dist/index.js";
-import { GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_ABOVE, GUITAR_TEXT_SIZE } from "../dist/layout/guitar-marks.js";
+import { GUITAR_GLYPH_HEIGHT, GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_ABOVE, GUITAR_TEXT_SIZE } from "../dist/layout/guitar-marks.js";
 import { guitarTechniqueScore } from "./fixtures/guitar-technique-score.mjs";
 
 const bravura = JSON.parse(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.json", import.meta.url)), "utf8"));
@@ -68,7 +68,9 @@ test("guitar text marks use one size and glyph marks use Bravura's own bbox, cen
     const event = events.get(mark.sourceId);
     const anchor = anchorOf(event);
     const scale = mark.glyphScale ?? 1;
-    assert.equal(scale, 1, `${mark.glyphName} uses a guessed scale ${scale}`);
+    const expectedScale = GUITAR_GLYPH_HEIGHT / (bbox.bBoxNE[1] - bbox.bBoxSW[1]);
+    assert.ok(Math.abs(scale - expectedScale) <= 1e-6, `${mark.glyphName} scale ${scale} is not ${expectedScale}`);
+    assert.ok(Math.abs((bbox.bBoxNE[1] - bbox.bBoxSW[1]) * scale - GUITAR_GLYPH_HEIGHT) <= 1e-6, `${mark.glyphName} is not ${GUITAR_GLYPH_HEIGHT} high`);
     const center = mark.x + ((bbox.bBoxNE[0] + bbox.bBoxSW[0]) / 2) * scale;
     assert.ok(Math.abs(center - anchor.x) <= 0.01, `${mark.glyphName} is not centred on its note`);
   }

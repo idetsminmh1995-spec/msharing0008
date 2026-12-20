@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { GUITAR_GLYPH_HEIGHT } from "../dist/layout/guitar-marks.js";
 import {
   createGlyphLibrary,
   fraction,
@@ -23,6 +24,7 @@ import {
 } from "../dist/index.js";
 
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
+const bravura = JSON.parse(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.json", import.meta.url)), "utf8"));
 const quarter = makeWrittenDuration(4);
 
 function scoreWith(clef, events) {
@@ -120,14 +122,16 @@ test("gallery: single vibrato and tap marks carry a visible glyph scale", () => 
   const vibrato = render(single("vibrato"));
   const vibratoMark = vibrato.layout.marks.find((candidate) => candidate.kind === "technique");
   assert.equal(vibratoMark.glyphName, "guitarVibratoStroke");
-  assert.equal(vibratoMark.glyphScale, 1);
+  const vibratoBox = bravura.glyphBBoxes[vibratoMark.glyphName];
+  assert.ok(Math.abs((vibratoBox.bBoxNE[1] - vibratoBox.bBoxSW[1]) * vibratoMark.glyphScale - GUITAR_GLYPH_HEIGHT) <= 1e-6, "vibrato is not one glyph height");
   assert.match(vibrato.svg, /transform="translate\(/);
 
   for (const [hand, glyphName] of [[undefined, "guitarRightHandTapping"], ["left", "guitarLeftHandTapping"]]) {
     const tap = render(single("tap", makeClef("G", 2), { hand }));
     const tapMark = tap.layout.marks.find((candidate) => candidate.kind === "technique");
     assert.equal(tapMark.glyphName, glyphName);
-    assert.equal(tapMark.glyphScale, 1);
+    const tapBox = bravura.glyphBBoxes[glyphName];
+    assert.ok(Math.abs((tapBox.bBoxNE[1] - tapBox.bBoxSW[1]) * tapMark.glyphScale - GUITAR_GLYPH_HEIGHT) <= 1e-6, "tap is not one glyph height");
     assert.match(tap.svg, /transform="translate\(/);
   }
 });

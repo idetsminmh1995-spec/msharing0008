@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { GUITAR_GLYPH_HEIGHT } from "../dist/layout/guitar-marks.js";
 import {
   createGlyphLibrary,
   fraction,
@@ -21,6 +22,7 @@ import {
 } from "../dist/index.js";
 
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
+const bravura = JSON.parse(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.json", import.meta.url)), "utf8"));
 const quarter = makeWrittenDuration(4);
 
 function scoreWith(clef, events) {
@@ -101,7 +103,8 @@ for (const [name, extra, marker] of MARK_CASES) {
       if (name === "vibrato" || name === "wide-vibrato") {
         const mark = layout.marks.find((candidate) => candidate.glyphName === "guitarVibratoStroke");
         assert.ok(mark, `${name} has no vibrato glyph`);
-        assert.equal(mark.glyphScale, 1);
+        const bbox = bravura.glyphBBoxes[mark.glyphName];
+        assert.ok(Math.abs((bbox.bBoxNE[1] - bbox.bBoxSW[1]) * mark.glyphScale - GUITAR_GLYPH_HEIGHT) <= 1e-6, `${name} vibrato is not ${GUITAR_GLYPH_HEIGHT} high`);
       }
       if (name === "tap") assert.ok(layout.marks.some((candidate) => candidate.glyphName === "guitarRightHandTapping"), "tap has no tapping glyph");
       if (name === "dead-note") {
