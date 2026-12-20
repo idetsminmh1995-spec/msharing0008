@@ -1306,3 +1306,21 @@ gaps: each one needs an owner decision, a host file, or a later accuracy pass.
   because it writes the host-owned `Website/Web/Web/notation-engine-public.js`.
   Host contracts (Sound/Writer/Video) are opt-in through
   `NOTATION_RELEASE_HOST_CHECKS=1`.
+
+## 11. Still not verified (appended 2026-12-06 at the owner's request)
+
+This list is a report, not a Plan decision. Each line has no test that would
+fail if the behavior regressed.
+
+- Owner sign-off on engraved choices: the audits prove internal consistency, not that the owner agrees with every spacing and mark placement.
+- Export/transpose workflow boundary: `exportScore()` and `transposeScore()` remain data services with no `ScoreHistory`, and no test states the owner's decision.
+- Published Web bundle freshness: `Website/Web/Web/notation-engine-public.js` is host-owned and no Notation test compares it with `dist/browser/notation-engine.js`.
+- Full-score TAB layout: mixed standard+TAB page and system breaks, and TAB key/time suppression outside the combined case, are not audited end-to-end.
+- Arbitrary guitar technique text outside the declared set: it is diagnosed, not rendered, and no test asserts a rendering rule for it.
+- Percussion beyond GM 35-87: GM2 keys 27-34 keep a house stem convention, and kit-specific mapping outside the GM table has no test.
+- Owner-reviewed real-score expectations: the 32-file corpus is a regression guard, and no test records the owner's musical expectations for those scores.
+- Release gate host bundle: `release:check` deliberately skips `build:browser`, and no test covers the host-owned browser artifact.
+- Second red-circle drum case: the report could not reproduce it from a repository score file, so no regression test exists.
+- PDF output: the engine has no PDF writer, so there is no PDF test.
+- Host-configurable style table: no public style-table API exists, so there is no API test.
+- Cross-staff notes (not beams), condensing and lyric-line continuation spanners: these are outside the score model, and no test covers them.
