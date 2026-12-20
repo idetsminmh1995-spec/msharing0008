@@ -1794,6 +1794,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 ...(numbered === undefined ? {} : { text: numbered.text, octaveDots: numbered.octaveDots }),
               };
             });
+            const headsByY = [...noteheads].sort((left, right) => left.y - right.y);
+            for (let index = 1; index < headsByY.length; index += 1) {
+              if (Math.abs(headsByY[index]!.y - headsByY[index - 1]!.y) >= lineSpacing) continue;
+              Object.assign(headsByY[index]!, { x: x + metrics(headsByY[index]!.glyphName).bBox.bBoxNE[0] * (headsByY[index]!.scale ?? 1) * lineSpacing });
+            }
             const tabText = (fret: number): string => {
               const dead = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
               const ghost = (event.guitarTechniques ?? []).some((technique) => technique.kind === "ghost-note");
@@ -1826,7 +1831,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               : undefined;
             const direction: "up" | "down" = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
-            const stemX = tablature ? x : direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
+            const stemX = tablature
+              ? x
+              : direction === "up"
+                ? Math.max(...noteheads.map((notehead) => notehead.x + notehead.bBox.bBoxNE[0] * (notehead.scale ?? 1) * lineSpacing))
+                : Math.min(...noteheads.map((notehead) => notehead.x + notehead.bBox.bBoxSW[0] * (notehead.scale ?? 1) * lineSpacing));
             const stemLength = (tablature ? TAB_STEM_LENGTH : 3.5) * lineSpacing * cueScale;
             const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const stem: StemLayout | undefined = base === 1 ? undefined : tablature
