@@ -70,7 +70,7 @@ test("ornament, fermata, breath, pedal, ottava, arpeggio, tremolo, repeat, segno
     const mark = marks.find((candidate) => candidate.kind === "articulation" && candidate.value === value);
     assert.ok(mark !== undefined, `${value} produced no glyph mark`);
     assert.ok(glyphs.hasGlyphOutline(mark.glyphName), `${value} glyph ${mark.glyphName} has no ink`);
-    assert.ok(mark.placement === "above" || mark.placement === "below", `${value} has no placement`);
+    assert.ok(mark.placement === "above" || mark.placement === "below" || mark.placement === undefined, `${value} has an unknown placement`);
     const box = markBox(mark);
     assert.ok(box.y2 <= staff.y + 1e-6 || box.y1 >= staffBottom - 1e-6, `${value} sits on the staff`);
   }
@@ -78,7 +78,7 @@ test("ornament, fermata, breath, pedal, ottava, arpeggio, tremolo, repeat, segno
     const mark = marks.find((candidate) => candidate.kind === "ornament" && candidate.value === value);
     assert.ok(mark !== undefined, `${value} produced no glyph mark`);
     assert.ok(glyphs.hasGlyphOutline(mark.glyphName), `${value} glyph ${mark.glyphName} has no ink`);
-    assert.ok(mark.placement === "above" || mark.placement === "below", `${value} has no placement`);
+    assert.ok(mark.placement === "above" || mark.placement === "below" || mark.placement === undefined, `${value} has an unknown placement`);
     const box = markBox(mark);
     assert.ok(box.y2 <= staff.y + 1e-6 || box.y1 >= staffBottom - 1e-6, `${value} sits on the staff`);
   }

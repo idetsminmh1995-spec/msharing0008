@@ -1800,7 +1800,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const y = placement === "below"
                 ? bottomY + (2 + stackIndex * 1.2) * lineSpacing
                 : safeTop - (2 + aboveArticulations * 1.2 + stackIndex * 1.2) * lineSpacing;
-              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
+              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...(event.ornamentPlacements?.[ornament] === undefined ? {} : { placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
