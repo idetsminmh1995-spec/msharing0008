@@ -1714,7 +1714,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const headerFloor = accidentalInk > 0
               ? accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing
               : 0;
-            const x = Math.max(baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset, headerFloor);
+            let x = Math.max(baseX - (event.grace === true ? graceOffset * 1.1 : 0), headerFloor) + voiceOffset;
+            if (voiceRank > 0) {
+              let earlierRight = Number.NEGATIVE_INFINITY;
+              for (const other of eventLayouts.values()) {
+                if (other.measureId !== measure.id || other.voiceNumber === voice.number) continue;
+                const otherPosition = eventModels.get(other.eventId)?.event.position;
+                if (otherPosition === undefined || compareFractions(otherPosition, event.position) !== 0) continue;
+                earlierRight = Math.max(earlierRight, other.x + 1.2, ...other.noteheads.map((head) => head.x + head.bBox.bBoxNE[0] * (head.scale ?? 1)));
+                if (other.stem !== undefined) earlierRight = Math.max(earlierRight, other.stem.x + other.stem.thickness / 2);
+              }
+              if (Number.isFinite(earlierRight)) x = Math.max(x, earlierRight + 0.3);
+            }
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
