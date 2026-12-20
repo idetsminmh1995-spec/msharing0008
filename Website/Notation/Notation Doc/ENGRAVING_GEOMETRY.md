@@ -22,7 +22,7 @@ Tests: `bravura-engraving-conformance.test.mjs`, `engraving-rule-table.test.mjs`
 | Tuplet bracket | 0.16 staff spaces | Bravura `tupletBracketThickness` | Bravura conformance |
 | Ending line | 0.16 staff spaces | Bravura `repeatEndingLineThickness` | Bravura conformance |
 | Octave/pedal line | 0.16 staff spaces | Bravura `octaveLineThickness`, `pedalLineThickness` | Bravura conformance |
-| Accidental vs header | First accidental keeps ≥ 0.5 staff spaces from clef, key and time ink | W3C MusicXML 4.0 `<attributes>` order (clef, key, time before notes); houseStyle clearance | Corpus header-gap test |
+| Header clearance | The first event keeps ≥ 0.5 staff spaces from clef, key and time ink; a first accidental adds its own column width | W3C MusicXML 4.0 `<attributes>` order (clef, key, time before notes); houseStyle clearance | Corpus header-gap test |
 | Accidental columns | Two accidentals whose ink would overlap use separate columns; 2.8-space vertical threshold | houseStyle, derived from Bravura accidental ink heights | Rule table; engraving quality |
 | Accidental before notehead | The accidental column is 0.3 spaces plus its own width left of the notehead | houseStyle | Rule table |
 | Measure number | Placed 3.6 staff spaces above the staff top, clear of the clef | houseStyle | Rule table |
@@ -38,10 +38,11 @@ Tests: `bravura-engraving-conformance.test.mjs`, `engraving-rule-table.test.mjs`
 | Close notes | Chromatic neighbours keep ≥ 3 staff spaces horizontally and separate accidental columns | houseStyle | Engraving quality |
 | Ledger-heavy | C3 draws four ledger lines, C6 two; all y finite | houseStyle | Engraving quality |
 | Dotted values | A dotted note and rest each draw one augmentation dot; rest dot sits right of the rest | houseStyle | Engraving quality |
-| Grace notes | A grace note sits ≥ 0.8 staff spaces before its main note | houseStyle | Engraving quality |
+| Grace notes | A grace note sits 1.1 staff spaces before its main note; the main note moves right if the header floor would close that gap | houseStyle | Engraving quality |
 | Tuplets | 3:2 keeps equal event gaps (< 0.5 space); beamed bracket clears the beam by ≥ 1 space | houseStyle | Engraving quality |
 | Hairpins | Crescendo opens right, diminuendo closes; default below, `placement="above"` above | W3C MusicXML 4.0 `<wedge>`; houseStyle default | Engraving quality |
-| Spacing | Sixteenth gaps ≥ 2 spaces; long lyrics and many accidentals widen the measure; two voices at one onset clear the notehead width | houseStyle | Engraving quality |
+| Spacing | Sixteenth gaps ≥ 2 spaces; long lyrics and many accidentals widen the measure | houseStyle | Engraving quality |
+| Voice clearance | A lower voice at one onset starts ≥ 0.3 spaces right of the upper voice's notehead or stem ink; percussion noteheads keep one x because their lanes separate them | houseStyle | Guitar corpus overlap; percussion layout |
 
 ## Known open rules
 
