@@ -81,6 +81,8 @@ function spacingGap(delta: number, floor: number): number {
   return Math.max(minimumSpacingForDelta(delta, floor), Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
 }
 
+const MAX_SLUR_HEIGHT = 12;
+
 function spanCurveHeight(x1: number, y1: number, x2: number, y2: number, base: number, below: boolean): number {
   const distance = Math.hypot(x2 - x1, y2 - y1);
   const height = Math.min(3.6, Math.max(base, base + distance * 0.075 + Math.abs(y2 - y1) * 0.1));
@@ -651,6 +653,52 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const staves: StaffLayout[] = [];
   const measures: MeasureLayout[] = [];
   const events: EventLayout[] = [];
+  const slurHeightFor = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    below: boolean,
+    partId: string,
+    staffNumber: number,
+    voiceNumber: number,
+    systemIndex: number,
+    excluded: ReadonlySet<string>,
+  ): number => {
+    let height = Math.abs(spanCurveHeight(x1, y1, x2, y2, 1.5, below));
+    if (x2 - x1 > 1e-6) {
+      const base = below ? Math.max(y1, y2) : Math.min(y1, y2);
+      for (const other of events) {
+        if (excluded.has(other.sourceId) || other.noteheads.some((head) => excluded.has(head.sourceId))) continue;
+        if (other.partId !== partId || other.staffNumber !== staffNumber || other.voiceNumber !== voiceNumber || other.systemIndex !== systemIndex) continue;
+        const head = other.noteheads[0];
+        if (head === undefined) continue;
+        const center = head.x + (head.bBox.bBoxNE[0] + head.bBox.bBoxSW[0]) / 2;
+        if (!(center > x1 && center < x2)) continue;
+        const t = (center - x1) / (x2 - x1);
+        // A note this close to an endpoint is cleared by the endpoint edge itself;
+        // raising the whole curve for it would need an unbounded height.
+        if (!(t > 0.02 && t < 0.98)) continue;
+        const inkTop = Math.min(...other.noteheads.map((notehead) => notehead.y - notehead.bBox.bBoxNE[1]));
+        const inkBottom = Math.max(...other.noteheads.map((notehead) => notehead.y - notehead.bBox.bBoxSW[1]));
+        const required = below ? inkBottom + 0.6 : inkTop - 0.6;
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          const control = below ? base + height : base - height;
+          const curve = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * control + t ** 2 * y2;
+          const delta = below ? required - curve : curve - required;
+          if (delta <= 1e-6) break;
+          height = Math.min(MAX_SLUR_HEIGHT, height + delta / (2 * t * (1 - t)) + 0.05);
+          if (height >= MAX_SLUR_HEIGHT - 1e-9) break;
+        }
+      }
+    }
+    if (height >= MAX_SLUR_HEIGHT - 1e-9) {
+      height = MAX_SLUR_HEIGHT;
+      const path = [...excluded][0];
+      diagnostics.push({ code: "SLUR_HEIGHT_CLAMPED", severity: "warning", message: `Slur height clamped to ${MAX_SLUR_HEIGHT} staff spaces`, ...(path === undefined ? {} : { path }) });
+    }
+    return below ? -height : height;
+  };
   const symbols: SymbolLayout[] = [];
   const chordSymbols: ChordSymbolLayout[] = [];
   const figuredBass: FiguredBassLayout[] = [];
@@ -2015,28 +2063,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const targetHead = target.noteheads[0]!;
           const x1 = noteheadRightEdge(sourceHead) + 0.12;
           const x2 = noteheadLeftEdge(targetHead) - 0.12;
-          let height = Math.abs(spanCurveHeight(x1, edge, x2, targetEdge, 1.5, below));
-          const base = below ? Math.max(edge, targetEdge) : Math.min(edge, targetEdge);
-          for (const other of events) {
-            if (other === layout || other === target || other.partId !== layout.partId || other.staffNumber !== layout.staffNumber || other.systemIndex !== layout.systemIndex) continue;
-            const otherHead = other.noteheads[0];
-            if (otherHead === undefined) continue;
-            const center = otherHead.x + (otherHead.bBox.bBoxNE[0] + otherHead.bBox.bBoxSW[0]) / 2;
-            if (!(center > x1 && center < x2)) continue;
-            const t = (center - x1) / (x2 - x1);
-            if (!(t > 0 && t < 1)) continue;
-            const inkTop = Math.min(...other.noteheads.map((head) => head.y - head.bBox.bBoxNE[1]), ...(other.stem === undefined ? [] : [Math.min(other.stem.y1, other.stem.y2)]));
-            const inkBottom = Math.max(...other.noteheads.map((head) => head.y - head.bBox.bBoxSW[1]), ...(other.stem === undefined ? [] : [Math.max(other.stem.y1, other.stem.y2)]));
-            const required = below ? inkBottom + 0.6 : inkTop - 0.6;
-            for (let attempt = 0; attempt < 12; attempt += 1) {
-              const control = below ? base + height : base - height;
-              const curve = (1 - t) ** 2 * edge + 2 * (1 - t) * t * control + t ** 2 * targetEdge;
-              const delta = below ? required - curve : curve - required;
-              if (delta <= 1e-6) break;
-              height += delta / (2 * t * (1 - t)) + 0.05;
-            }
-          }
-          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height: below ? -height : height, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          const height = slurHeightFor(x1, edge, x2, targetEdge, below, layout.partId, layout.staffNumber, layout.voiceNumber, layout.systemIndex, new Set([model.id, next.event.id]));
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1, y1: edge, x2, y2: targetEdge, height, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
     }
@@ -2361,6 +2389,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const endStaffTop = staffTopAt(end, targetLayout);
     const localY1 = startStaffTop === undefined ? undefined : span.y1 - startStaffTop;
     const localY2 = endStaffTop === undefined ? undefined : span.y2 - endStaffTop;
+    const startSystem = systems[start];
+    const startShift = startSystem === undefined ? 0 : startSystem.y;
     for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
       const system = systems[systemIndex];
       if (system === undefined) continue;
@@ -2368,14 +2398,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const last = systemIndex === end;
       const sourceStaffTop = staffTopAt(systemIndex, sourceLayout);
       const targetStaffTop = staffTopAt(systemIndex, targetLayout);
-      const y1 = first || sourceStaffTop === undefined || localY1 === undefined ? span.y1 : sourceStaffTop + localY1;
-      const y2 = last || targetStaffTop === undefined || localY2 === undefined ? span.y2 : targetStaffTop + localY2;
+      const y1 = first ? span.y1 : sourceStaffTop !== undefined && localY1 !== undefined ? sourceStaffTop + localY1 : span.y1 + system.y - startShift;
+      const y2 = last ? span.y2 : targetStaffTop !== undefined && localY2 !== undefined ? targetStaffTop + localY2 : span.y2 + system.y - startShift;
+      const x1 = first ? span.x1 : system.x;
+      const x2 = last ? span.x2 : system.x + system.width;
+      const height = span.kind === "slur" && sourceLayout !== undefined
+        ? slurHeightFor(x1, y1, x2, y2, span.placement === "below" || span.height < 0, sourceLayout.partId, sourceLayout.staffNumber, sourceLayout.voiceNumber, systemIndex, new Set([span.fromSourceId, span.toSourceId]))
+        : span.height;
       splitSpans.push({
         ...span,
-        x1: first ? span.x1 : system.x,
-        x2: last ? span.x2 : system.x + system.width,
+        x1,
+        x2,
         y1,
         y2,
+        height,
         pageIndex: system.pageIndex,
         fromSystemIndex: systemIndex,
         toSystemIndex: systemIndex,
