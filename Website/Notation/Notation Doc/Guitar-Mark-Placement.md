@@ -1,4 +1,6 @@
-# Guitar mark placement and TAB time signatures — 2026-12-06
+# Guitar mark placement and TAB time signatures
+The date was removed from this record's name and heading: `2026-12-06` was copied from the Plan's cleanup label, not the work date.
+
 
 Work record for the pass that replaced per-event guitar-mark offsets with one
 lane grid, anchored bends and spans on the notes they belong to, and restored
@@ -92,10 +94,10 @@ inside the staff.
 ## D. Documentation honesty
 
 - `test/corpus/README.md` said 31 expected entries; the corpus has 32.
-- `DOC.md` and `Notation-Geometry-Guitar-Coverage-2026-12-06.md` still said
+- `DOC.md` and `Notation-Geometry-Guitar-Coverage.md` still said
   814/791 tests and described TAB digits as fitting inside the staff. Both
   now state 836 tests and the two-space rule.
-- `Guitar-TAB-Layout-2026-12-06.md` described the removed 1.4/1.9-space TAB
+- `Guitar-TAB-Layout.md` described the removed 1.4/1.9-space TAB
   sizing; it now describes the 2-space rule and the 0.15-space gap.
 - Corpus sources stay as recorded: OpenScore Lieder under CC0 1.0 and
   alphaTab test data under MPL-2.0, used as reader fixtures only. No GPL,

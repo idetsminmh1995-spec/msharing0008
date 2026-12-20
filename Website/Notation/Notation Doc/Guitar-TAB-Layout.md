@@ -1,4 +1,6 @@
-# Guitar/TAB layout pass — 2026-12-06
+# Guitar/TAB layout pass
+The date was removed from this record's name and heading: `2026-12-06` was copied from the Plan's cleanup label, not the work date.
+
 
 This pass fixes the guitar and TAB defects reproduced from the Guitar Pro
 corpus on `9da4584`. Every item has a test that fails before the change.

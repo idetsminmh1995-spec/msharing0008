@@ -112,7 +112,7 @@ the semantic/glyph/format/diagnostics audits described in
   `test/fixtures/glyph-sheets/guitar-techniques.svg`. Geometry is pinned by
   `test/corpus/geometry-baseline.json` (`npm run corpus:geometry`) and the
   guitar corpus overlap guard. See
-  [`Guitar-TAB-Layout-2026-12-06.md`](Guitar-TAB-Layout-2026-12-06.md).
+  [`Guitar-TAB-Layout.md`](Guitar-TAB-Layout.md).
 - **Guitar techniques draw across the declared set (2026-12-06).** Wide
   vibrato uses a wider stroke; harmonic natural/artificial/pinch, slide
   in/out/legato, shift and bend release keep their labels. `<other-technical>`
@@ -863,4 +863,4 @@ reported as unsupported — which is now read as a slide label.
 The D1/D2 audit found no code/doc mismatch to delete: export and history are
 already documented as host-owned, and this engine snapshot has no
 `UNWIRED_STYLE_PATHS` table. The detailed record is
-[`Notation-Geometry-Guitar-Coverage-2026-12-06.md`](Notation-Geometry-Guitar-Coverage-2026-12-06.md).
+[`Notation-Geometry-Guitar-Coverage.md`](Notation-Geometry-Guitar-Coverage.md).

@@ -1,4 +1,6 @@
-# Notation geometry, guitar and mark coverage — 2026-12-06
+# Notation geometry, guitar and mark coverage
+The date was removed from this record's name and heading: `2026-12-06` was copied from the Plan's cleanup label, not the work date.
+
 
 Work record for the pass that closed the slur regression, added whole-corpus
 geometry guards, and verified the guitar-technique, chord-diagram, mark and
