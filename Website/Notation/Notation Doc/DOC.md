@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **778/778** Engine
+**Last verified:** 2026-12-06 — `npm run verify` passes **791/791** Engine
 tests (typecheck, build, browser bundle and the full suite).
 
 ## Responsibilities and boundary
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify        # typecheck + build + browser bundle + 778 tests
+npm run verify        # typecheck + build + browser bundle + 791 tests
 npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 
@@ -791,7 +791,7 @@ rewritten, because that path is outside the requested scope.
 ### Verification
 
 `npm run typecheck`, `npm run build`, `npm test`, `npm run api:surface` and
-`npm run corpus:update` pass; the suite is **658/658**. `npm run release:check`
+`npm run corpus:update` pass; the suite is **791/791**. `npm run release:check`
 runs those Notation checks without `build:browser`, so it does not write
 `Website/Web/Web/notation-engine-public.js`. That host asset must be rebuilt by
 the owner before a release that consumes the new `RenderSourceEntry` fields or
@@ -822,3 +822,32 @@ staff's own lines, and a hairpin honours above/below placement.
 No golden layout or SVG hash moved in this pass: the fixtures that exercise
 these paths are the focused tests above, and the corpus has no case where the
 old and new geometry differ.
+
+
+## 2026-12-06 — Geometry guards and guitar/mark coverage
+
+The slur regression is fixed at its cause, not by shrinking the page: a
+split-system slur whose target is on a later system now measures only the notes
+in its own system, leaves endpoint-adjacent notes to the endpoint edge, and
+clamps at 12 staff spaces with `SLUR_HEIGHT_CLAMPED`. Page 18 of
+`beach-o-mistress-mine.musicxml` is back to a normal height.
+
+Two whole-corpus guards now make this class of defect visible:
+`corpus-slur-height.test.mjs` bounds every corpus slur and
+`corpus-geometry.test.mjs` checks page size, finite coordinates, page/system
+containment and the document `viewBox` for every renderable corpus and fixture
+file. The geometry guard also found and fixed a pedal half that kept its
+source-page y after a page break.
+
+Coverage verified in the same pass: time-signature digits on 5-line,
+percussion and TAB staves; every guitar technique named in
+`FORMAT_SUPPORT.md`; chord diagrams on standard and combined standard+TAB
+staves; and ornament, fermata, breath, pedal, ottava, arpeggio, tremolo,
+repeat, segno and coda glyph/placement/clearance. The guitar fixture exposed a
+reader gap — `in`/`out`/`legato`/`release` `<other-technical>` labels were
+reported as unsupported — which is now read as a slide label.
+
+The D1/D2 audit found no code/doc mismatch to delete: export and history are
+already documented as host-owned, and this engine snapshot has no
+`UNWIRED_STYLE_PATHS` table. The detailed record is
+[`Notation-Geometry-Guitar-Coverage-2026-12-06.md`](Notation-Geometry-Guitar-Coverage-2026-12-06.md).

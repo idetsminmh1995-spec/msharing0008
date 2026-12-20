@@ -9,6 +9,7 @@
 - [`DIAGNOSTICS.md`](DIAGNOSTICS.md) — generated diagnostic catalogue.
 - [`MAPPING.md`](MAPPING.md) and [`PERCUSSION_MAPPING.md`](PERCUSSION_MAPPING.md) — instrument and drum mapping.
 - [`AUDITS.md`](AUDITS.md) — accuracy, glyph, format and diagnostics audits.
+- [`Notation-Geometry-Guitar-Coverage-2026-12-06.md`](Notation-Geometry-Guitar-Coverage-2026-12-06.md) — slur regression, whole-corpus geometry guards and coverage records for this pass.
 - [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md) — P0 input/expected/observed cases.
 - [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md) — measured engraving facts.
 - [`INTEGRATION_CONTRACT.md`](INTEGRATION_CONTRACT.md) — Writer, Sound and Video boundary.
