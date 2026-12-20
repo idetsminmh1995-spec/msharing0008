@@ -43,13 +43,13 @@ Tests: `bravura-engraving-conformance.test.mjs`, `engraving-rule-table.test.mjs`
 | Hairpins | Crescendo opens right, diminuendo closes; default below, `placement="above"` above | W3C MusicXML 4.0 `<wedge>`; houseStyle default | Engraving quality |
 | Spacing | Sixteenth gaps ≥ 2 spaces; long lyrics and many accidentals widen the measure | houseStyle | Engraving quality |
 | Voice clearance | A lower voice at one onset starts ≥ 0.3 spaces right of the upper voice's notehead or stem ink; percussion noteheads keep one x because their lanes separate them | houseStyle | Guitar corpus overlap; percussion layout |
+| Chord seconds | Two chord tones a second apart put the lower head one head width to the right; the stem follows the rightmost head edge | houseStyle, derived from Bravura notehead width | Chord seconds test |
 
 ## Known open rules
 
 These are measured as allow-listed overlaps in `corpus-ink-overlap.test.mjs`,
 not as correct engraving. They stay visible so a later pass can fix them:
 
-- chord tones a second apart still share one x (notehead column shifting);
 - a flag's Bravura bBox includes the stem-side hook, so the box guard cannot
   distinguish a real flag/notehead collision from the box approximation;
 - simultaneous voices place their own dots, flags and accidentals on the same

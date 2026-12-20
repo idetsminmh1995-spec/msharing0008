@@ -24,6 +24,9 @@ and the measured output disagreed.
   glyph sheet; `LAYOUT_VISUAL_REVIEW.md` lists the placement difference and
   status for every layout family. `glyph-visual-review.test.mjs` keeps both
   lists complete.
+- **Chord seconds.** A chord whose tones are a second apart now puts the
+  lower notehead one head width to the right and moves the stem to the
+  rightmost head edge, so the two heads no longer print on top of each other.
 - **F1 — the whole suite is green:** 877 tests pass. `npm run typecheck` and
   `npm run build` pass. `test/corpus/expected.json` and the percussion SVG
   snapshot were regenerated because the stroke widths and voice clearance
@@ -32,6 +35,6 @@ and the measured output disagreed.
 ## Still open
 
 The open engraving gaps are the ones listed in `LAYOUT_VISUAL_REVIEW.md`:
-chord seconds sharing one x, simultaneous voices sharing dot/flag/accidental
-x, unstacked direction texts, wide beams, and the unapplied
-`<offset>`/`<placement>`/`<autoplace>` hints recorded in `MUSESCORE_HINTS.md`.
+simultaneous voices sharing dot/flag/accidental x, unstacked direction texts,
+wide beams, and the unapplied `<offset>`/`<placement>`/`<autoplace>` hints
+recorded in `MUSESCORE_HINTS.md`.

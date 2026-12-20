@@ -14,7 +14,7 @@ family, and whether the difference is fixed, deliberate, or still open.
 | Clefs | G2, F4, C3 defaults; a C clef line chooses the voice; percussion clef is its own sign | fixed |
 | Key signatures | Every standard key; no microtonal or non-standard key | open by scope |
 | Time signatures | Simple and compound; additive `3+2+2` is read as one display string | deliberate |
-| Noteheads | Standard set plus GM percussion mapping; chord seconds share one x | fixed for standard / open for seconds |
+| Noteheads | Standard set plus GM percussion mapping; a chord second displaces the lower head by one head width | fixed |
 | Accidentals | First accidental clears the header by 0.5 spaces; columns split at 2.8 spaces | fixed |
 | Dots | One augmentation dot per dotted note or rest; a rest dot sits right of the rest | fixed |
 | Flags | Bravura bBox includes the stem-side hook, so the box guard is approximate | documented |
@@ -35,7 +35,6 @@ family, and whether the difference is fixed, deliberate, or still open.
 
 ## Still open
 
-- chord tones a second apart share one x;
 - a flag's Bravura bBox includes the stem-side hook, so the box guard cannot
   distinguish a real flag/notehead collision from the box approximation;
 - simultaneous voices place their own dots, flags and accidentals on the same
