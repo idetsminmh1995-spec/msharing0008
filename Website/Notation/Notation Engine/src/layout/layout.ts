@@ -24,6 +24,7 @@ const SETUP_TEXT_LINE_HEIGHT = 1.35;
 const SETUP_TEXT_CLEARANCE = 0.8;
 const TAB_TIME_ROW_GAP = 0.25;
 const HEADER_ACCIDENTAL_GAP = 0.5;
+const ACCIDENTAL_COLUMN_CLEARANCE = 2.8;
 const GUITAR_TECHNIQUE_SPANS = new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
 
 const DEFAULT_OPTIONS = {
@@ -1332,7 +1333,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: settings.margin, y: (partTop + partBottom) / 2 + 0.5, text: singleLineText(entry.partName) });
           }
           if (entry === staffEntries[0] && positionInSystem === 0 && measureIndex > 0) {
-            symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
+            symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 3.6 * lineSpacing, text: measure.number });
           }
         }
         if (positionInSystem === 0 && systemIndex === 0 && entry === firstEntry && setupLines !== undefined) {
@@ -1694,7 +1695,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 if (glyphName === undefined) continue;
                 const toneY = eventAccidentalY(tone);
                 let column = 0;
-                while (columns[column] !== undefined && Math.abs(columns[column]! - toneY) < 2 * lineSpacing) column += 1;
+                while (columns[column] !== undefined && Math.abs(columns[column]! - toneY) < ACCIDENTAL_COLUMN_CLEARANCE * lineSpacing) column += 1;
                 columns[column] = toneY;
                 const glyphMetrics = metrics(glyphName);
                 const width = glyphMetrics.bBox.bBoxNE[0] - glyphMetrics.bBox.bBoxSW[0];
@@ -1847,7 +1848,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               if (glyphName === undefined) continue;
               const toneY = accidentalY(tone);
               let column = 0;
-              while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < 2 * lineSpacing) column += 1;
+              while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < ACCIDENTAL_COLUMN_CLEARANCE * lineSpacing) column += 1;
               accidentalColumns[column] = toneY;
               const parenthesized = tone.display !== undefined && tone.display !== "normal";
               const accidentalWidth = metrics(glyphName).bBox.bBoxNE[0] - metrics(glyphName).bBox.bBoxSW[0];
