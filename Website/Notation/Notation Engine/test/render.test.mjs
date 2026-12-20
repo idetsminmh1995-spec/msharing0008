@@ -63,7 +63,7 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.equal((first.match(/<line /g) ?? []).length >= 5, true);
   assert.match(first, /<path d="/);
   assert.doesNotMatch(first, /NaN|undefined/);
-  assert.match(first, /stroke-width="0.08"/);
+  assert.match(first, /stroke-width="0.13"/);
   const mapped = renderScore(score, { glyphs, title: "Render test" });
   assert.equal(mapped.svg, first);
   assert.equal(mapped.sourceMap.length, 2);
@@ -182,7 +182,7 @@ test("a tuplet bracket and its number reach the SVG", () => {
   const result = renderScore(makeScoreWith([measure]), { glyphs });
   assert.equal(result.layout.tuplets.length, 1);
   assert.match(result.svg, /<g data-tuplet="3">/);
-  assert.match(result.svg, /stroke-width="0.08"/);
+  assert.match(result.svg, /stroke-width="0.16"/);
 });
 
 test("a bracket=no tuplet draws its number without bracket lines", () => {
