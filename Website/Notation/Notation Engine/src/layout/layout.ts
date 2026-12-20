@@ -579,6 +579,67 @@ function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDispla
   return entries;
 }
 
+
+interface GuitarMarkBox {
+  readonly mark: MarkLayout;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+function guitarMarkBox(mark: MarkLayout, lineSpacing: number): GuitarMarkBox | undefined {
+  if (mark.kind !== "technique" && mark.kind !== "fingering") return undefined;
+  if (mark.shape !== undefined) {
+    if (mark.value.length === 0) return undefined;
+    const width = guitarTextWidth(mark.value);
+    const left = mark.labelX ?? (mark.x2 ?? mark.x) + 0.25;
+    const baseline = mark.labelY ?? (mark.y2 ?? mark.y) + 0.35;
+    return { mark, left, right: left + width, top: baseline - GUITAR_TEXT_SIZE, bottom: baseline + GUITAR_TEXT_SIZE * 0.25 };
+  }
+  if (mark.glyphName !== undefined) {
+    const box = defaultGlyphSource(mark.glyphName)?.bBox ?? { bBoxNE: [1, 1] as const, bBoxSW: [0, -1] as const };
+    const scale = mark.glyphScale ?? 1;
+    return { mark, left: mark.x + box.bBoxSW[0] * scale, right: mark.x + box.bBoxNE[0] * scale, top: mark.y - box.bBoxNE[1] * scale, bottom: mark.y - box.bBoxSW[1] * scale };
+  }
+  const width = guitarTextWidth(mark.value);
+  return { mark, left: mark.x, right: mark.x + width, top: mark.y - GUITAR_TEXT_SIZE, bottom: mark.y + GUITAR_TEXT_SIZE * 0.25 };
+}
+
+function shiftGuitarMark(mark: MarkLayout, dx: number): MarkLayout {
+  if (mark.shape !== undefined) {
+    return { ...mark, labelX: (mark.labelX ?? (mark.x2 ?? mark.x) + 0.25) + dx };
+  }
+  return { ...mark, x: mark.x + dx };
+}
+
+/**
+ * Text marks that share a note column are stacked by lane. When a bend label
+ * reaches into a neighbouring lane, push the later mark sideways instead of
+ * letting the two labels overlap.
+ */
+function separateGuitarMarkText(marks: MarkLayout[], lineSpacing: number, maxX: number): void {
+  for (let pass = 0; pass < 8; pass += 1) {
+    const boxes = marks.map((mark) => guitarMarkBox(mark, lineSpacing)).filter((box): box is GuitarMarkBox => box !== undefined);
+    let moved = false;
+    for (let left = 0; left < boxes.length; left += 1) {
+      for (let right = left + 1; right < boxes.length; right += 1) {
+        const a = boxes[left]!;
+        const b = boxes[right]!;
+        const overlaps = a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01;
+        if (!overlaps) continue;
+        const pushRight = a.right - b.left + 0.2;
+        const target = b.right + pushRight <= maxX ? b.mark : a.mark;
+        const dx = target === b.mark ? pushRight : -(b.right - a.left + 0.2);
+        const index = marks.indexOf(target);
+        if (index >= 0) marks[index] = shiftGuitarMark(target, dx);
+        moved = true;
+      }
+    }
+    if (!moved) return;
+  }
+}
+
 export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): LayoutResult {
   const settings = { ...DEFAULT_OPTIONS, ...options };
   const diagnostics: Diagnostic[] = [];
@@ -2713,6 +2774,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       symbols.push({ kind: "pageNumber", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: page.index, x: page.width / 2, y: page.height - 1.2, text: String(page.index + 1) });
     }
   }
+  separateGuitarMarkText(marks, lineSpacing, settings.pageWidth - settings.margin);
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
