@@ -2838,6 +2838,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   }
   separateGuitarMarkText(marks, lineSpacing, settings.pageWidth - settings.margin);
   alignChordGrids(chordSymbols);
+  const firstSystemByStaff = new Map<string, number>();
+  for (const staff of staves) {
+    const key = `${staff.partId}:${staff.staffNumber}`;
+    firstSystemByStaff.set(key, Math.min(firstSystemByStaff.get(key) ?? staff.systemIndex, staff.systemIndex));
+  }
+  const ledgerStats = new Map<string, { total: number; excessive: number; staffNumber: number; partId: string }>();
+  for (const event of events) {
+    const key = `${event.partId}:${event.staffNumber}`;
+    if (firstSystemByStaff.get(key) !== event.systemIndex) continue;
+    const stats = ledgerStats.get(key) ?? { total: 0, excessive: 0, staffNumber: event.staffNumber, partId: event.partId };
+    stats.total += 1;
+    if (event.ledgerLines.length > 2) stats.excessive += 1;
+    ledgerStats.set(key, stats);
+  }
+  for (const [key, stats] of ledgerStats) {
+    if (stats.total === 0 || stats.excessive / stats.total <= 0.5) continue;
+    diagnostics.push({
+      code: "EXCESSIVE_LEDGER_LINES",
+      severity: "warning",
+      message: `${stats.excessive} of ${stats.total} events on ${key} need more than 2 ledger lines in the first system; check the initial clef`,
+    });
+  }
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
