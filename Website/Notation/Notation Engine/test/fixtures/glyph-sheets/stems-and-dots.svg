@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 24" width="1800" height="240" role="img" aria-label="Stems and dots">
+<rect width="180" height="24" fill="#fff"/>
+<text x="8" y="10.2" font-size="3.2" font-family="serif" text-anchor="start" fill="#000">Stems and dots</text>
+<text x="8" y="15.2" font-size="2.1" font-family="serif" text-anchor="start" fill="#000">Dots</text>
+<g data-glyph="augmentationDot" data-x="32" data-y="16.4" data-scale="1"><path d="M100 0C100 28 78 50 50 50C22 50 0 28 0 0C0-28 22-50 50-50C78-50 100-28 100 0Z" transform="translate(32 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+<g data-glyph="textAugmentationDot" data-x="39.2" data-y="16.4" data-scale="1"><path d="M100 14C100 42 78 64 50 64C22 64 0 42 0 14C0-14 22-36 50-36C78-36 100-14 100 14Z" transform="translate(39.2 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+<g data-glyph="metAugmentationDot" data-x="46.400000000000006" data-y="16.4" data-scale="1"><path d="M100 0C100 28 78 50 50 50C22 50 0 28 0 0C0-28 22-50 50-50C78-50 100-28 100 0Z" transform="translate(46.400000000000006 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+<g data-glyph="repeatDot" data-x="53.60000000000001" data-y="16.4" data-scale="1"><path d="M50 50C22 50 0 28 0 0C0-28 22-50 50-50C77-50 100-28 100 0C100 28 77 50 50 50Z" transform="translate(53.60000000000001 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+<g data-glyph="repeatDots" data-x="60.80000000000001" data-y="16.4" data-scale="1"><path d="M50 670C22 670 0 648 0 620C0 593 22 570 50 570C77 570 100 593 100 620C100 648 77 670 50 670ZM50 418C22 418 0 396 0 368C0 340 22 318 50 318C77 318 100 340 100 368C100 396 77 418 50 418Z" transform="translate(60.80000000000001 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+<g data-glyph="keyboardPedalDot" data-x="68.00000000000001" data-y="16.4" data-scale="1"><path d="M43 86C18 86 0 68 0 43C0 18 18 0 43 0C68 0 86 18 86 43C86 68 68 86 43 86Z" transform="translate(68.00000000000001 16.4) scale(0.004 -0.004)" fill="#000"/></g>
+</svg>

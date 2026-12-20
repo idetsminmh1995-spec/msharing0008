@@ -41,6 +41,12 @@ node --test test/format-coverage.test.mjs
   `NavigationControl` has no id of its own;
 - every glyph name the layout emits has Bravura ink.
 
+## Glyph sheets
+
+`npm run glyph:sheets` regenerates one sheet per glyph family and
+`npm run glyph:check` runs the structure test. See
+[`GLYPH_AUDIT.md`](GLYPH_AUDIT.md) for the family table and the limits.
+
 ## Glyph and mark audit
 
 `test/glyph-mark-audit.test.mjs` builds a mark gallery that exercises every

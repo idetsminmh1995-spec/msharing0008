@@ -32,7 +32,9 @@
     "api:surface": "node scripts/public-surface.mjs",
     "example": "node examples/public-api.mjs",
     "corpus:geometry": "node scripts/corpus-geometry.mjs",
-    "guitar:sheet": "node scripts/guitar-glyph-sheet.mjs"
+    "guitar:sheet": "node scripts/guitar-glyph-sheet.mjs",
+    "glyph:sheets": "node scripts/glyph-sheets.mjs",
+    "glyph:check": "node --test test/glyph-sheets.test.mjs"
   },
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",
