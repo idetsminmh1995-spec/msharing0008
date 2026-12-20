@@ -10,6 +10,8 @@
 - [`MAPPING.md`](MAPPING.md) and [`PERCUSSION_MAPPING.md`](PERCUSSION_MAPPING.md) — instrument and drum mapping.
 - [`AUDITS.md`](AUDITS.md) — accuracy, glyph, format and diagnostics audits.
 - [`Notation-Geometry-Guitar-Coverage-2026-12-06.md`](Notation-Geometry-Guitar-Coverage-2026-12-06.md) — slur regression, whole-corpus geometry guards and coverage records for this pass.
+- [`Guitar-Mark-Placement-2026-12-06.md`](Guitar-Mark-Placement-2026-12-06.md) — one lane grid for guitar marks, anchored bends and spans, TAB time signatures, and the documentation corrections for this pass.
+- [`Guitar-TAB-Layout-2026-12-06.md`](Guitar-TAB-Layout-2026-12-06.md) — chord diagrams, TAB staff geometry and guitar-specific marks.
 - [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md) — P0 input/expected/observed cases.
 - [`ENGRAVING_GEOMETRY.md`](ENGRAVING_GEOMETRY.md) — measured engraving facts.
 - [`INTEGRATION_CONTRACT.md`](INTEGRATION_CONTRACT.md) — Writer, Sound and Video boundary.

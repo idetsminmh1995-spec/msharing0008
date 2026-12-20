@@ -35,11 +35,12 @@ Tests: `test/chord-diagram-corpus.test.mjs`,
   `bBoxNE`/`bBoxSW`, then centred on the staff. A 4-string staff uses the
   4-string clef; 5/6/7-string staves use the 6-string clef at their own
   height. The time signature keeps at least one staff space from the clef.
-- Time-signature digits on TAB are sized to the staff:
-  `target = max(1.2, min(2, staffHeight/2 − 0.1))` staff spaces, two rows
-  centred at `±(target/2 + 0.05)`. A 4-string staff therefore gets 1.4-space
-  digits with a 0.1-space gap; 5/6/7-string staves get 1.9-space digits.
-  Non-TAB time signatures keep their previous geometry byte for byte.
+- Time-signature digits on TAB are two staff spaces high on every string
+  count, including 4-string staves. The two rows are centred on the staff and
+  keep a 0.15-space gap (`target = 2`, `rowOffset = 1 + 0.075`). The earlier
+  staff-height shrink made a 4-string pair 1.4 spaces high and left only a
+  0.1-space gap, so it did not match a normal time signature. Non-TAB time
+  signatures keep their previous geometry byte for byte.
 - B3: TAB stems run 3.5 staff spaces down from the staff's bottom line. The
   system now reserves that stem extension, so a stem no longer leaves its
   system. Eighth/16th flags, dotted durations, tuplets, tied frets and rests
@@ -97,7 +98,7 @@ Tests: `test/guitar-specific-marks.test.mjs`,
 ## Verification
 
 - `npm run build` is clean.
-- `npm test`: **814/814** tests pass.
+- `npm test`: **836/836** tests pass.
 - `npm run corpus:update` regenerated 32 expectations; `npm run
   corpus:geometry` regenerated 32 geometry baselines.
 - `npm run api:surface` and `npm run diagnostics:update` were regenerated.

@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **814/814**
+**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **836/836**
 Engine tests (the browser bundle was not rebuilt in this pass).
 
 ## Responsibilities and boundary
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify        # typecheck + build + browser bundle + 791 tests
+npm run verify        # typecheck + build + browser bundle + 836 tests
 npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 
@@ -105,7 +105,7 @@ the semantic/glyph/format/diagnostics audits described in
   and the grid, so a long name cannot run into the next chord. Guitar Pro
   relative frets are converted to absolute frets, barres are read from GP4/GP5,
   and every dot is clamped inside its grid. TAB clefs scale from the staff
-  height, time-signature digits stay inside a 4/5/6/7-string staff, rhythm
+  height, time-signature digits are two staff spaces high and centred with a 0.15-space row gap on 4/5/6/7-string staves, rhythm
   stems are 3.5 staff spaces from the bottom line and the system reserves that
   space, and TAB augmentation dots sit beside the fret number. Pick direction,
   rasgueado, capo and tuning text are drawn; the review sheet is
@@ -429,7 +429,7 @@ the derived display or the document drifts.
 
 ## 2026-12-06 — Real-score corpus expected renders
 
-`test/real-score-corpus.test.mjs` now checks all **31** corpus files against
+`test/real-score-corpus.test.mjs` now checks all **32** corpus files against
 `test/corpus/expected.json`, not just "it did not throw". Each entry records
 the format, part/staff/measure/event counts, pages, systems, source-map size,
 symbols, marks, lyrics, chord symbols, spans, beams, tuplets, playback notes,
@@ -440,7 +440,7 @@ The test also renders every page separately and requires a finite page size,
 at least one system, a `data-page` root, real path/text ink, and no `NaN`,
 `undefined` or `Infinity`; every source-map position must be finite and on a
 real page. The corpus currently splits into 10 MuseScore, 11 MusicXML and 10
-Guitar Pro files, 31 in total, and every file has one expected entry.
+Guitar Pro files, 32 in total, and every file has one expected entry.
 
 `test/corpus-semantics.test.mjs` also checks the clefs, tie endpoints and
 Guitar Pro bend values directly. Regenerate intentional changes with
@@ -804,7 +804,7 @@ rewritten, because that path is outside the requested scope.
 ### Verification
 
 `npm run typecheck`, `npm run build`, `npm test`, `npm run api:surface` and
-`npm run corpus:update` pass; the suite is **791/791**. `npm run release:check`
+`npm run corpus:update` pass; the suite is **836/836**. `npm run release:check`
 runs those Notation checks without `build:browser`, so it does not write
 `Website/Web/Web/notation-engine-public.js`. That host asset must be rebuilt by
 the owner before a release that consumes the new `RenderSourceEntry` fields or

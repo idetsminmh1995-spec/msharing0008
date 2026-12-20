@@ -48,7 +48,7 @@ of 149.9.
 
 | Item | Result | Test |
 | --- | --- | --- |
-| Time-signature digits | 1- and 2-digit numerators are 2 staff spaces tall with a non-negative row gap on 5-line, percussion and TAB staves. | `time-signature-digit-geometry.test.mjs` |
+| Time-signature digits | 1- and 2-digit numerators are 2 staff spaces tall with a 0.15-space row gap on 5-line, percussion and 4/5/6/7-string TAB staves. | `time-signature-digit-geometry.test.mjs`, `tab-time-signature.test.mjs` |
 | Guitar techniques | Palm mute, let ring, tap, wide vibrato, natural/artificial/pinch harmonic, slide in/out/legato/shift/release, hammer-on, pull-off, bend, whammy, dead note, trill, tremolo picking, staccato and accent are read, laid out and drawn; an unknown label reports `UNSUPPORTED_GUITAR_TECHNIQUE`. | `guitar-technique-rendering.test.mjs` |
 | Chord diagrams | A diagram keeps its band above a standard staff and above a combined standard+TAB staff, clear of standard noteheads and TAB text. | `chord-diagram-combined.test.mjs` (with the existing `chord-text-collision` and `guitar-combined-display` tests) |
 | Ornament, fermata, breath, pedal, ottava, arpeggio, tremolo, repeat, segno, coda | Each names a glyph with Bravura ink, a placement where the model states one, and ink clear of the staff. | `mark-placement-coverage.test.mjs` |
@@ -72,7 +72,7 @@ label. The guitar test fails on the previous main at `'in'`.
 
 ## Verification
 
-`npm run verify` and `npm test` are green with **791/791** tests. The corpus
+`npm run typecheck`, `npm run build` and `npm test` are green with **836/836** tests. `build:browser` was not run because it writes `Website/Web/Web/notation-engine-public.js`, which is outside this pass. The corpus
 expectations were regenerated with `npm run corpus:update`; the diagnostic
 catalogue was regenerated with `npm run diagnostics:update`.
 
