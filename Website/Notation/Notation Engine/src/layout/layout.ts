@@ -18,6 +18,9 @@ import type {
 
 const TAB_STEM_LENGTH = 3.5;
 const TAB_CLEF_TIME_GAP = 1.05;
+const SETUP_TEXT_SIZE = 1.1;
+const SETUP_TEXT_LINE_HEIGHT = 1.35;
+const SETUP_TEXT_CLEARANCE = 0.8;
 const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = {
   bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", slide: "sl.",
   "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T",
@@ -514,6 +517,25 @@ function guitarSetupLabel(part: { readonly name: string; readonly stringSetup?: 
   return details.length === 0 ? part.name : `${part.name} · ${details.join(" · ")}`;
 }
 
+function wrapSetupText(text: string, maxWidth: number, maxLines = 3): { lines: string[]; wrapped: boolean } {
+  const perCharacter = SETUP_TEXT_SIZE * 0.62;
+  const maxCharacters = Math.max(4, Math.floor(maxWidth / perCharacter));
+  if (text.length <= maxCharacters) return { lines: [text], wrapped: false };
+  const words = text.split(/\s+/).filter((word) => word.length > 0);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line.length === 0 ? word : `${line} ${word}`;
+    if (candidate.length <= maxCharacters) line = candidate;
+    else if (line.length > 0) { lines.push(line); line = word; }
+    else { lines.push(word.slice(0, Math.max(1, maxCharacters - 1)) + "…"); line = ""; }
+    if (lines.length === maxLines) break;
+  }
+  if (line.length > 0 && lines.length < maxLines) lines.push(line);
+  if (lines.length === maxLines && words.join(" ").length > lines.join(" ").length) lines[maxLines - 1] = `${lines[maxLines - 1]!.slice(0, Math.max(1, maxCharacters - 1))}…`;
+  return { lines: lines.length === 0 ? [text] : lines, wrapped: true };
+}
+
 function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDisplay): StaffEntry[] {
   const entries: StaffEntry[] = [];
   const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
@@ -753,6 +775,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const partNameWidth = showPartNames ? Math.max(0, ...score.parts.map((part) => singleLineText(part.name ?? "").length * 0.8)) : 0;
   const partNameGutter = partNameWidth > 0 ? partNameWidth + 2 : 0;
   const availableWidth = pageWidth - settings.margin * 2 - partNameGutter;
+  const setupLinesByEntry = new Map<string, readonly string[]>();
+  const setupWidth = Math.max(8, availableWidth);
+  for (const entry of staffEntries) {
+    if (entry.setupText === undefined) continue;
+    const wrapped = wrapSetupText(entry.setupText, setupWidth);
+    setupLinesByEntry.set(`${entry.partId}:${entry.staffNumber}`, wrapped.lines);
+    if (wrapped.wrapped) {
+      diagnostics.push({ code: "GUITAR_SETUP_TEXT_WRAPPED", severity: "warning", message: `Guitar setup text "${entry.setupText}" was wrapped to ${wrapped.lines.length} lines to fit the page` });
+    }
+  }
   let group: number[] = [];
   let groupWidth = 0;
   // A measure's natural width is its readable width; pack by that, not by the
@@ -935,6 +967,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         above = Math.max(above, (6.8 + stack * NAVIGATION_STACK_GAP) * lineSpacing + height);
       }
     }
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        if (event.kind === "rest") continue;
+        const guitarMarks = (event.guitarTechniques ?? []).filter((technique) => technique.kind !== "dead-note" && technique.kind !== "ghost-note" && !(technique.type === "start" || technique.type === "stop"));
+        if (guitarMarks.length > 0) above = Math.max(above, 6 * lineSpacing);
+        if ((event.fingering?.length ?? 0) > 0) above = Math.max(above, (2.4 + (event.fingering!.length - 1) * 1.2 + 1.2) * lineSpacing);
+      }
+    }
     const clef = entry.clefs[measureIndex];
     for (const voice of measure.voices) {
       for (const event of voice.events) {
@@ -951,6 +991,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (belowDynamics > 0) below = Math.max(below, staffHeight + (2.2 + (belowDynamics - 1) * 1.2) * lineSpacing + 1.5);
       }
     }
+    if (entry.display === "tab") above = Math.max(above, 0.8 * lineSpacing);
     return { above, below };
   }));
   const chordRelativeY = (measure: Measure, clef: Clef | undefined, entry: StaffEntry, measureIndex: number): number =>
@@ -989,8 +1030,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     let systemEntryTops: number[] = [];
     let systemStaffGapTotal = 0;
     let systemHeight = 0;
+    const chordMinimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
+    const firstEntry = staffEntries[0];
+    const setupLines = systems.length === 0 && firstEntry !== undefined
+      ? setupLinesByEntry.get(`${firstEntry.partId}:${firstEntry.staffNumber}`)
+      : undefined;
+    const setupHeight = (setupLines?.length ?? 0) * SETUP_TEXT_LINE_HEIGHT;
+    const contentAbove = Math.max(systemMarkAbove[0] ?? 0, chordMinimumTop);
+    const setupTopPad = setupLines === undefined ? 0 : contentAbove + SETUP_TEXT_CLEARANCE + setupHeight;
     const computeSystemGeometry = (): void => {
-      const minimumTop = chordTopExtent === 0 ? 0 : Math.max(0, settings.margin + chordTopExtent - (cursorY + 2) + 0.01);
+      const minimumTop = Math.max(chordMinimumTop, setupTopPad);
       const geometry = entryTopsFor(systemSpacing, minimumTop, systemEntryHeights, systemMarkAbove[0] ?? 0);
       systemEntryTops = geometry.tops;
       systemStaffGapTotal = geometry.total;
@@ -1198,8 +1247,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
           }
         }
-        if (positionInSystem === 0 && entry.staffNumber === 1 && entry.setupText !== undefined) {
-          symbols.push({ kind: "text", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: Math.max(settings.margin + 1, staffTop - 2 * lineSpacing), text: entry.setupText });
+        if (positionInSystem === 0 && systemIndex === 0 && entry === firstEntry && setupLines !== undefined) {
+          const bottomY = staffTop - contentAbove - SETUP_TEXT_CLEARANCE;
+          setupLines.forEach((line, lineIndex) => {
+            symbols.push({ kind: "text", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: bottomY - (setupLines.length - 1 - lineIndex) * SETUP_TEXT_LINE_HEIGHT, text: line });
+          });
         }
         const tempoKey = `${entry.partId}:${entry.staffNumber}`;
         const previousTempo = lastTempoByStaff.get(tempoKey);
