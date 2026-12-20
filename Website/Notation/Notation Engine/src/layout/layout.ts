@@ -5,7 +5,7 @@ import { pitchName, type Pitch } from "../pitch.js";
 import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
-import { CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
+import { CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
 import { GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
 import { drumDisplayForPitch } from "../mapping/drums.js";
 import {
@@ -640,6 +640,30 @@ function separateGuitarMarkText(marks: MarkLayout[], lineSpacing: number, maxX: 
   }
 }
 
+
+function alignChordGrids(chords: ChordSymbolLayout[]): void {
+  const groups = new Map<string, number[]>();
+  for (const [index, chord] of chords.entries()) {
+    if (chord.frame === undefined || (chord.placement ?? "above") === "below") continue;
+    const key = `${chord.pageIndex}:${chord.systemIndex}`;
+    const indexes = groups.get(key) ?? [];
+    indexes.push(index);
+    groups.set(key, indexes);
+  }
+  for (const indexes of groups.values()) {
+    const tops = indexes.map((index) => {
+      const chord = chords[index]!;
+      return chordFrameTop(chord.y, chord.frame!, chord.placement);
+    });
+    const commonTop = Math.min(...tops);
+    for (const index of indexes) {
+      const chord = chords[index]!;
+      const y = commonTop + chordFrameHeight(chord.frame!);
+      chords[index] = { ...chord, y, nameY: chordSymbolNameY(y, chord.frame!, chord.placement) };
+    }
+  }
+}
+
 export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): LayoutResult {
   const settings = { ...DEFAULT_OPTIONS, ...options };
   const diagnostics: Diagnostic[] = [];
@@ -1060,7 +1084,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const chordRelative = chordRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
       for (const chord of measure.chordSymbols ?? []) {
         if ((chord.placement ?? "above") === "below") continue;
-        const top = chordRelative - (chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP);
+        const top = chordRelative - (chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_MARKER_ROW + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP);
         above = Math.max(above, -top);
       }
     }
@@ -1504,7 +1528,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           lastChordSlotRight = slotLeft + slotWidth;
           const frameX = slotLeft + (slotWidth - frameWidth) / 2;
           const aboveText = (measure.directions ?? []).some((direction) => direction.placement !== "below" && (direction.kind === "tempo" || direction.kind === "rehearsal" || direction.kind === "text"));
-          const slotHeight = chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP;
+          const slotHeight = chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_MARKER_ROW + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP;
           const chordY = placement === "below"
             ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing
             : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex));
@@ -2777,6 +2801,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
   separateGuitarMarkText(marks, lineSpacing, settings.pageWidth - settings.margin);
+  alignChordGrids(chordSymbols);
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 

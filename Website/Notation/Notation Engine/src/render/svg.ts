@@ -2,7 +2,7 @@ import type { Glyph, GlyphBBox } from "../smufl/types.js";
 import type { LayoutOptions, LayoutResult, PageLayout } from "../layout/types.js";
 import { layoutScore } from "../layout/layout.js";
 import type { ScoreDocument } from "../model.js";
-import { CHORD_FRAME_SPACING, chordFrameHeight, chordFrameTop, chordFrameWidth } from "../chord-frame.js";
+import { CHORD_FRAME_SPACING, CHORD_MARKER_ROW, chordFrameHeight, chordFrameTop, chordFrameWidth } from "../chord-frame.js";
 import { buildPlaybackTimeline } from "../playback/timeline.js";
 
 export interface GlyphProvider {
@@ -440,7 +440,7 @@ function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["
     const fretY = top + fret * spacing;
     parts.push(`<line x1="${number(x)}" y1="${number(fretY)}" x2="${number(x + width)}" y2="${number(fretY)}" stroke-width="0.08"/>`);
   }
-  if (firstFret > 1) parts.push(`<text x="${number(x - 0.55)}" y="${number(top + spacing * 0.75)}" font-size="0.62" font-family="serif" stroke="none">${firstFret}</text>`);
+  if (firstFret > 1) parts.push(`<text x="${number(x - 0.35)}" y="${number(top + spacing * 0.5 + 0.22)}" text-anchor="end" font-size="0.62" font-family="serif" stroke="none">${firstFret}</text>`);
   for (const barre of frame.barres ?? []) {
     const strings = frame.notes.filter((note) => note.fret === barre).map((note) => note.string);
     if (strings.length < 2) continue;
