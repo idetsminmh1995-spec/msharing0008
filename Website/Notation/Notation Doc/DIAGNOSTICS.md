@@ -29,6 +29,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `EMPTY_MEASURE` | error | `src/validate.ts` | 1 |
 | `EMPTY_PART` | error | `src/validate.ts` | 1 |
 | `EMPTY_SCORE` | error | `src/validate.ts` | 1 |
+| `EXCESSIVE_LEDGER_LINES` | warning | `src/layout/layout.ts` | 1 |
 | `EXPORT_FAILED` | error | `src/write/index.ts` | 1 |
 | `FILE_TOO_LARGE` | error | `src/read/midi.ts`<br>`src/read/musicxml.ts` | 2 |
 | `GP_HEADER_INVALID` | error | `src/read/guitarpro.ts` | 1 |
