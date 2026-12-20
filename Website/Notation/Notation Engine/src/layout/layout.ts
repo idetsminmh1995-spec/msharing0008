@@ -1,11 +1,11 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
 import type { AccidentalDisplay, Clef, ClefChange, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, NavigationControl, ScoreDocument, ScoreEvent, StaffDisplay, Tempo, TimeSignature } from "../model.js";
-import type { Pitch } from "../pitch.js";
+import { pitchName, type Pitch } from "../pitch.js";
 import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
-import { chordFrameHeight } from "../chord-frame.js";
+import { CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
 import { drumDisplayForPitch } from "../mapping/drums.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
@@ -945,7 +945,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const chordRelative = chordRelativeY(measure, entry.clefs[measureIndex], entry, measureIndex);
       for (const chord of measure.chordSymbols ?? []) {
         if ((chord.placement ?? "above") === "below") continue;
-        const top = chordRelative - (chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame));
+        const top = chordRelative - (chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP);
         above = Math.max(above, -top);
       }
     }
@@ -1350,15 +1350,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             glyphName: entryChange.glyphName,
           });
         }
+        let lastChordSlotRight = Number.NEGATIVE_INFINITY;
         for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
           const placement = chord.placement ?? "above";
           const x = eventLeft + spacingFraction(chord.position) * contentWidth;
-          const frameWidth = chord.frame === undefined ? 0 : Math.max(0, chord.frame.strings - 1) * 0.9;
-          const frameX = Math.max(x + 1.2, Math.min(settings.pageWidth - settings.margin - frameWidth, x + Math.max(3.2, chord.value.length * 0.8 + 0.8)));
+          const frameWidth = chord.frame === undefined ? 0 : chordFrameWidth(chord.frame);
+          const slotWidth = Math.max(frameWidth, chordSymbolTextWidth(chord.value));
+          const desiredSlotLeft = x + Math.max(3.2, slotWidth + 0.8);
+          const slotLeft = Math.max(
+            x + 1.2,
+            lastChordSlotRight + 0.6,
+            Math.min(settings.pageWidth - settings.margin - slotWidth, desiredSlotLeft),
+          );
+          lastChordSlotRight = slotLeft + slotWidth;
+          const frameX = slotLeft + (slotWidth - frameWidth) / 2;
           const aboveText = (measure.directions ?? []).some((direction) => direction.placement !== "below" && (direction.kind === "tempo" || direction.kind === "rehearsal" || direction.kind === "text"));
+          const slotHeight = chord.frame === undefined ? 1.4 : chordFrameHeight(chord.frame) + CHORD_NAME_ASCENT + CHORD_NAME_DESCENT + CHORD_NAME_GAP;
           const chordY = placement === "below"
             ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 10.5 * lineSpacing
             : Math.max(settings.margin + 1, staffTop + chordRelativeY(measure, clef, entry, measureIndex));
+          const y = Math.max(settings.margin + 1 + slotHeight, aboveText && placement !== "below" ? Math.min(chordY, staffTop - 10.5 * lineSpacing) : chordY);
+          const nameX = chord.frame === undefined ? x : frameX + frameWidth / 2;
+          const nameY = chord.frame === undefined ? y : chordSymbolNameY(y, chord.frame, placement);
           chordSymbols.push({
             sourceId: chord.id,
             value: chord.value,
@@ -1368,7 +1381,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x,
-            y: aboveText && placement !== "below" ? Math.min(chordY, staffTop - 10.5 * lineSpacing) : chordY,
+            y,
+            nameX,
+            nameY,
+            slotWidth,
             placement,
             ...(chord.frame === undefined ? {} : { frame: chord.frame, frameX }),
           });

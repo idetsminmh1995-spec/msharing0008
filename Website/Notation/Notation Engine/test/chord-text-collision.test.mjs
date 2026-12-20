@@ -35,7 +35,13 @@ function overlaps(left, right) {
 }
 
 function textWidth(text) {
-  return Math.max(0.8, text.length * 0.8);
+  return Math.max(2, text.length * 0.82);
+}
+
+function chordNameBox(chord) {
+  const width = textWidth(chord.value);
+  const center = chord.nameX ?? chord.x;
+  return box(center - width / 2, (chord.nameY ?? chord.y) + 0.35, width, 1.75);
 }
 
 function denseScore() {
@@ -65,7 +71,8 @@ test("a chord diagram and its symbol clear tempo, part name, lyrics and rehearsa
   assert.ok(chord?.frame !== undefined);
   const frame = chord.frame;
   const frameBox = box(chord.frameX ?? chord.x + 4, chord.y, Math.max(0, frame.strings - 1) * 0.9, frame.frets * 0.9);
-  const symbolBox = box(chord.x, chord.y, textWidth(chord.value), 1.5);
+  const symbolBox = chordNameBox(chord);
+  assert.ok(!overlaps(symbolBox, frameBox), "the chord name overlaps its own diagram");
   const textBoxes = [
     ...layout.symbols.filter((symbol) => symbol.kind === "part" || symbol.kind === "tempo" || symbol.kind === "text")
       .map((symbol) => box(symbol.x, symbol.y, textWidth(symbol.text ?? ""), symbol.kind === "part" ? 1.2 : 1.5)),

@@ -21,12 +21,14 @@ export function makeChordFrame(input: {
   readonly strings: number;
   readonly frets: number;
   readonly firstFret?: number;
+  readonly barres?: readonly number[];
   readonly notes: readonly ChordFrameNote[];
 }): ChordFrame {
   return {
     strings: Math.max(1, Math.min(12, Math.trunc(input.strings))),
     frets: Math.max(1, Math.min(12, Math.trunc(input.frets))),
     ...(input.firstFret === undefined ? {} : { firstFret: Math.max(1, Math.trunc(input.firstFret)) }),
+    ...(input.barres === undefined ? {} : { barres: input.barres.map((fret) => Math.max(0, Math.trunc(fret))).filter((fret) => fret > 0) }),
     notes: input.notes
       .map((note) => ({ ...note, string: Math.max(1, Math.min(12, Math.trunc(note.string))), fret: Math.max(0, Math.trunc(note.fret)) }))
       .filter((note) => note.string <= Math.max(1, Math.min(12, Math.trunc(input.strings)))),
@@ -39,7 +41,7 @@ export function makeChordFrame(input: {
  */
 export function chordFrameFromFrets(
   frets: readonly (number | null)[],
-  options: { readonly strings?: number; readonly frets?: number; readonly firstFret?: number; readonly fingerings?: readonly (string | undefined)[] } = {},
+  options: { readonly strings?: number; readonly frets?: number; readonly firstFret?: number; readonly barres?: readonly number[]; readonly fingerings?: readonly (string | undefined)[] } = {},
 ): ChordFrame | undefined {
   const strings = Math.max(1, Math.min(12, Math.trunc(options.strings ?? frets.length)));
   const notes = frets.slice(0, strings).flatMap((fret, index) => {
@@ -53,7 +55,7 @@ export function chordFrameFromFrets(
   const firstFret = options.firstFret ?? (minimum > 4 ? minimum : 1);
   const maximum = Math.max(1, ...notes.map((note) => note.fret));
   const window = options.frets ?? (firstFret === 1 ? Math.max(4, Math.min(7, maximum)) : Math.max(4, Math.min(7, maximum - firstFret + 1)));
-  return makeChordFrame({ strings, frets: window, firstFret, notes });
+  return makeChordFrame({ strings, frets: window, firstFret, ...(options.barres === undefined ? {} : { barres: options.barres }), notes });
 }
 
 export function makeStringSetup(input: { readonly count: number; readonly tuning: readonly Pitch[]; readonly capo?: number }): StringSetup {

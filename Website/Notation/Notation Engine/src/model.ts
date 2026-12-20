@@ -322,6 +322,8 @@ export interface ChordFrame {
   readonly strings: number;
   readonly frets: number;
   readonly firstFret?: number;
+  /** Absolute fret numbers of barres stated by the source. */
+  readonly barres?: readonly number[];
   readonly notes: readonly ChordFrameNote[];
 }
 

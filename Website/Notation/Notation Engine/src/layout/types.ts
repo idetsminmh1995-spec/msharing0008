@@ -181,6 +181,12 @@ export interface ChordSymbolLayout {
   readonly pageIndex: number;
   readonly x: number;
   readonly y: number;
+  /** Centre of the chord name; the name is centred over its diagram. */
+  readonly nameX?: number;
+  /** Baseline of the chord name, a fixed gap above the diagram. */
+  readonly nameY?: number;
+  /** Width reserved for the name and diagram so neither can overlap the next chord. */
+  readonly slotWidth?: number;
   readonly placement?: "above" | "below";
   readonly frame?: ChordFrame;
   readonly frameX?: number;

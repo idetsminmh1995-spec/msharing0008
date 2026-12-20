@@ -123,6 +123,9 @@ class Validator {
     if (value.firstFret !== undefined && (!Number.isInteger(value.firstFret) || (value.firstFret as number) < 1)) {
       this.add("INVALID_CHORD_FRAME", "Chord frame firstFret must be a positive integer", `${path}.firstFret`);
     }
+    if (value.barres !== undefined && (!Array.isArray(value.barres) || value.barres.some((fret) => !Number.isInteger(fret) || fret < 1))) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame barres must be an array of positive integers", `${path}.barres`);
+    }
     if (!Array.isArray(value.notes) || value.notes.length === 0) {
       this.add("INVALID_CHORD_FRAME", "Chord frame must contain at least one frame note", `${path}.notes`);
       return;

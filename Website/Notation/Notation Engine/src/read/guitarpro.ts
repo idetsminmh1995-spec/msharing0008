@@ -261,11 +261,27 @@ function readMixTable(r: GpReader, version: number): void {
   if (version >= 510) { r.stringIntByte(); r.stringIntByte(); }
 }
 
-function chordFromPositions(name: string, firstFret: number, positions: readonly number[], stringCount: number): GpChord | undefined {
+/**
+ * Guitar Pro stores chord positions relative to `firstFret` when the diagram
+ * starts above the nut; the score model stores absolute frets. A position that
+ * is already absolute is left alone.
+ */
+function absoluteChordFrets(frets: readonly number[], firstFret: number): readonly number[] {
+  if (firstFret <= 1) return frets;
+  const positive = frets.filter((fret) => fret > 0);
+  if (positive.length === 0 || !positive.every((fret) => fret < firstFret)) return frets;
+  return frets.map((fret) => fret > 0 ? fret + firstFret - 1 : fret);
+}
+
+function chordFromPositions(name: string, firstFret: number, positions: readonly number[], stringCount: number, barres: readonly number[] = []): GpChord | undefined {
   if (name.length === 0) return undefined;
   const strings = Math.max(1, Math.min(7, stringCount > 0 ? stringCount : positions.length));
-  const frets = positions.slice(0, strings);
-  const frame = chordFrameFromFrets(frets, { strings, ...(firstFret > 0 ? { firstFret } : {}) });
+  const frets = absoluteChordFrets(positions.slice(0, strings), firstFret);
+  const frame = chordFrameFromFrets(frets, {
+    strings,
+    ...(firstFret > 0 ? { firstFret } : {}),
+    ...(barres.length === 0 ? {} : { barres: absoluteChordFrets(barres, firstFret) }),
+  });
   return { name, ...(frame === undefined ? {} : { frame }) };
 }
 
@@ -277,11 +293,12 @@ function readChord(r: GpReader, version: number, stringCount: number): GpChord |
     const firstFret = r.s32();
     const positions: number[] = [];
     for (let index = 0; index < 7; index += 1) positions.push(r.s32());
-    const barres = r.u8();
-    for (let index = 0; index < 5; index += 1) r.u8();
+    const barreCount = r.u8();
+    const barres: number[] = [];
+    for (let index = 0; index < 5; index += 1) barres.push(r.u8());
     r.skip(26);
-    if (barres > 5) r.fail("GP_CHORD_BARRE_INVALID", "Guitar Pro chord declares too many barres");
-    return chordFromPositions(name, firstFret, positions, stringCount);
+    if (barreCount > 5) r.fail("GP_CHORD_BARRE_INVALID", "Guitar Pro chord declares too many barres");
+    return chordFromPositions(name, firstFret, positions, stringCount, barres.slice(0, barreCount));
   }
   const format = r.u8();
   if (format !== 0 && version >= 400) {
@@ -291,10 +308,11 @@ function readChord(r: GpReader, version: number, stringCount: number): GpChord |
     const firstFret = r.s32();
     const positions: number[] = [];
     for (let index = 0; index < 7; index += 1) positions.push(r.s32());
-    r.u8();
-    for (let index = 0; index < 5; index += 1) r.u8();
+    const barreCount = r.u8();
+    const barres: number[] = [];
+    for (let index = 0; index < 5; index += 1) barres.push(r.u8());
     r.skip(26);
-    return chordFromPositions(name, firstFret, positions, stringCount);
+    return chordFromPositions(name, firstFret, positions, stringCount, barres.slice(0, barreCount));
   }
   if (format !== 0) {
     r.skip(25);
@@ -794,7 +812,11 @@ function gpifChordMap(container: XmlElement): Map<string, GpChord> {
           const index = Math.trunc(stringNumber);
           if (index >= 0 && index < strings && fretNumber >= 0) positions[index] = Math.trunc(fretNumber);
         }
-        frame = chordFrameFromFrets(positions.reverse(), { strings, frets, ...(baseFret > 0 ? { firstFret: Math.trunc(baseFret) } : {}) });
+        const reversed = positions.reverse();
+        const positive = reversed.filter((fret): fret is number => fret !== null && fret > 0);
+        const relative = baseFret > 1 && positive.length > 0 && positive.every((fret) => fret < baseFret);
+        const absolute = reversed.map((fret) => fret === null ? null : fret > 0 && relative ? fret + baseFret - 1 : fret);
+        frame = chordFrameFromFrets(absolute, { strings, frets, ...(baseFret > 0 ? { firstFret: Math.trunc(baseFret) } : {}) });
       }
       chords.set(id, { name, ...(frame === undefined ? {} : { frame }) });
     }

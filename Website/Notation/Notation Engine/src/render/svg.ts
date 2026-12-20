@@ -441,13 +441,23 @@ function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["
     parts.push(`<line x1="${number(x)}" y1="${number(fretY)}" x2="${number(x + width)}" y2="${number(fretY)}" stroke-width="0.08"/>`);
   }
   if (firstFret > 1) parts.push(`<text x="${number(x - 0.55)}" y="${number(top + spacing * 0.75)}" font-size="0.62" font-family="serif" stroke="none">${firstFret}</text>`);
+  for (const barre of frame.barres ?? []) {
+    const strings = frame.notes.filter((note) => note.fret === barre).map((note) => note.string);
+    if (strings.length < 2) continue;
+    const row = Math.min(frame.frets, Math.max(1, barre - firstFret + 1));
+    const y = top + (row - 0.5) * spacing;
+    const left = x + (Math.min(...strings) - 1) * spacing;
+    const right = x + (Math.max(...strings) - 1) * spacing;
+    parts.push(`<line class="chord-barre" data-chord-barre="${barre}" x1="${number(left)}" y1="${number(y)}" x2="${number(right)}" y2="${number(y)}" stroke-width="0.35" stroke-linecap="round"/>`);
+  }
   for (const note of frame.notes) {
     const noteX = x + (note.string - 1) * spacing;
     if (note.fret === 0) {
       parts.push(`<text x="${number(noteX)}" y="${number(top - 0.15)}" text-anchor="middle" font-size="0.7" font-family="serif" stroke="none">O</text>`);
       continue;
     }
-    const noteY = top + (note.fret - firstFret + 0.5) * spacing;
+    const row = Math.min(frame.frets, Math.max(1, note.fret - firstFret + 1));
+    const noteY = top + (row - 0.5) * spacing;
     parts.push(`<circle cx="${number(noteX)}" cy="${number(noteY)}" r="0.2" stroke="none"/>`);
     if (note.fingering !== undefined) parts.push(`<text x="${number(noteX)}" y="${number(noteY + 0.28)}" text-anchor="middle" font-size="0.5" font-family="serif" fill="${escapeXml(ink)}" stroke="none">${escapeXml(note.fingering)}</text>`);
   }
@@ -459,7 +469,7 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   const parts: string[] = [];
   for (const chord of layout.chordSymbols) {
     if (chord.pageIndex !== pageIndex) continue;
-    parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
+    parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.nameX ?? chord.x)}" y="${number(chord.nameY ?? chord.y)}" text-anchor="${chord.frame === undefined ? "start" : "middle"}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
     if (chord.frame !== undefined) parts.push(chordFrameSvg(chord.frame, chord.frameX ?? chord.x + 4, chord.y, ink, chord.placement, chord.sourceId));
   }
   return parts.join("");
