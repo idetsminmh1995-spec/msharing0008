@@ -6,7 +6,7 @@ import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import { CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
-import { GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
+import { GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
 import { drumDisplayForPitch } from "../mapping/drums.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
@@ -1950,15 +1950,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 const wide = /wide/i.test(technique.text ?? "");
                 const glyphName = "guitarVibratoStroke";
                 const box = metrics(glyphName).bBox;
-                const center = (box.bBoxNE[0] + box.bBoxSW[0]) / 2;
-                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: wide ? "wide-vibrato" : "vibrato", glyphName, glyphScale: 1, x: markAnchor.x - center, y: markY, placement, lane });
+                const scale = guitarGlyphScale(box);
+                const center = ((box.bBoxNE[0] + box.bBoxSW[0]) / 2) * scale;
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: wide ? "wide-vibrato" : "vibrato", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
                 continue;
               }
               if (technique.kind === "tap") {
                 const glyphName = technique.hand === "left" ? "guitarLeftHandTapping" : "guitarRightHandTapping";
                 const box = metrics(glyphName).bBox;
-                const center = (box.bBoxNE[0] + box.bBoxSW[0]) / 2;
-                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "tap", glyphName, glyphScale: 1, x: markAnchor.x - center, y: markY, placement, lane });
+                const scale = guitarGlyphScale(box);
+                const center = ((box.bBoxNE[0] + box.bBoxSW[0]) / 2) * scale;
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "tap", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
                 continue;
               }
               const label = guitarTechniqueText(technique);

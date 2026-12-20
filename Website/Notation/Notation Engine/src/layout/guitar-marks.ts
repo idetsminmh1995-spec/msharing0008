@@ -1,6 +1,7 @@
 import type { GuitarTechnique, GuitarTechniqueKind } from "../model.js";
 
 export const GUITAR_TEXT_SIZE = 1.1;
+export const GUITAR_GLYPH_HEIGHT = GUITAR_TEXT_SIZE;
 export const GUITAR_MARK_BASE = 2.4;
 export const GUITAR_MARK_LANE_GAP = 0.9;
 export const GUITAR_MARK_MAX_LANES = 5;
@@ -19,6 +20,12 @@ export function guitarMarkLane(kind: GuitarTechniqueKind): number {
 
 export function guitarMarkLaneY(topY: number, lane: number, lineSpacing: number): number {
   return topY - (GUITAR_MARK_BASE + lane * GUITAR_MARK_LANE_GAP) * lineSpacing;
+}
+
+/** A glyph mark is scaled from its own Bravura bBox so every glyph reads at the text height. */
+export function guitarGlyphScale(bBox: { readonly bBoxNE: readonly [number, number]; readonly bBoxSW: readonly [number, number] }): number {
+  const height = bBox.bBoxNE[1] - bBox.bBoxSW[1];
+  return height > 0 ? GUITAR_GLYPH_HEIGHT / height : 1;
 }
 
 export function guitarTextWidth(text: string): number {
