@@ -4,6 +4,16 @@ import { layoutScore } from "../layout/layout.js";
 import type { ScoreDocument } from "../model.js";
 import { CHORD_FRAME_SPACING, CHORD_MARKER_ROW, chordFrameHeight, chordFrameTop, chordFrameWidth } from "../chord-frame.js";
 import { buildPlaybackTimeline } from "../playback/timeline.js";
+import { BRAVURA_METADATA } from "../smufl/bravura.js";
+
+const ENGRAVING = BRAVURA_METADATA.engravingDefaults;
+const STAFF_LINE_WIDTH = ENGRAVING.staffLineThickness as number;
+const LEDGER_LINE_WIDTH = ENGRAVING.legerLineThickness as number;
+const HAIRPIN_WIDTH = ENGRAVING.hairpinThickness as number;
+const TUPLET_BRACKET_WIDTH = ENGRAVING.tupletBracketThickness as number;
+const ENDING_LINE_WIDTH = ENGRAVING.repeatEndingLineThickness as number;
+const THIN_BARLINE_WIDTH = ENGRAVING.thinBarlineThickness as number;
+const OCTAVE_PEDAL_LINE_WIDTH = ENGRAVING.octaveLineThickness as number;
 
 export interface GlyphProvider {
   glyph(name: string): Glyph;
@@ -84,7 +94,7 @@ function staffLines(page: LayoutResult, pageIndex: number, ink: string): string 
     if (staff.pageIndex !== pageIndex) continue;
     for (let line = 0; line < staff.lines; line += 1) {
       const y = staff.y + line * staff.lineSpacing;
-      parts.push(`<line x1="${number(staff.x)}" y1="${number(y)}" x2="${number(staff.x + staff.width)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(staff.x)}" y1="${number(y)}" x2="${number(staff.x + staff.width)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(STAFF_LINE_WIDTH)}"/>`);
     }
   }
   return parts.join("");
@@ -149,18 +159,18 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
     const tabBottom = measure.display === "both" ? tabBottomFor(page, measure.partId, measure.staffNumber, measure.systemIndex) : undefined;
     const bottom = Math.max(measure.y + measure.height, tabBottom ?? Number.NEGATIVE_INFINITY);
     if (rightRepeat || final) {
-      parts.push(line(x - 0.3, top, x - 0.3, bottom, ink, 0.08));
+      parts.push(line(x - 0.3, top, x - 0.3, bottom, ink, THIN_BARLINE_WIDTH));
       parts.push(line(x, top, x, bottom, ink, final ? 0.4 : 0.3));
       if (rightRepeat) {
         parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
         parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
       }
     } else if (!groupBarlineXs.has(key(x)) && !systemEdgeXs.has(key(x))) {
-      parts.push(line(x, top, x, bottom, ink, 0.1));
+      parts.push(line(x, top, x, bottom, ink, THIN_BARLINE_WIDTH));
     }
     if (left?.repeat?.direction === "forward") {
       parts.push(line(measure.x, top, measure.x, bottom, ink, 0.3));
-      parts.push(line(measure.x + 0.3, top, measure.x + 0.3, bottom, ink, 0.08));
+      parts.push(line(measure.x + 0.3, top, measure.x + 0.3, bottom, ink, THIN_BARLINE_WIDTH));
       parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
       parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
     }
@@ -180,10 +190,10 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
   }
   for (const system of systems.values()) {
     if (!groupBarlineXs.has(key(system.left))) {
-      parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="${number(THIN_BARLINE_WIDTH)}"/>`);
     }
     if (!groupBarlineXs.has(key(system.right))) {
-      parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="${number(THIN_BARLINE_WIDTH)}"/>`);
     }
   }
   const groupBarlines = new Set<string>();
@@ -316,7 +326,7 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
   for (const [readingOrder, event] of pageEvents.entries()) {
     const body: string[] = [];
     for (const line of event.ledgerLines) {
-      body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="${number(LEDGER_LINE_WIDTH)}"/>`);
     }
     if (event.tablature !== true) {
       for (const notehead of event.noteheads) {
@@ -501,9 +511,9 @@ function endingSvg(layout: LayoutResult, pageIndex: number, ink: string): string
   for (const ending of layout.endings) {
     if (ending.pageIndex !== pageIndex) continue;
     const hook = 0.7;
-    parts.push(`<g data-ending-number="${escapeXml(ending.number)}"><line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
-    if (ending.hookStart) parts.push(`<line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x1)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
-    if (ending.hookEnd) parts.push(`<line x1="${number(ending.x2)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+    parts.push(`<g data-ending-number="${escapeXml(ending.number)}"><line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y)}" stroke="${escapeXml(ink)}" stroke-width="${number(ENDING_LINE_WIDTH)}" stroke-linecap="butt"/>`);
+    if (ending.hookStart) parts.push(`<line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x1)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="${number(ENDING_LINE_WIDTH)}" stroke-linecap="butt"/>`);
+    if (ending.hookEnd) parts.push(`<line x1="${number(ending.x2)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="${number(ENDING_LINE_WIDTH)}" stroke-linecap="butt"/>`);
     parts.push(`<text x="${number(ending.x1 + 0.2)}" y="${number(ending.y - 0.25)}" font-size="1.05" fill="${escapeXml(ink)}">${escapeXml(ending.number)}</text></g>`);
   }
   return parts.join("");
@@ -517,7 +527,7 @@ function hairpinSvg(layout: LayoutResult, pageIndex: number, ink: string): strin
     const topEnd = hairpin.y - hairpin.endSpread;
     const bottomStart = hairpin.y + hairpin.startSpread;
     const bottomEnd = hairpin.y + hairpin.endSpread;
-    parts.push(`<g data-hairpin="${escapeXml(hairpin.kind)}" data-source-id="${escapeXml(hairpin.sourceId)}"><line x1="${number(hairpin.x1)}" y1="${number(topStart)}" x2="${number(hairpin.x2)}" y2="${number(topEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/><line x1="${number(hairpin.x1)}" y1="${number(bottomStart)}" x2="${number(hairpin.x2)}" y2="${number(bottomEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/></g>`);
+    parts.push(`<g data-hairpin="${escapeXml(hairpin.kind)}" data-source-id="${escapeXml(hairpin.sourceId)}"><line x1="${number(hairpin.x1)}" y1="${number(topStart)}" x2="${number(hairpin.x2)}" y2="${number(topEnd)}" stroke="${escapeXml(ink)}" stroke-width="${number(HAIRPIN_WIDTH)}" stroke-linecap="butt"/><line x1="${number(hairpin.x1)}" y1="${number(bottomStart)}" x2="${number(hairpin.x2)}" y2="${number(bottomEnd)}" stroke="${escapeXml(ink)}" stroke-width="${number(HAIRPIN_WIDTH)}" stroke-linecap="butt"/></g>`);
   }
   return parts.join("");
 }
@@ -553,9 +563,9 @@ function tupletSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
     const hook = 0.7;
     if (tuplet.bracket !== false) {
       const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
-      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="${number(TUPLET_BRACKET_WIDTH)}"/>`);
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="${number(TUPLET_BRACKET_WIDTH)}"/>`);
+      parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="${number(TUPLET_BRACKET_WIDTH)}"/>`);
     }
     const glyphNames = tuplet.glyphNames ?? [];
     const glyphY = tuplet.direction === "up" ? tuplet.y - 0.2 : tuplet.y + 1.3;
@@ -598,15 +608,15 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
       if (span.x2 <= span.x1) continue;
       const hook = 0.7;
       const hookDirection = span.text?.endsWith("b") === true ? -1 : 1;
-      parts.push(`<g data-span="ottava"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
-      parts.push(`<line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x1)}" y2="${number(span.y1 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
-      parts.push(`<line x1="${number(span.x2)}" y1="${number(span.y2)}" x2="${number(span.x2)}" y2="${number(span.y2 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<g data-span="ottava"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(OCTAVE_PEDAL_LINE_WIDTH)}"/>`);
+      parts.push(`<line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x1)}" y2="${number(span.y1 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="${number(OCTAVE_PEDAL_LINE_WIDTH)}"/>`);
+      parts.push(`<line x1="${number(span.x2)}" y1="${number(span.y2)}" x2="${number(span.x2)}" y2="${number(span.y2 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="${number(OCTAVE_PEDAL_LINE_WIDTH)}"/>`);
       parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.2" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text ?? "8va")}</text></g>`);
       continue;
     }
     if (span.kind === "pedal") {
       if (span.x2 <= span.x1) continue;
-      parts.push(`<g data-span="pedal"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<g data-span="pedal"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(OCTAVE_PEDAL_LINE_WIDTH)}"/>`);
       parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.2" fill="${escapeXml(ink)}">Ped.</text>`);
       parts.push(`<text x="${number(span.x2)}" y="${number(span.y2 - 0.3)}" font-size="1.2" text-anchor="end" fill="${escapeXml(ink)}">*</text></g>`);
       continue;
