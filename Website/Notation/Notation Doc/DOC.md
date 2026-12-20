@@ -11,8 +11,8 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run verify` passes **791/791** Engine
-tests (typecheck, build, browser bundle and the full suite).
+**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **814/814**
+Engine tests (the browser bundle was not rebuilt in this pass).
 
 ## Responsibilities and boundary
 
@@ -100,6 +100,19 @@ the semantic/glyph/format/diagnostics audits described in
   `x-open` draws a hollow x (`noteheadXHalf`) plus the `o`, and
   `glyph-distinctness.test.mjs` allows a shared rendered head only for a
   declared alias.
+- **Guitar/TAB layout pass (2026-12-06).** Chord names sit centred above
+  their diagrams with a 0.4-space ink gap; the slot is the wider of the name
+  and the grid, so a long name cannot run into the next chord. Guitar Pro
+  relative frets are converted to absolute frets, barres are read from GP4/GP5,
+  and every dot is clamped inside its grid. TAB clefs scale from the staff
+  height, time-signature digits stay inside a 4/5/6/7-string staff, rhythm
+  stems are 3.5 staff spaces from the bottom line and the system reserves that
+  space, and TAB augmentation dots sit beside the fret number. Pick direction,
+  rasgueado, capo and tuning text are drawn; the review sheet is
+  `test/fixtures/glyph-sheets/guitar-techniques.svg`. Geometry is pinned by
+  `test/corpus/geometry-baseline.json` (`npm run corpus:geometry`) and the
+  guitar corpus overlap guard. See
+  [`Guitar-TAB-Layout-2026-12-06.md`](Guitar-TAB-Layout-2026-12-06.md).
 - **Guitar techniques draw across the declared set (2026-12-06).** Wide
   vibrato uses a wider stroke; harmonic natural/artificial/pinch, slide
   in/out/legato, shift and bend release keep their labels. `<other-technical>`

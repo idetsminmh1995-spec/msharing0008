@@ -30,7 +30,9 @@
     "debug:dump": "node scripts/debug-dump.mjs",
     "corpus:gallery": "node scripts/corpus-gallery.mjs",
     "api:surface": "node scripts/public-surface.mjs",
-    "example": "node examples/public-api.mjs"
+    "example": "node examples/public-api.mjs",
+    "corpus:geometry": "node scripts/corpus-geometry.mjs",
+    "guitar:sheet": "node scripts/guitar-glyph-sheet.mjs"
   },
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",

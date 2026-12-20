@@ -44,7 +44,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `GPIF_RSE_IGNORED` | info | `src/read/guitarpro.ts` | 1 |
 | `INVALID_ACCIDENTAL_DISPLAY` | error | `src/validate.ts` | 1 |
 | `INVALID_CHORD` | error | `src/validate.ts` | 2 |
-| `INVALID_CHORD_FRAME` | error | `src/validate.ts` | 9 |
+| `INVALID_CHORD_FRAME` | error | `src/validate.ts` | 10 |
 | `INVALID_CHORD_SYMBOL` | error | `src/validate.ts` | 2 |
 | `INVALID_CLEF_OCTAVE` | warning | `src/read/musicxml.ts` | 1 |
 | `INVALID_EVENT` | error | `src/validate.ts` | 1 |
@@ -130,7 +130,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `UNSUPPORTED_DIRECTION` | info | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_DURATION_TYPE` | warning | `src/read/musicxml.ts` | 1 |
 | `UNSUPPORTED_FORMAT` | error | `src/read/musicxml.ts` | 1 |
-| `UNSUPPORTED_GUITAR_TECHNIQUE` | warning | `src/read/musicxml.ts` | 1 |
+| `UNSUPPORTED_GUITAR_TECHNIQUE` | warning | `src/read/musicxml.ts` | 2 |
 | `UNSUPPORTED_MEI_NOTE` | warning | `src/read/mei.ts` | 1 |
 | `UNSUPPORTED_MEI_ROOT` | error | `src/read/mei.ts` | 1 |
 | `UNSUPPORTED_MIDI_SMPTE` | error | `src/read/midi.ts` | 1 |
