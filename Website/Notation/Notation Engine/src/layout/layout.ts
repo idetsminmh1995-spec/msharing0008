@@ -22,7 +22,7 @@ const TAB_CLEF_TIME_GAP = 1.05;
 const SETUP_TEXT_SIZE = 1.1;
 const SETUP_TEXT_LINE_HEIGHT = 1.35;
 const SETUP_TEXT_CLEARANCE = 0.8;
-const TAB_TIME_ROW_GAP = 0.15;
+const TAB_TIME_ROW_GAP = 0.25;
 const GUITAR_TECHNIQUE_SPANS = new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
 
 const DEFAULT_OPTIONS = {
