@@ -508,7 +508,7 @@ function parseTechnical(note: XmlElement, diagnostics: Diagnostic[] = []): { str
             : /ghost/.test(label) ? "ghost-note"
               : /harmonic/.test(label) ? "harmonic"
                 : /tap/.test(label) ? "tap"
-                  : /shift|release|slide/.test(label) ? "slide"
+                  : /^(in|out|legato|shift|release|slide)\b/.test(label) ? "slide"
                     : /vibrato/.test(label) ? "vibrato" : undefined;
     if (kind === undefined) {
       diagnostics.push({ code: "UNSUPPORTED_GUITAR_TECHNIQUE", severity: "warning", message: `MusicXML <other-technical>${textOf(node).trim()}</other-technical> is outside the drawn guitar technique set` });
