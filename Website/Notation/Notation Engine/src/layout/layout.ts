@@ -403,6 +403,7 @@ function fractionKey(value: Fraction): string {
 interface StaffEntry {
   readonly partId: string;
   readonly partName: string;
+  readonly setupText?: string;
   readonly staffId: string;
   readonly staffNumber: number;
   readonly lines: number;
@@ -503,6 +504,16 @@ function numberedPitch(pitch: Pitch, fifths: number): { readonly text: string; r
   return { text: `${degree}${accidental}`, octaveDots: Math.max(-3, Math.min(3, pitch.octave - 4)) };
 }
 
+function guitarSetupLabel(part: { readonly name: string; readonly stringSetup?: { readonly capo?: number; readonly tuning: readonly Pitch[] } }): string {
+  const setup = part.stringSetup;
+  if (setup === undefined) return part.name;
+  const details = [
+    ...(setup.capo === undefined || setup.capo === 0 ? [] : [`Capo ${setup.capo}`]),
+    ...(setup.tuning.length === 0 ? [] : [setup.tuning.map(pitchName).join(" ")]),
+  ];
+  return details.length === 0 ? part.name : `${part.name} · ${details.join(" · ")}`;
+}
+
 function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDisplay): StaffEntry[] {
   const entries: StaffEntry[] = [];
   const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
@@ -543,7 +554,8 @@ function collectStaffEntries(score: ScoreDocument, displayOverride?: StaffDispla
       const lines = display === "tab"
         ? (part.stringSetup?.count ?? (statedTablature ? staff.lines : undefined) ?? 6)
         : statedTablature ? 5 : (staff.lines ?? 5);
-      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, endClefs, keys, times, percussion: staffPercussion, display });
+      const setupText = guitarSetupLabel(part) === part.name ? undefined : guitarSetupLabel(part).slice(part.name.length + 3);
+      entries.push({ partId: part.id, partName: part.name, ...(setupText === undefined ? {} : { setupText }), staffId: staff.id, staffNumber: staff.number, lines, measures: staff.measures, attributes, clefs, endClefs, keys, times, percussion: staffPercussion, display });
     }
   }
   return entries;
@@ -1186,6 +1198,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
           }
         }
+        if (positionInSystem === 0 && entry.staffNumber === 1 && entry.setupText !== undefined) {
+          symbols.push({ kind: "text", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: Math.max(settings.margin + 1, staffTop - 2 * lineSpacing), text: entry.setupText });
+        }
         const tempoKey = `${entry.partId}:${entry.staffNumber}`;
         const previousTempo = lastTempoByStaff.get(tempoKey);
         const tempo = measure.attributes?.tempo;
@@ -1786,7 +1801,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 if (GUITAR_TECHNIQUE_SPANS.has(technique.kind)) continue;
               }
               const placement = technique.placement ?? "above";
-              const label = `${technique.text ?? GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
+              const baseLabel = technique.kind === "pick-up" || technique.kind === "pick-down" || technique.kind === "rasgueado"
+                ? GUITAR_TECHNIQUE_TEXT[technique.kind]
+                : technique.text ?? GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind;
+              const label = `${baseLabel}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`;
               const markY = placement === "below"
                 ? bottomY + (3.6 + techniqueIndex * 1.1) * lineSpacing
                 : topY - (3.6 + techniqueIndex * 1.1) * lineSpacing;

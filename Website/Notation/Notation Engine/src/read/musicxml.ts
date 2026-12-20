@@ -508,13 +508,20 @@ function parseTechnical(note: XmlElement, diagnostics: Diagnostic[] = []): { str
             : /ghost/.test(label) ? "ghost-note"
               : /harmonic/.test(label) ? "harmonic"
                 : /tap/.test(label) ? "tap"
-                  : /^(in|out|legato|shift|release|slide)\b/.test(label) ? "slide"
-                    : /vibrato/.test(label) ? "vibrato" : undefined;
+                  : /rasgueado|rasgeo/.test(label) ? "rasgueado"
+                    : /^(in|out|legato|shift|release|slide)\b/.test(label) ? "slide"
+                      : /vibrato/.test(label) ? "vibrato" : undefined;
     if (kind === undefined) {
       diagnostics.push({ code: "UNSUPPORTED_GUITAR_TECHNIQUE", severity: "warning", message: `MusicXML <other-technical>${textOf(node).trim()}</other-technical> is outside the drawn guitar technique set` });
       continue;
     }
     addGuitarTechnique(guitarTechniques, { kind, text: textOf(node).trim() });
+  }
+  const arrow = child(technical, "arrow");
+  if (arrow !== undefined) {
+    const direction = textAt(arrow, "arrow-direction");
+    if (direction === "up" || direction === "down") addGuitarTechnique(guitarTechniques, { kind: direction === "up" ? "pick-up" : "pick-down" });
+    else diagnostics.push({ code: "UNSUPPORTED_GUITAR_TECHNIQUE", severity: "warning", message: `MusicXML <arrow> direction ${direction ?? "(missing)"} is not a guitar pick stroke` });
   }
   for (const [nodeName, kind] of [
     ["hammer-on", "hammer-on"], ["pull-off", "pull-off"], ["vibrato", "vibrato"],

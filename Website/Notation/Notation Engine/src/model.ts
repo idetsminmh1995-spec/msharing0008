@@ -301,7 +301,8 @@ export interface ChordFrameNote {
 export type GuitarTechniqueKind =
   | "bend" | "hammer-on" | "pull-off" | "vibrato" | "slide"
   | "harmonic" | "palm-mute" | "let-ring"
-  | "dead-note" | "ghost-note" | "tap" | "whammy-bar";
+  | "dead-note" | "ghost-note" | "tap" | "whammy-bar"
+  | "pick-up" | "pick-down" | "rasgueado";
 
 export interface GuitarTechnique {
   readonly kind: GuitarTechniqueKind;
