@@ -12,6 +12,7 @@
 - [`GLYPH_AUDIT.md`](GLYPH_AUDIT.md) — one human-reviewable sheet for every glyph family, with the Bravura structural checks and the limits of each sheet.
 - [`Notation-Guitar-Coverage.md`](Notation-Guitar-Coverage.md) — guitar mark lanes, Bravura glyph sizing, TAB time signatures, chord diagrams, glyph sheets and corpus baseline numbers for this pass.
 - [`Notation-Geometry-Guitar-Coverage.md`](Notation-Geometry-Guitar-Coverage.md) — slur regression, whole-corpus geometry guards and coverage records for this pass.
+- [Notation-Oracle-Clef-2026-12-06.md](Notation-Oracle-Clef-2026-12-06.md) — MuseScore initial clef, wolf-das-staendchen attack closure, 0.75-space header clearance, alphaTab removal.
 - [`Guitar-Mark-Placement.md`](Guitar-Mark-Placement.md) — one lane grid for guitar marks, anchored bends and spans, TAB time signatures, and the documentation corrections for this pass.
 - [`Guitar-TAB-Layout.md`](Guitar-TAB-Layout.md) — chord diagrams, TAB staff geometry and guitar-specific marks.
 - [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md) — P0 input/expected/observed cases.

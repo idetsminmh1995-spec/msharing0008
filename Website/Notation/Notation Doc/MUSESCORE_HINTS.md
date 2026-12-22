@@ -14,6 +14,6 @@ yet apply every `<offset>`, `<placement>` or `<autoplace>` hint.
 | beethoven-die-liebe-des-naechsten.mscx | 77/56 | 127/123 | 50 | 67 | 10/5 | 16 | 2 | 0 | 0 |
 | beethoven-vom-tode.mscx | 180/49 | 177/53 | -3 | 4 | 0/0 | 0 | 0 | 0 | 0 |
 | musescore4-ensemble-enharmonics.mscx | 0/0 | 24/8 | 24 | 8 | 0/0 | 0 | 0 | 0 | 0 |
-| wolf-der-musikant.mscx | 260/172 | 404/321 | 144 | 149 | 1/0 | 229 | 23 | 12 | 5 |
+| wolf-der-musikant.mscx | 260/172 | 413/312 | 153 | 140 | 1/0 | 229 | 23 | 12 | 5 |
 | wolf-der-soldat-ii.mscx | 124/86 | 251/127 | 127 | 41 | 102/92 | 90 | 58 | 15 | 0 |
-| wolf-verschwiegene-liebe.mscx | 12/7 | 241/268 | 229 | 261 | 3/7 | 109 | 83 | 18 | 0 |
+| wolf-verschwiegene-liebe.mscx | 12/7 | 275/234 | 263 | 227 | 3/7 | 109 | 83 | 18 | 0 |

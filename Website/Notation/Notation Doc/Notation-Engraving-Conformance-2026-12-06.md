@@ -11,13 +11,15 @@ and the measured output disagreed.
   octave/pedal lines 0.16. The render test and the golden SVG hash were
   updated to those numbers.
 - **A1 — a first accidental clears the measure header.** The layout keeps a
-  0.5-space gap between the header's ink and the first accidental, including
+  0.75-space gap between the header's ink and the first accidental, including
   the accidental's own column width. The grace-note path now keeps its 1.1-space
   lead even when the header floor applies, and the main note moves right if the
   two would meet.
 - **Voice clearance.** A lower voice at one onset starts 0.3 spaces right of
-  the upper voice's notehead or stem ink. Percussion notes are exempt because
-  their different lanes separate them vertically; a percussion rest still
+  the upper voice's notehead or stem ink, and a rest that would still touch a
+  flag at the same onset moves to the flag's right edge plus 0.3 spaces.
+  Percussion notes are exempt because their different lanes separate them
+  vertically; a percussion rest still
   moves clear. This fixed a real guitar-corpus collision where a voice-2 rest
   sat on a voice-1 chord's accidental-shifted noteheads.
 - **E1/E2 — visual review by family.** `GLYPH_VISUAL_REVIEW.md` names every

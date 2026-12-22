@@ -2,7 +2,10 @@
 
 alphaTab was installed under `/tmp` as a removable scratch oracle. It is not a
 dependency, is not imported by `src/` or `test/`, and no alphaTab code or output
-is committed. Only plain counts are kept in `test/corpus/expected.json`.
+is committed. The last live import (`test/source-oracle.mjs`) and the
+`@coderline/alphatab` devDependency were removed on 2026-12-06. Only plain
+counts are kept in `test/corpus/expected.json`; the Guitar Pro source facts in
+that file are the historical scratch result.
 
 ## Guitar Pro ties
 
@@ -43,6 +46,7 @@ and the three `tuplets` files agree on attacks, tie origins and tuplets.
 | `beach-fairy-lullaby.mxl` | attacks / ties | 182 / 17 | 184 / 23 | engine is right: the source has cue notes inside chords that alphaTab drops with "`<chord />` cannot be set on the first note" |
 | `beach-o-mistress-mine.musicxml` | attacks | 232 | 234 | engine is right: same cue-note chord case |
 | `wolf-der-schreckenberger.mxl` | tuplets | 48 | 68 | engine is right: the source has 90 `<time-modification>` notes, including 36 `2:1` duplets that alphaTab does not count |
+| `wolf-das-staendchen.mxl` | attacks | 742 | 740 | engine is right: alphaTab counts tie continuations at bars 66/67 and reports the G4 at the barline although the source writes `<forward>6</forward>`; the engine keeps the source's 739 attacks plus one diagnosed orphan tie stop |
 | MuseScore corpus | all | unreadable | read | alphaTab has no MuseScore importer |
 
 The 4 `.mxl` files were unzipped in the scratch directory and the inner

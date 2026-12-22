@@ -306,13 +306,12 @@ the current reference.
 
 `test/source-oracle.mjs` now compares more than a pitch multiset. It reads the
 written spelling (`step`, `alter`, `octave`) from MusicXML `<pitch>` and from
-MuseScore `tpc`, and from the Guitar Pro display value, then compares that
-sequence with the engine's written pitches. Guitar Pro stores sounding pitches,
-so the oracle now uses `displayValue` (the written octave) while the engine
-keeps `soundingPitch` for playback. Percussion is compared separately as a GM
-key multiset through `soundingPitch`, so a drum staff is not silently skipped.
-
-The 32-file corpus passes all five facts: pitch multiset, written spelling,
+MuseScore `tpc`, then compares that sequence with the engine's written pitches.
+Percussion is compared separately as a GM key multiset through
+`soundingPitch`, so a drum staff is not silently skipped. Guitar Pro source
+facts are stored in `test/corpus/expected.json`; no live alphaTab import is
+used. The 22 MusicXML/MuseScore source-oracle files pass all five facts: pitch
+multiset, written spelling,
 percussion key, written duration by measure, and key/time sequence. The three
 new fixtures are a MuseScore 4 ensemble archive (Flute, Clarinet, Guitar,
 Cello with tpc spellings), and Finale/Sibelius/Dorico-convention MusicXML
@@ -683,13 +682,14 @@ after the semantic gate passed. Published bundle key:
 
 ## 2026-12-06 — Source-vs-model oracle and Guitar Pro GPIF strings
 
-`test/source-oracle.mjs` reads each corpus file with a parser independent of
-the Engine — `@xmldom/xmldom` for MusicXML and MuseScore XML, `fflate` for
-`.mxl`, and `@coderline/alphatab` for Guitar Pro — and compares four facts
-against `readMusicFile()`: measure count, written-pitch multiset, written note
-duration per measure, and the effective key/time sequence. The comparison runs
-for all 32 corpus files in `test/source-oracle.test.mjs` (10 MuseScore, 12
-MusicXML, 10 Guitar Pro).
+`test/source-oracle.mjs` reads MusicXML and MuseScore files with a parser
+independent of the Engine — `@xmldom/xmldom` for the XML and `fflate` for
+`.mxl` — and compares four facts against `readMusicFile()`: measure count,
+written-pitch multiset, written note duration per measure, and the effective
+key/time sequence. The live comparison runs for the 22 MusicXML/MuseScore
+files in `test/source-oracle.test.mjs`. The 10 Guitar Pro files are checked
+against stored counts in `test/corpus/expected.json`; alphaTab is no longer a
+dependency or a test import.
 
 The oracle found a Guitar Pro 6/7/8 (`GPIF`) string-mapping defect. GPIF
 `<String>` is 0-based from the lowest string, but the Engine's internal index
@@ -773,9 +773,10 @@ rewritten, because that path is outside the requested scope.
   being dropped. The layout still draws it at 0.7 scale to the left of the
   main note. The test covers both positions.
 - **Guitar Pro counts are checked per file.** `test/guitarpro-counts.test.mjs`
-  runs every `test/corpus/guitarpro/*` file through the independent alphaTab
-  source oracle and compares measure count, pitched-note count and percussion
-  count with the reader/model, then checks playback did not invent notes.
+  compares every `test/corpus/guitarpro/*` file's measure count and per-track
+  attacks with `test/corpus/expected.json`, then checks playback did not
+  invent notes. The stored facts came from the scratch alphaTab run; no test
+  imports alphaTab.
 
 ### Guitar engraving
 
@@ -864,3 +865,30 @@ The D1/D2 audit found no code/doc mismatch to delete: export and history are
 already documented as host-owned, and this engine snapshot has no
 `UNWIRED_STYLE_PATHS` table. The detailed record is
 [`Notation-Geometry-Guitar-Coverage.md`](Notation-Geometry-Guitar-Coverage.md).
+
+## 2026-12-06 — MuseScore opening clef, oracle closure and header clearance
+
+The MuseScore reader no longer trusts a staff's declared default clef when the
+notes before the first explicit clef disagree. `inferInitialClef()` scores the
+declared clef and G2/F4 by the ledger lines they force; the declared clef wins
+a tie, and an undecided staff emits `MSCX_CLEF_AMBIGUOUS`. The Wolf corpus
+staves that declared F but open high now start in treble. The declaration-only
+oracle was replaced by an independent `.mscx`/`.mscz` source oracle that checks
+the clef in force at every measure.
+
+`wolf-das-staendchen.mxl` is explained without a lost attack: alphaTab counts
+tie continuations at bars 66/67 and reports the repeated G4 at the barline
+although the source writes a forward; the engine keeps 739 source attacks plus
+one diagnosed orphan tie stop, for 740. Per-track attack counts are stored in
+`test/corpus/expected.json`, and alphaTab is no longer a dependency or a test
+import.
+
+The corrected clef also exposed a lower-voice rest touching the other voice's
+flag; a rest now moves only when its real box overlaps that flag, not whenever
+the onset is shared. The header-to-accidental minimum is now 0.75 staff spaces
+(house style; SMuFL states no such number), and the accidental x is clamped
+after voice offsets.
+The corpus test measures Bravura ink boxes and fails below 0.75. MuseScore
+layout hints remain a report, not a claim: stems/beams are recomputed and
+`<offset>`/`<placement>`/`<autoplace>` are still open. The detailed record is
+[`Notation-Oracle-Clef-2026-12-06.md`](Notation-Oracle-Clef-2026-12-06.md).

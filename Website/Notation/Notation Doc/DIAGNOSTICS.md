@@ -87,6 +87,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `MISSING_MUSESCORE_SCORE` | error | `src/read/musescore.ts` | 1 |
 | `MISSING_PART_NAME` | error | `src/validate.ts` | 1 |
 | `MISSING_PITCH` | warning | `src/read/musicxml.ts` | 1 |
+| `MSCX_CLEF_AMBIGUOUS` | warning | `src/read/musescore.ts` | 2 |
 | `MSCZ_WITHOUT_SCORE` | error | `src/read/musescore.ts` | 1 |
 | `MUSESCORE_CHORD_WITHOUT_PITCH` | warning | `src/read/musescore.ts` | 1 |
 | `MUSESCORE_NO_READABLE_STAVES` | error | `src/read/musescore.ts` | 1 |
