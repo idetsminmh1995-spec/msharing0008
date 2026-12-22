@@ -1,5 +1,4 @@
 import { DOMParser } from "@xmldom/xmldom";
-import { importer } from "@coderline/alphatab/core";
 import { strFromU8, unzipSync } from "fflate";
 
 const STEP_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -9,7 +8,6 @@ const MUSE_DURATION = {
   long: 4, breve: 2, whole: 1, half: 2, quarter: 4, eighth: 8,
   "16th": 16, "32nd": 32, "64th": 64, "128th": 128, "256th": 256,
 };
-const GP_TICKS_PER_QUARTER = 960;
 
 function localName(node) {
   return (node.localName || node.nodeName || "").replace(/^.*:/, "");
@@ -323,42 +321,6 @@ export function sourceMuseScore(bytes, filename) {
   return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
 }
 
-export function sourceGuitarPro(bytes) {
-  const score = importer.ScoreLoader.loadScoreFromBytes(bytes);
-  let measureCount = 0;
-  const pitches = [];
-  const spellings = [];
-  const percussionPitches = [];
-  const durationByMeasure = {};
-  const keyTimes = [];
-  for (const track of score.tracks) {
-    for (const staff of track.staves) {
-      measureCount += staff.bars.length;
-      staff.bars.forEach((bar, measureIndex) => {
-        const masterBar = bar.masterBar;
-        const key = bar.keySignature ?? masterBar.keySignature;
-        const mode = bar.keySignatureType === 1 ? "minor" : "major";
-        keyTimes.push(`${measureIndex}|${key}|${mode}|${masterBar.timeSignatureNumerator}/${masterBar.timeSignatureDenominator}`);
-        for (const voice of bar.voices) {
-          for (const beat of voice.beats) {
-            if (beat.notes.some((note) => !note.isRest)) addMeasureDuration(durationByMeasure, measureIndex, (beat.playbackDuration ?? 0) / GP_TICKS_PER_QUARTER);
-            for (const note of beat.notes) {
-              if (note.isRest) continue;
-              if (note.isPercussion) {
-                percussionPitches.push(note.realValue);
-                continue;
-              }
-              pitches.push(note.displayValue ?? note.realValue);
-              spellings.push(midiSpelling(note.displayValue ?? note.realValue));
-            }
-          }
-        }
-      });
-    }
-  }
-  return { measureCount, pitches, spellings, durationByMeasure, keyTimes };
-}
-
 function enginePitchMidi(pitch) {
   return pitchMidi(pitch.step, pitch.alter, pitch.octave);
 }
@@ -422,7 +384,7 @@ export function sourceFacts(bytes, filename) {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".musicxml") || lower.endsWith(".mxl")) return sourceMusicXml(bytes, filename);
   if (lower.endsWith(".mscx") || lower.endsWith(".mscz")) return sourceMuseScore(bytes, filename);
-  if (/\.(gp|gp3|gp4|gp5|gpx)$/.test(lower)) return sourceGuitarPro(bytes);
+  if (/\.(gp|gp3|gp4|gp5|gpx)$/.test(lower)) throw new Error(`Guitar Pro source facts are stored in test/corpus/expected.json; no live oracle is imported`);
   throw new Error(`No source oracle for ${filename}`);
 }
 

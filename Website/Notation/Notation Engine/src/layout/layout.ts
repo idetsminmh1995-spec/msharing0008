@@ -23,7 +23,9 @@ const SETUP_TEXT_SIZE = 1.1;
 const SETUP_TEXT_LINE_HEIGHT = 1.35;
 const SETUP_TEXT_CLEARANCE = 0.8;
 const TAB_TIME_ROW_GAP = 0.25;
-const HEADER_ACCIDENTAL_GAP = 0.5;
+// House style: SMuFL states no header clearance; 0.75 keeps a natural off a 4/4 digit.
+const HEADER_ACCIDENTAL_GAP = 0.75;
+const HEADER_NOTE_GAP = 0.5;
 const ACCIDENTAL_COLUMN_CLEARANCE = 2.8;
 const GUITAR_TECHNIQUE_SPANS = new Set(["hammer-on", "pull-off", "slide", "tap", "palm-mute", "let-ring", "vibrato"]);
 
@@ -1713,7 +1715,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const changeX = eventLeft + spacingFraction(entryChange.change.position) * contentWidth + entryChange.offsetBefore;
               accidentalBoundary = Math.max(accidentalBoundary, changeX + metrics(entryChange.glyphName).bBox.bBoxNE[0]);
             }
-            const headerFloor = accidentalBoundary + HEADER_ACCIDENTAL_GAP * lineSpacing + accidentalInk * lineSpacing;
+            const headerGap = accidentalInk > 0 ? HEADER_ACCIDENTAL_GAP : HEADER_NOTE_GAP;
+            const headerFloor = accidentalBoundary + headerGap * lineSpacing + accidentalInk * lineSpacing;
             let x = Math.max(baseX - (event.grace === true ? graceOffset * 1.1 : 0), headerFloor) + voiceOffset;
             if (event.grace === true) {
               lastGraceX = x;
@@ -1732,6 +1735,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               }
               if (Number.isFinite(earlierRight)) x = Math.max(x, earlierRight + 0.3);
             }
+            if (accidentalInk > 0) x = Math.max(x, headerFloor);
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
@@ -1742,6 +1746,27 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
                 : event.displayPitch === undefined ? staffMiddle : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
               const restMetrics = metrics(glyphName);
+              if (voiceRank > 0 && entry.percussion !== true) {
+                for (const other of eventLayouts.values()) {
+                  if (other.measureId !== measure.id || other.voiceNumber === voice.number) continue;
+                  const otherPosition = eventModels.get(other.eventId)?.event.position;
+                  if (otherPosition === undefined || compareFractions(otherPosition, event.position) !== 0) continue;
+                  for (const flag of other.flags ?? []) {
+                    const flagBox = metrics(flag.glyphName).bBox;
+                    const flagLeft = flag.x + flagBox.bBoxSW[0] * (flag.scale ?? 1);
+                    const flagRight = flag.x + flagBox.bBoxNE[0] * (flag.scale ?? 1);
+                    const flagTop = flag.y - flagBox.bBoxNE[1] * (flag.scale ?? 1);
+                    const flagBottom = flag.y - flagBox.bBoxSW[1] * (flag.scale ?? 1);
+                    const restLeft = x + restMetrics.bBox.bBoxSW[0];
+                    const restRight = x + restMetrics.bBox.bBoxNE[0];
+                    const restTop = restY - restMetrics.bBox.bBoxNE[1];
+                    const restBottom = restY - restMetrics.bBox.bBoxSW[1];
+                    if (restLeft < flagRight - 0.01 && flagLeft < restRight - 0.01 && restTop < flagBottom - 0.01 && flagTop < restBottom - 0.01) {
+                      x = Math.max(x, flagRight + 0.3);
+                    }
+                  }
+                }
+              }
               const restDots: DotLayout[] = Array.from({ length: event.writtenDuration.dots ?? 0 }, (_, dot) => ({
                 glyphName: "augmentationDot",
                 x: x + (restMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing,

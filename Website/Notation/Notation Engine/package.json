@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "M Sharing Notation Engine \u2014 rebuilt from the new plan",
+  "description": "M Sharing Notation Engine — rebuilt from the new plan",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -37,7 +37,6 @@
     "glyph:check": "node --test test/glyph-sheets.test.mjs"
   },
   "devDependencies": {
-    "@coderline/alphatab": "1.9.0",
     "@types/node": "22.10.2",
     "@xmldom/xmldom": "0.9.12",
     "esbuild": "0.28.2",

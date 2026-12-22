@@ -7,7 +7,7 @@ import { corpusFiles } from "./corpus-metrics.mjs";
 
 const bravura = JSON.parse(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.json", import.meta.url)), "utf8"));
 const root = fileURLToPath(new URL("./corpus", import.meta.url));
-const MIN_GAP = 0.5;
+const MIN_GAP = 0.75;
 
 function inkBox(glyphName, x, y, scale = 1) {
   const bBox = bravura.glyphBBoxes[glyphName];

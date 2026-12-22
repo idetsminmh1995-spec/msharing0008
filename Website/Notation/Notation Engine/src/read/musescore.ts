@@ -6,8 +6,9 @@ import { makeAttributes, makeBarline, makeChord, makeClef, makeInstrument, makeK
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
 import { validateScore } from "../validate.js";
-import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
+import { attribute, child, children, descendants, localName, parseXml, textOf, type XmlElement } from "./xml.js";
 import type { ReadOptions, ReadResult } from "./types.js";
+import { staffStep } from "../layout/pitch.js";
 
 const DURATION: Readonly<Record<string, DurationBase>> = {
   measure: 1, whole: 1, half: 2, quarter: 4, eighth: 8, "16th": 16, "32nd": 32, "64th": 64, "128th": 128,
@@ -448,6 +449,52 @@ function voltaBarlines(node: XmlElement): readonly Barline[] {
   return [makeBarline({ location: type === "start" ? "left" : "right", endings: [{ number, type }] })];
 }
 
+function sameClef(left: Clef, right: Clef): boolean {
+  return left.sign === right.sign && (left.line ?? 0) === (right.line ?? 0) && (left.octaveChange ?? 0) === (right.octaveChange ?? 0);
+}
+
+function ledgerLinesFor(pitch: Pitch, clef: Clef): number {
+  const step = staffStep(pitch, clef);
+  if (step > 4) return Math.floor(step - 4);
+  if (step < 0) return Math.floor(-step);
+  return 0;
+}
+
+/** MuseScore writes no bar-1 clef when the staff opens on its default. The notes before the first
+ *  explicit clef are the only source evidence for that default, so the reader scores each candidate
+ *  by the ledger lines it would force and keeps the declared clef when it ties. */
+function inferInitialClef(staff: XmlElement, declared: Clef | undefined, diagnostics: Diagnostic[], staffNumber: number): Clef {
+  const measures = children(staff, "Measure");
+  const firstClefMeasure = measures.findIndex((measure) => descendants(measure, "Clef").length > 0);
+  if (firstClefMeasure === 0) return declared ?? makeClef("G", 2);
+  const limit = firstClefMeasure < 0 ? measures.length : firstClefMeasure;
+  const pitches: Pitch[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    for (const note of descendants(measures[index], "Note")) {
+      const midi = Number(textOf(child(note, "pitch")));
+      if (Number.isInteger(midi) && midi >= 0 && midi <= 127) pitches.push(midiToPitch(midi));
+    }
+  }
+  const candidates: Clef[] = [];
+  for (const clef of [declared, makeClef("G", 2), makeClef("F", 4)]) {
+    if (clef !== undefined && !candidates.some((candidate) => sameClef(candidate, clef))) candidates.push(clef);
+  }
+  if (pitches.length === 0) {
+    if (declared === undefined) {
+      diagnostics.push({ code: "MSCX_CLEF_AMBIGUOUS", severity: "warning", message: `MuseScore staff ${staffNumber} has no clef and no notes before its first clef change; treble is used` });
+    }
+    return declared ?? makeClef("G", 2);
+  }
+  const scored = candidates.map((clef) => ({ clef, cost: pitches.reduce((total, pitch) => total + ledgerLinesFor(pitch, clef), 0) }));
+  const best = Math.min(...scored.map((entry) => entry.cost));
+  const winners = scored.filter((entry) => entry.cost === best);
+  if (declared !== undefined && winners.some((entry) => sameClef(entry.clef, declared))) return declared;
+  if (winners.length > 1) {
+    diagnostics.push({ code: "MSCX_CLEF_AMBIGUOUS", severity: "warning", message: `MuseScore staff ${staffNumber} has no clef and its notes do not decide the initial clef; ${winners[0]!.clef.sign}${winners[0]!.clef.line ?? ""} is used` });
+  }
+  return winners[0]!.clef;
+}
+
 function parseStaff(staff: XmlElement, staffNumber: number, division: number, diagnostics: Diagnostic[], defaultClef?: Clef): Measure[] {
   const measures: Measure[] = [];
   const tieIds = new Set<string>();
@@ -846,7 +893,8 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
       diagnostics.push({ code: "INVALID_MUSESCORE_STAFF_ID", severity: "warning", message: `MuseScore Staff id ${attribute(staff, "id") ?? "(missing)"} is invalid or repeated` });
       continue;
     }
-    stavesById.set(number, makeStaff({ id: `mscx-staff-${number}`, number, measures: parseStaff(staff, number, division, diagnostics, defaultClefs.get(number)) }));
+    const initialClef = inferInitialClef(staff, defaultClefs.get(number), diagnostics, number);
+    stavesById.set(number, makeStaff({ id: `mscx-staff-${number}`, number, measures: parseStaff(staff, number, division, diagnostics, initialClef) }));
   }
   if (stavesById.size === 0) {
     diagnostics.push({ code: "MUSESCORE_NO_READABLE_STAVES", severity: "error", message: "MuseScore has no readable Staff element" });

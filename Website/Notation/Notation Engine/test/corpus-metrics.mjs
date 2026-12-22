@@ -48,6 +48,7 @@ export function inspectCorpusFile(bytes, filename, glyphs) {
     notes: timeline.notes.length,
     durationTicks: timeline.durationTicks,
     tracks: timeline.tracks.length,
+    attacksByTrack: timeline.tracks.map((track) => ({ partId: track.partId, staffNumber: track.staffNumber, attacks: track.notes.length })),
     svgSha256: hash(rendered.svg),
     pageSha256: pages.map(hash),
     diagnostics: {
