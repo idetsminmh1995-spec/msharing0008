@@ -7,6 +7,18 @@ import { buildPlaybackTimeline, readMusicFile } from "../dist/index.js";
 const expected = JSON.parse(readFileSync(new URL("./corpus/expected.json", import.meta.url), "utf8"));
 const root = fileURLToPath(new URL("./corpus/guitarpro", import.meta.url));
 
+test("Guitar Pro's reserved second voice is not engraved when it holds only rests", () => {
+  const bytes = new Uint8Array(readFileSync(`${root}/tuplets.gp5`));
+  const read = readMusicFile(bytes, { filename: "tuplets.gp5" });
+  assert.ok(read.score);
+  const measures = read.score.parts.flatMap((part) => part.staves).flatMap((staff) => staff.measures);
+  assert.ok(measures.length > 0);
+  for (const measure of measures) {
+    assert.equal(measure.voices.length, 1, `measure ${measure.number} keeps only its sounding voice`);
+    assert.equal(measure.voices[0].events.some((event) => event.kind === "rest"), false, `measure ${measure.number} has no placeholder rest`);
+  }
+});
+
 for (const name of readdirSync(root).sort()) {
   test(`Guitar Pro stored counts agree for ${name}`, () => {
     const bytes = new Uint8Array(readFileSync(`${root}/${name}`));

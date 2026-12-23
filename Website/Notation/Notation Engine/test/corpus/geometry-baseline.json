@@ -25959,7 +25959,7 @@
       "systems": 1,
       "staves": 1,
       "measures": 2,
-      "events": 10,
+      "events": 8,
       "bbox": {
         "left": 0,
         "top": 0,
@@ -26089,7 +26089,7 @@
       "systems": 6,
       "staves": 6,
       "measures": 16,
-      "events": 77,
+      "events": 61,
       "bbox": {
         "left": 0,
         "top": 0,
@@ -30503,7 +30503,7 @@
       "systems": 1,
       "staves": 1,
       "measures": 2,
-      "events": 10,
+      "events": 8,
       "bbox": {
         "left": 0,
         "top": 0,

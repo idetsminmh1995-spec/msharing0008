@@ -1233,13 +1233,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const keyAlterForPitch = (pitch: Pitch): number => key?.fifths === undefined ? 0 : keyAlterForStep(pitch.step, key.fifths);
         const accidentalState = new Map<string, number>();
         const accidentalNeeds = new Map<string, boolean>();
-        const accidentalOrder: { position: Fraction; pitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = [];
+        const accidentalOrder: { position: Fraction; pitch: Pitch; sourceId: string; display?: AccidentalDisplay; tied?: boolean }[] = [];
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind === "rest") continue;
             const tones = event.kind === "note"
-              ? [{ pitch: event.pitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
-              : event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }));
+              ? [{ pitch: event.pitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }), ...(event.tie?.stop === true ? { tied: true } : {}) }]
+              : event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }), ...(tone.tie?.stop === true ? { tied: true } : {}) }));
             for (const tone of tones) accidentalOrder.push({ position: event.position, ...tone });
           }
         }
@@ -1248,7 +1248,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const accidentalKey = `${tone.pitch.step}${tone.pitch.octave}`;
           const previousAlter = accidentalState.get(accidentalKey) ?? keyAlterForPitch(tone.pitch);
           accidentalState.set(accidentalKey, tone.pitch.alter);
-          accidentalNeeds.set(tone.sourceId, tone.display !== undefined || tone.pitch.alter !== previousAlter);
+          accidentalNeeds.set(tone.sourceId, tone.display !== undefined || (tone.tied !== true && tone.pitch.alter !== previousAlter));
         }
 
         const clefYFor = (value: Clef | undefined): number => {

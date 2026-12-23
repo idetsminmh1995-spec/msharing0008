@@ -55,9 +55,14 @@ it cannot was wrong.
 
 ## Visual comparison
 
-Not run. The scratch directory had the alphaTab Node importer but no headless
-canvas/rendering setup, so no stem, beam, accidental or rest pictures were
-produced. Those keys remain unverified by the oracle.
+The visual half was run on 2026-12-06 with a scratch alphaTab renderer that
+captures every partial SVG. It confirmed two engine defects — a tie stop
+repeating its accidental, and a Guitar Pro placeholder rest voice being
+engraved — both now fixed with regression tests. MusicXML stems and Guitar Pro
+stems/accidentals remain unverified because alphaTab does not preserve the
+source stem and does not expose an unambiguous beat-to-stem mapping for TAB.
+See [`Notation-Oracle-Visual-2026-12-06.md`](Notation-Oracle-Visual-2026-12-06.md)
+for the files, method, measurements and limits.
 
 ## Still not verified
 
@@ -73,4 +78,7 @@ produced. Those keys remain unverified by the oracle.
   contiguous let-ring run, and drops a label that would still overlap another
   let-ring label. Every corpus score then keeps its let-ring labels without
   colliding with frets, stems or ties.
-- Visual engraving (C1).
+- MusicXML stem direction, Guitar Pro stem/accidental direction, generic
+  accidental counts and beam grouping; the 2026-12-06 visual pass explains
+  why each is not a trustworthy alphaTab key. MuseScore files have no visual
+  oracle at all.

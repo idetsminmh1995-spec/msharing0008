@@ -649,6 +649,11 @@ function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnosti
         }
         return makeVoice({ id: `gp-voice-${trackIndex + 1}-${barIndex + 1}-${voiceIndex + 1}`, number: voiceIndex + 1, events });
       });
+      // A Guitar Pro file reserves a second voice in every bar. When that voice holds only
+      // rests it is a placeholder, not engraving; keep the first voice so a genuinely empty
+      // measure still shows its rest.
+      const soundingVoices = voices.filter((voice) => voice.events.some((event) => event.kind !== "rest"));
+      const engravedVoices = soundingVoices.length > 0 ? soundingVoices : voices.slice(0, 1);
       const barlines = [];
       if (masterBar.repeatStart === true) barlines.push(makeBarline({ location: "left", repeat: { direction: "forward" } }));
       if (masterBar.repeatCount !== undefined) barlines.push(makeBarline({ location: "right", repeat: { direction: "backward", ...(masterBar.repeatCount > 0 ? { times: masterBar.repeatCount } : {}) } }));
@@ -675,7 +680,7 @@ function gpFileToResult(file: GpFile, format: GpFormat | "gpx" | "gp", diagnosti
           ...(masterBar.time === undefined ? {} : { time: masterBar.time }),
           ...(masterBar.tempo === undefined ? {} : { tempo: makeTempo(masterBar.tempo, 4) }),
         }),
-        voices,
+        voices: engravedVoices,
         ...(barlines.length === 0 ? {} : { barlines }),
         ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
       });

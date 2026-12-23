@@ -51,6 +51,21 @@ for (const alter of [-2, -1, 1, 2]) {
   });
 }
 
+test("a tie stop never repeats the accidental of the note it continues", () => {
+  const keyed = makeAttributes({ clef: makeClef("G", 2), key: makeKey(2), time: makeTime(4, 4) });
+  const first = makeMeasure({
+    id: "m1", number: "1", length: fraction(4, 4), attributes: keyed,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 1), writtenDuration: makeWrittenDuration(1), pitch: makePitch("C", 2, 4), tie: { start: true } })] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", length: fraction(4, 4),
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 1), writtenDuration: makeWrittenDuration(1), pitch: makePitch("C", 2, 4), tie: { stop: true } })] })],
+  });
+  const layout = layoutScore(makeScore({ id: "tie-accidental", parts: [makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, measures: [first, second] })] })] }));
+  assert.ok(layout.events.find((event) => event.sourceId === "n1").accidentals?.length > 0, "the tie origin keeps its accidental");
+  assert.equal(layout.events.find((event) => event.sourceId === "n2").accidentals?.length ?? 0, 0, "the tie stop must not repeat the accidental");
+});
+
 test("a dense run of double flats has no accidental overlap", () => {
   const events = Array.from({ length: 16 }, (_, index) => makeNote({ id: `n${index}`, position: fraction(index, 16), writtenDuration: makeWrittenDuration(16), pitch: makePitch("C", -2, 4 + Math.floor(index / 7)) }));
   const measure = makeMeasure({

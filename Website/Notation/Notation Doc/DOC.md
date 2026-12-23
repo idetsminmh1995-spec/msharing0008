@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **836/836**
+**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **885/885**
 Engine tests (the browser bundle was not rebuilt in this pass).
 
 ## Responsibilities and boundary
@@ -62,7 +62,7 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify        # typecheck + build + browser bundle + 836 tests
+npm run verify        # typecheck + build + browser bundle + 885 tests
 npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 
@@ -91,6 +91,15 @@ the semantic/glyph/format/diagnostics audits described in
 
 ## Verified fixes
 
+- **Visual oracle pass (2026-12-06).** A scratch alphaTab renderer was used to
+  compare per-bar rests, ties, slurs, tuplets, stems and accidentals. Two engine
+  defects were confirmed and fixed: a tie stop no longer auto-generates the
+  accidental of the note it continues (an explicit cautionary accidental is
+  still drawn), and Guitar Pro's reserved rest-only second voice is no longer
+  engraved as a visible rest. Regression tests are
+  `test/accidental-collision.test.mjs` and `test/guitarpro-counts.test.mjs`;
+  corpus SVGs and the geometry baseline were regenerated. See
+  [`Notation-Oracle-Visual-2026-12-06.md`](Notation-Oracle-Visual-2026-12-06.md).
 - **Percussion stems and glyph distinctness (2026-12-06).** The hand/feet rule
   now decides every GM 35-87 stem: hands and aux stem up, the kick pair and
   pedal hi-hat stem down; the low-surdo pair keeps a down stem with a stated
