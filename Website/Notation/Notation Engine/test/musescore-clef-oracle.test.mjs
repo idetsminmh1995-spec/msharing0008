@@ -124,6 +124,21 @@ function startsWithClef(measure) {
   return false;
 }
 
+function openingLedgerRisk(measures, clef, limit) {
+  let bars = 0;
+  let worst = 0;
+  for (let index = 0; index < limit; index += 1) {
+    let measureWorst = 0;
+    for (const note of descendants(measures[index], "Note")) {
+      const midi = Number(textOf(child(note, "pitch")));
+      if (Number.isInteger(midi) && midi >= 0 && midi <= 127) measureWorst = Math.max(measureWorst, ledgerLines(midiPitch(midi), clef));
+    }
+    worst = Math.max(worst, measureWorst);
+    if (measureWorst > 3) bars += 1;
+  }
+  return { bars, worst };
+}
+
 function expectedClefs(staff, declared) {
   const measures = children(staff, "Measure");
   let current = inferInitial(measures, declared);
@@ -155,6 +170,18 @@ test("every MuseScore staff keeps the source's clef sequence and a plausible ope
       expected.forEach((clef, index) => {
         assert.deepEqual(actual.measures[index].attributes.clef, clef, `${name} staff ${number} measure ${index + 1} clef`);
       });
+      const measures = children(staff, "Measure");
+      const firstClef = measures.findIndex((measure) => descendants(measure, "Clef").length > 0);
+      const opening = Math.min(firstClef < 0 ? measures.length : firstClef, 8);
+      const actualInitial = actual.measures[0]?.attributes.clef;
+      if (actualInitial === undefined) continue;
+      const risk = openingLedgerRisk(measures, actualInitial, opening);
+      if (risk.bars <= 1) continue;
+      const better = [declared.get(number), { sign: "G", line: 2 }, { sign: "F", line: 4 }]
+        .filter((candidate) => candidate !== undefined && !sameClef(candidate, actualInitial))
+        .map((candidate) => ({ candidate, risk: openingLedgerRisk(measures, candidate, opening) }))
+        .filter((entry) => entry.risk.bars <= 1);
+      assert.deepEqual(better, [], `${name} staff ${number}: ${actualInitial.sign}${actualInitial.line ?? ""} needs >3 ledger lines for ${risk.bars} opening bars, but ${better.map((entry) => `${entry.candidate.sign}${entry.candidate.line ?? ""}`).join("/")} would not`);
     }
   }
 });
