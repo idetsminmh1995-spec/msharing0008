@@ -339,3 +339,54 @@ test("A2: half-open and closed states use their own SMuFL markers", () => {
     assert.ok((mark.glyphScale ?? 1) < 0.5, `${notehead} marker is too large`);
   }
 });
+
+test("C2: four beats of hi-hat+snare in voice 1 over a kick in voice 2 never share one stem", () => {
+  const hands = [];
+  const feet = [];
+  for (let beat = 0; beat < 4; beat += 1) {
+    hands.push(makeChord({
+      id: `hand-${beat}`, position: fraction(beat, 4), writtenDuration: makeWrittenDuration(4),
+      pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+      toneNoteheads: [beat === 2 ? "x-open" : "x", "normal"], stem: "up",
+    }));
+    feet.push(makeNote({
+      id: `foot-${beat}`, position: fraction(beat, 4), writtenDuration: makeWrittenDuration(4),
+      pitch: makePitch("F", 0, 4), notehead: "normal", stem: "down",
+    }));
+  }
+  const score = makeScore({
+    id: "c2", title: "C2",
+    instruments: [makeInstrument({ id: "kit", name: "Drum Kit", percussion: true })],
+    parts: [makePart({
+      id: "part", name: "Drum Kit", instrumentId: "kit",
+      staves: [makeStaff({
+        id: "staff", number: 1,
+        measures: [makeMeasure({
+          id: "measure", number: "1",
+          attributes: makeAttributes({ clef: makeClef("percussion"), time: makeTime(4, 4) }),
+          voices: [
+            makeVoice({ id: "hands", number: 1, events: hands }),
+            makeVoice({ id: "feet", number: 2, events: feet }),
+          ],
+        })],
+      })],
+    })],
+  });
+  const layout = layoutScore(score);
+  for (let beat = 0; beat < 4; beat += 1) {
+    const hand = layout.events.find((event) => event.sourceId === `hand-${beat}`);
+    const foot = layout.events.find((event) => event.sourceId === `foot-${beat}`);
+    assert.ok(hand?.stem !== undefined, `beat ${beat + 1} hand stem missing`);
+    assert.ok(foot?.stem !== undefined, `beat ${beat + 1} foot stem missing`);
+    assert.equal(hand.stem.direction, "up");
+    assert.equal(foot.stem.direction, "down");
+    assert.ok(Math.abs(hand.stem.x - foot.stem.x) > 0.25, `beat ${beat + 1} stems share x=${hand.stem.x}`);
+    const handRange = [Math.min(hand.stem.y1, hand.stem.y2), Math.max(hand.stem.y1, hand.stem.y2)];
+    const footRange = [Math.min(foot.stem.y1, foot.stem.y2), Math.max(foot.stem.y1, foot.stem.y2)];
+    assert.ok(!(footRange[0] < handRange[0] && footRange[1] > handRange[1]), `beat ${beat + 1} foot stem spans the hand stem`);
+    assert.ok(!(handRange[0] < footRange[0] && handRange[1] > footRange[1]), `beat ${beat + 1} hand stem spans the foot stem`);
+  }
+  const open = layout.marks.filter((mark) => mark.value === "open-hi-hat");
+  assert.equal(open.length, 1, "the open hi-hat on beat 3 must have exactly one marker");
+  assert.ok(open[0].x >= layout.events.find((event) => event.sourceId === "hand-2").x - 1);
+});

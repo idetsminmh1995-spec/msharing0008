@@ -13,7 +13,7 @@ const FAMILIES = [
   "clefs", "time-signatures", "key-signatures", "rests", "noteheads", "accidentals",
   "flags", "stems-and-dots", "articulations", "ornaments", "fermatas-breaths", "dynamics",
   "repeats-navigation", "ottava-lines", "arpeggio-pedal", "tuplets", "ties-and-slurs",
-  "beams", "hairpins", "lyrics", "chord-symbols", "percussion", "tab-techniques",
+  "beams", "hairpins", "lyrics", "chord-symbols", "percussion", "tab-techniques", "guitar-techniques",
 ];
 
 function close(actual, expected, label) {

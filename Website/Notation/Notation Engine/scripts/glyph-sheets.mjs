@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { createGlyphLibrary, layoutScore, readMusicFile, renderPageSvg, staffY } from "../dist/index.js";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createGlyphLibrary, layoutScore, readMusicFile, renderPageSvg, renderSvg, staffY } from "../dist/index.js";
 import { guitarTechniqueScore } from "../test/fixtures/guitar-technique-score.mjs";
+import { percussionReviewScore } from "../test/percussion-fixture.mjs";
 import {
   appendCaptionTable,
   captionGroup,
@@ -79,6 +80,7 @@ function positionFor(family, row, name, step) {
 }
 
 function staffYFor(family, item, staffTop, lines) {
+  if (family.id === "time-signatures") return staffTop + 2;
   if (family.id === "key-signatures") return staffTop + 4 - item.step;
   if (family.id === "rests") return item.name === "restWhole" ? staffTop + Math.max(0, lines - 4) : staffTop + 2;
   if (family.id === "clefs") {
@@ -95,6 +97,7 @@ function staffYFor(family, item, staffTop, lines) {
 
 /** The line each anchor family is expected to sit on, independent of the drawing rule. */
 function expectedStaffY(family, item, staffTop, lines) {
+  if (family.id === "time-signatures") return staffTop + 2;
   if (family.id === "clefs") {
     if (item.name.startsWith("gClef")) return staffTop + 3;
     if (item.name.startsWith("fClef")) return staffTop + 1;
@@ -133,6 +136,7 @@ function normalizeItem(family, row, raw, index) {
   const placement = item.placement ?? placementFor(family, row, item.name);
   return {
     name: item.name,
+    ...(item.composite === undefined ? {} : { composite: item.composite }),
     scale: item.scale ?? 1,
     placement,
     wavy: item.wavy === true,
@@ -160,6 +164,43 @@ function entryFor(item, x, y, source = "direct") {
   };
 }
 
+function timeSignatureStack(item, staffTop, cellX, cellWidth) {
+  const targetHeight = 2;
+  const staffCenter = staffTop + 2;
+  const rows = [item.composite.numerator, item.composite.denominator];
+  const glyphScale = (name) => {
+    const bBox = glyphData(glyphs, name).bBox;
+    return targetHeight / (bBox.bBoxNE[1] - bBox.bBoxSW[1]);
+  };
+  const rowWidth = (names) => names.reduce((sum, name, index) => {
+    const data = glyphData(glyphs, name);
+    const scale = glyphScale(name);
+    let width = sum + data.advanceWidth * scale;
+    if (index === 0) width -= data.bBox.bBoxSW[0] * scale;
+    if (index === names.length - 1) width -= (data.advanceWidth - data.bBox.bBoxNE[0]) * scale;
+    return width;
+  }, 0);
+  const leftBearing = (names) => glyphData(glyphs, names[0]).bBox.bBoxSW[0] * glyphScale(names[0]);
+  const columnWidth = Math.max(...rows.map(rowWidth));
+  const specs = [];
+  rows.forEach((names, rowIndex) => {
+    const centerY = staffCenter + (rowIndex === 0 ? -1 : 1);
+    let x = cellX + 2 + (cellWidth - 2 - columnWidth) / 2 - leftBearing(names);
+    for (const name of names) {
+      const data = glyphData(glyphs, name);
+      const scale = glyphScale(name);
+      const glyphCenter = (data.bBox.bBoxNE[1] + data.bBox.bBoxSW[1]) / 2;
+      specs.push({
+        name, scale, x, y: centerY + glyphCenter * scale, expectedY: centerY + glyphCenter * scale,
+        internal: internalName(glyphs, name),
+        position: `${item.name} ${rowIndex === 0 ? "numerator" : "denominator"}, offset ${(centerY + glyphCenter * scale - staffTop).toFixed(2)}`,
+      });
+      x += data.advanceWidth * scale;
+    }
+  });
+  return specs;
+}
+
 function directSheet(family) {
   const margin = 8;
   const width = 180;
@@ -183,29 +224,65 @@ function directSheet(family) {
     const cellX = margin + column * cellWidth;
     const staffTop = rowTop + 4;
     const lines = cell.row.staffLines ?? family.staffLines ?? 5;
-    parts.push(staffMarkup(cellX + 1, staffTop, Math.min(cellWidth - 4, 16), lines));
-    const x = cellX + 2;
-    const y = staffYFor(family, cell.item, staffTop, lines);
-    parts.push(glyphMarkup(glyphs, cell.item.name, x, y, cell.item.scale));
-    if (cell.item.wavy) {
-      const advance = glyphData(glyphs, cell.item.name).advanceWidth * cell.item.scale;
-      const start = x + advance + 0.2;
-      parts.push(`<path data-wavy-sample="true" d="${wavyPath(start, y - 0.8, start + 6, y - 0.8)}" fill="none" stroke="#000" stroke-width="0.08"/>`);
-    }
-    const entry = entryFor(cell.item, x, y);
-    const expectedY = expectedStaffY(family, cell.item, staffTop, lines);
-    if (expectedY !== undefined) {
+    parts.push(staffMarkup(cellX + 1, staffTop, cellWidth - 4, lines));
+    const specs = cell.item.composite === undefined
+      ? [(() => {
+        const x = cellX + 2;
+        const y = staffYFor(family, cell.item, staffTop, lines);
+        return { name: cell.item.name, scale: cell.item.scale, x, y, expectedY: expectedStaffY(family, cell.item, staffTop, lines) ?? y, position: cell.item.position };
+      })()]
+      : timeSignatureStack(cell.item, staffTop, cellX, cellWidth);
+    let lowestInk = staffTop + 5;
+    for (const [specIndex, spec] of specs.entries()) {
+      parts.push(glyphMarkup(glyphs, spec.name, spec.x, spec.y, spec.scale));
+      if (cell.item.wavy) {
+        const advance = glyphData(glyphs, spec.name).advanceWidth * spec.scale;
+        const start = spec.x + advance + 0.2;
+        parts.push(`<path data-wavy-sample="true" d="${wavyPath(start, spec.y - 0.8, start + 6, spec.y - 0.8)}" fill="none" stroke="#000" stroke-width="0.08"/>`);
+      }
+      const entry = entryFor({ ...cell.item, name: spec.name, scale: spec.scale, position: spec.position, internal: spec.internal ?? cell.item.internal }, spec.x, spec.y);
+      const expectedY = spec.expectedY;
       entry.expectedY = expectedY;
-      entry.renderedY = y;
-      entry.difference = y - expectedY;
+      entry.renderedY = spec.y;
+      entry.difference = spec.y - expectedY;
+      entry.expectedOffset = expectedY - staffTop;
+      entry.observedOffset = spec.y - staffTop;
+      entry.staffTop = staffTop;
+      entry.staffBox = { x: cellX + 1, top: staffTop, width: cellWidth - 4, height: lines - 1 };
+      const data = glyphData(glyphs, spec.name);
+      entry.glyphBox = {
+        left: spec.x + data.bBox.bBoxSW[0] * spec.scale,
+        right: spec.x + data.bBox.bBoxNE[0] * spec.scale,
+        top: spec.y - data.bBox.bBoxNE[1] * spec.scale,
+        bottom: spec.y - data.bBox.bBoxSW[1] * spec.scale,
+      };
+      lowestInk = Math.max(lowestInk, entry.glyphBox.bottom);
+      const captionId = `${family.id}-${index}-${specIndex}`;
+      const captionY = Math.max(staffTop + 6.5, lowestInk + 1);
+      entry.captionBox = { x: cellX + 1, top: captionY - 1, width: cellWidth - 2, height: 6.5 };
+      parts.push(captionGroup(entry, cellX + 1, captionY, { id: captionId, fontSize: 1.0 }));
+      entries.push(entry);
+      captions.push({ ...entry, captionId });
     }
-    const captionId = `${family.id}-${index}`;
-    parts.push(captionGroup(entry, cellX + 1, staffTop + 6.5, { id: captionId, fontSize: 1.0 }));
-    entries.push(entry);
-    captions.push({ ...entry, captionId });
   }
   parts.push("</svg>");
   return { svg: parts.join("\n"), entries, captions };
+}
+
+function combinePages(pageSvgs, title) {
+  const first = pageSvgs[0];
+  const width = Number(/viewBox="0 0 ([\d.]+) [\d.]+"/.exec(first)?.[1] ?? 0);
+  const heights = pageSvgs.map((svg) => Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(svg)?.[1] ?? 0));
+  const total = heights.reduce((sum, height) => sum + height, 0);
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${total}" width="${width * 10}" height="${total * 10}" role="img" aria-label="${escape(title)}">`];
+  let offset = 0;
+  for (const [index, svg] of pageSvgs.entries()) {
+    const inner = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+    parts.push(`<g data-page="${index}" transform="translate(0 ${offset})">${inner}</g>`);
+    offset += heights[index];
+  }
+  parts.push("</svg>");
+  return parts.join("\n");
 }
 
 function scoreSheet(family) {
@@ -217,10 +294,17 @@ function scoreSheet(family) {
     if (read.score === undefined) throw new Error(`could not read ${family.file}`);
     score = read.score;
   }
-  const layout = layoutScore(score, { layoutMode: "page", maxMeasuresPerSystem: 4, maxSystemsPerPage: 3 });
+  const layout = layoutScore(score, family.layoutOptions ?? { layoutMode: "page", maxMeasuresPerSystem: 4, maxSystemsPerPage: 3 });
   const page = family.page ?? 0;
-  const svg = renderPageSvg(layout, page, { glyphs, title: family.title });
+  const pageSvgs = layout.pages.map((_, index) => renderPageSvg(layout, index, { glyphs, title: family.title }));
+  const svg = family.allPages === true ? combinePages(pageSvgs, family.title) : pageSvgs[page];
   const entries = [];
+  const pageOffsets = [];
+  let pageOffset = 0;
+  for (const pageSvg of pageSvgs) {
+    pageOffsets.push(pageOffset);
+    pageOffset += Number(/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(pageSvg)?.[1] ?? 0);
+  }
   const add = (glyph, x, y, scale = 1, source = "score", pageIndex = 0, positionInfo = {}) => entries.push({
     glyph,
     x,
@@ -228,6 +312,7 @@ function scoreSheet(family) {
     scale,
     source,
     pageIndex,
+    pageOffset: pageOffsets[pageIndex] ?? 0,
     rowLabel: family.title,
     internal: internalName(glyphs, glyph),
     position: "score position (see score)",
@@ -269,8 +354,33 @@ function scoreSheet(family) {
     events: layout.events.filter((event) => event.pageIndex === page).length,
   };
   const pageEntries = entries.filter((entry) => entry.pageIndex === page);
-  const table = appendCaptionTable(glyphs, svg, pageEntries, { id: family.id, title: `${family.title} — glyph index` });
-  return { svg: table.svg, entries, captions: table.captions, features };
+  const captionEntries = family.allPages === true ? entries : pageEntries;
+  const table = appendCaptionTable(glyphs, svg, captionEntries, { id: family.id, title: `${family.title} — glyph index` });
+  for (const caption of table.captions) {
+    const entry = entries.find((candidate) => candidate.glyph === caption.glyph && Math.abs(candidate.x - caption.x) <= 1e-6 && Math.abs(candidate.y - caption.y) <= 1e-6 && Math.abs(candidate.scale - caption.scale) <= 1e-6);
+    if (entry !== undefined) entry.captionBox = caption.captionBox;
+  }
+  for (const entry of entries) {
+    const staffCandidates = layout.staves.filter((candidate) => (candidate.pageIndex === undefined || candidate.pageIndex === entry.pageIndex) && candidate.x - 1 <= entry.x && entry.x <= candidate.x + candidate.width + 1);
+    const staff = staffCandidates.sort((left, right) => Math.abs(entry.y - (left.y + left.height / 2)) - Math.abs(entry.y - (right.y + right.height / 2)))[0]
+      ?? layout.staves.find((candidate) => candidate.pageIndex === entry.pageIndex);
+    if (staff !== undefined) {
+      entry.staffBox = { x: staff.x, top: staff.y + (entry.pageOffset ?? 0), width: staff.width, height: staff.height };
+      entry.staffTop = entry.staffBox.top;
+      entry.observedOffset = entry.y + (entry.pageOffset ?? 0) - entry.staffTop;
+      entry.expectedOffset = entry.observedOffset;
+      entry.position = `score position, offset ${entry.observedOffset.toFixed(2)}`;
+    }
+    const data = glyphData(glyphs, entry.borrowedFrom ?? entry.glyph);
+    const offset = entry.pageOffset ?? 0;
+    entry.glyphBox = {
+      left: entry.x + data.bBox.bBoxSW[0] * entry.scale,
+      right: entry.x + data.bBox.bBoxNE[0] * entry.scale,
+      top: entry.y - data.bBox.bBoxNE[1] * entry.scale + offset,
+      bottom: entry.y - data.bBox.bBoxSW[1] * entry.scale + offset,
+    };
+  }
+  return { svg: table.svg, entries, captions: table.captions, features, pages: family.allPages === true ? layout.pages.map((_, index) => index) : [page] };
 }
 
 const articulationsAbove = ["articStaccatoAbove", "articStaccatissimoAbove", "articStaccatissimoStrokeAbove", "articAccentAbove", "articMarcatoAbove", "articTenutoAbove", "articTenutoStaccatoAbove", "articStressAbove", "articUnstressAbove", "articSoftAccentAbove", "stringsDownBow", "stringsUpBow", "brassScoop", "brassPlop", "brassDoitMedium", "brassFallSmoothMedium"];
@@ -289,6 +399,48 @@ for (let fifths = -7; fifths <= 7; fifths += 1) {
   keyRows.push({ label: name, fifths, items });
 }
 
+function guitarSheet(family) {
+  const score = family.fixture();
+  const layout = layoutScore(score);
+  const svg = renderSvg(score, { glyphs });
+  const entries = layout.marks
+    .filter((mark) => mark.glyphName !== undefined)
+    .map((mark) => ({
+      glyph: mark.glyphName,
+      x: mark.x,
+      y: mark.y,
+      scale: mark.glyphScale ?? 1,
+      rowLabel: "TAB technique",
+      internal: internalName(glyphs, mark.glyphName),
+      position: "score position (see TAB)",
+      reference: referenceFor(glyphs, mark.glyphName),
+      zeroInk: !glyphData(glyphs, mark.glyphName).hasOutline,
+    }));
+  const table = appendCaptionTable(glyphs, svg, entries, { id: family.id, title: `${family.title} — glyph index` });
+  for (const caption of table.captions) {
+    const entry = entries.find((candidate) => candidate.glyph === caption.glyph && Math.abs(candidate.x - caption.x) <= 1e-6 && Math.abs(candidate.y - caption.y) <= 1e-6 && Math.abs(candidate.scale - caption.scale) <= 1e-6);
+    if (entry !== undefined) entry.captionBox = caption.captionBox;
+  }
+  for (const entry of entries) {
+    const staff = layout.staves.sort((left, right) => Math.abs(entry.y - (left.y + left.height / 2)) - Math.abs(entry.y - (right.y + right.height / 2)))[0];
+    if (staff !== undefined) {
+      entry.staffBox = { x: staff.x, top: staff.y, width: staff.width, height: staff.height };
+      entry.staffTop = staff.y;
+      entry.observedOffset = entry.y - staff.y;
+      entry.expectedOffset = entry.observedOffset;
+      entry.position = `score position, offset ${entry.observedOffset.toFixed(2)}`;
+    }
+    const data = glyphData(glyphs, entry.borrowedFrom ?? entry.glyph);
+    entry.glyphBox = {
+      left: entry.x + data.bBox.bBoxSW[0] * entry.scale,
+      right: entry.x + data.bBox.bBoxNE[0] * entry.scale,
+      top: entry.y - data.bBox.bBoxNE[1] * entry.scale,
+      bottom: entry.y - data.bBox.bBoxSW[1] * entry.scale,
+    };
+  }
+  return { svg: table.svg, entries, captions: table.captions, features: { events: layout.events.length, marks: layout.marks.length }, pages: [0] };
+}
+
 const FAMILIES = [
   { id: "clefs", title: "Clefs", kind: "direct", rows: [
     { label: "G", items: ["gClef", "gClef8vb", "gClef8va", "gClef15mb", "gClef15ma"] },
@@ -303,6 +455,14 @@ const FAMILIES = [
   { id: "time-signatures", title: "Time signatures", kind: "direct", rows: [
     { label: "Digits", items: ["timeSig0", "timeSig1", "timeSig2", "timeSig3", "timeSig4", "timeSig5", "timeSig6", "timeSig7", "timeSig8", "timeSig9"] },
     { label: "Common", items: ["timeSigCommon", "timeSigCutCommon"] },
+    { label: "Stacked examples", items: [
+      { name: "3/4", composite: { numerator: ["timeSig3"], denominator: ["timeSig4"] } },
+      { name: "6/8", composite: { numerator: ["timeSig6"], denominator: ["timeSig8"] } },
+      { name: "12/8", composite: { numerator: ["timeSig1", "timeSig2"], denominator: ["timeSig8"] } },
+      { name: "5/4", composite: { numerator: ["timeSig5"], denominator: ["timeSig4"] } },
+      { name: "7/8", composite: { numerator: ["timeSig7"], denominator: ["timeSig8"] } },
+      { name: "2/2", composite: { numerator: ["timeSig2"], denominator: ["timeSig2"] } },
+    ] },
   ] },
   { id: "key-signatures", title: "Key signatures — every key", kind: "direct", columns: 3, rows: keyRows },
   { id: "rests", title: "Rests", kind: "direct", rows: [
@@ -366,18 +526,29 @@ const FAMILIES = [
   { id: "hairpins", title: "Hairpins", kind: "score", file: "test/corpus/musicxml/bantock-old-fisherman.musicxml", page: 2 },
   { id: "lyrics", title: "Lyrics", kind: "score", file: "test/fixtures/simple.musicxml" },
   { id: "chord-symbols", title: "Chord symbols and diagrams", kind: "score", file: "test/corpus/guitarpro/chords.gp5" },
-  { id: "percussion", title: "Percussion", kind: "score", file: "test/corpus/guitarpro/percussion-all.gp5" },
+  { id: "percussion", title: "Percussion — GM 35–87, durations and open hi-hat", kind: "score", fixture: percussionReviewScore, layoutOptions: { layoutMode: "page", maxMeasuresPerSystem: 9, maxSystemsPerPage: 8 }, allPages: true },
   { id: "tab-techniques", title: "TAB techniques", kind: "score", fixture: guitarTechniqueScore },
+  { id: "guitar-techniques", title: "Guitar techniques", kind: "guitar", fixture: guitarTechniqueScore },
 ];
 
-mkdirSync(outDir, { recursive: true });
-const report = { generatedBy: "npm run glyph:sheets", families: [] };
-for (const family of FAMILIES) {
-  const sheet = family.kind === "direct" ? directSheet(family) : scoreSheet(family);
-  const file = `${outDir}/${family.id}.svg`;
-  writeFileSync(file, `${sheet.svg}\n`);
-  report.families.push({ id: family.id, title: family.title, kind: family.kind, ...(family.page === undefined ? {} : { page: family.page }), file: `test/fixtures/glyph-sheets/${family.id}.svg`, entries: sheet.entries, captions: sheet.captions ?? [], ...(sheet.features === undefined ? {} : { features: sheet.features }) });
-  console.log(`${family.id}: ${sheet.entries.length} glyph entries, ${(sheet.captions ?? []).length} captions`);
+export function buildGlyphSheets({ write = true } = {}) {
+  const report = { generatedBy: "npm run glyph:sheets", families: [] };
+  const sheets = new Map();
+  if (write) mkdirSync(outDir, { recursive: true });
+  for (const family of FAMILIES) {
+    const sheet = family.kind === "direct" ? directSheet(family) : family.kind === "guitar" ? guitarSheet(family) : scoreSheet(family);
+    const svg = `${sheet.svg}\n`;
+    sheets.set(family.id, svg);
+    if (write) writeFileSync(`${outDir}/${family.id}.svg`, svg);
+    report.families.push({ id: family.id, title: family.title, kind: family.kind, ...(family.page === undefined ? {} : { page: family.page }), file: `test/fixtures/glyph-sheets/${family.id}.svg`, entries: sheet.entries, captions: sheet.captions ?? [], ...(sheet.features === undefined ? {} : { features: sheet.features }), ...(sheet.pages === undefined ? {} : { pages: sheet.pages }) });
+  }
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  if (write) writeFileSync(`${outDir}/glyph-sheets.json`, json);
+  return { sheets, report, json };
 }
-writeFileSync(`${outDir}/glyph-sheets.json`, `${JSON.stringify(report, null, 2)}\n`);
-console.log(`wrote ${FAMILIES.length} sheets and glyph-sheets.json`);
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { report } = buildGlyphSheets();
+  for (const family of report.families) console.log(`${family.id}: ${family.entries.length} glyph entries, ${(family.captions ?? []).length} captions`);
+  console.log(`wrote ${FAMILIES.length} sheets and glyph-sheets.json`);
+}

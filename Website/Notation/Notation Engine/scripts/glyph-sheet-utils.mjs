@@ -129,10 +129,11 @@ export function captionGroup(entry, x, y, options = {}) {
     `SMuFL: ${entry.glyph}`,
     `internal: ${entry.internal}`,
     `expected: ${entry.position}`,
+    ...(entry.expectedOffset === undefined ? [] : [`offset: expected ${entry.expectedOffset.toFixed(2)}; observed ${entry.observedOffset.toFixed(2)}`]),
     `ref: ${referenceText(reference)}`,
   ];
   const body = lines.map((line, index) => `<text x="${x}" y="${y + index * lineHeight}" font-size="${fontSize}" font-family="serif" fill="#000">${escape(line)}</text>`).join("");
-  return `<g data-caption="${escape(options.id ?? entry.glyph)}" data-glyph="${escape(entry.glyph)}" data-x="${entry.x}" data-y="${entry.y}" data-scale="${entry.scale}" data-internal="${escape(entry.internal)}" data-position="${escape(entry.position)}" data-reference-advance="${reference.advanceWidth}" data-reference-bbox-ne="${reference.bBoxNE.join(",")}" data-reference-bbox-sw="${reference.bBoxSW.join(",")}">${body}</g>`;
+  return `<g data-caption="${escape(options.id ?? entry.glyph)}" data-glyph="${escape(entry.glyph)}" data-x="${entry.x}" data-y="${entry.y}" data-scale="${entry.scale}" data-internal="${escape(entry.internal)}" data-position="${escape(entry.position)}" data-reference-advance="${reference.advanceWidth}" data-reference-bbox-ne="${reference.bBoxNE.join(",")}" data-reference-bbox-sw="${reference.bBoxSW.join(",")}"${entry.expectedOffset === undefined ? "" : ` data-expected-offset="${entry.expectedOffset}" data-observed-offset="${entry.observedOffset}" data-staff-top="${entry.staffTop}"`}>${body}</g>`;
 }
 
 export function appendCaptionTable(glyphs, svg, entries, options = {}) {
@@ -159,7 +160,7 @@ export function appendCaptionTable(glyphs, svg, entries, options = {}) {
     const rowY = oldHeight + 10 + index * rowHeight;
     const id = `${options.id ?? "score"}-${index}`;
     parts.push(captionGroup(entry, 8, rowY, { id, fontSize: 1.1 }));
-    captions.push({ ...entry, captionId: id, pageIndex: entry.pageIndex ?? 0 });
+    captions.push({ ...entry, captionId: id, pageIndex: entry.pageIndex ?? 0, captionBox: { x: 8, top: rowY - 1.1, width: width - 16, height: rowHeight - 1 } });
   }
   out = out.replace("</svg>", `${parts.join("\n")}</svg>`);
   return { svg: out, captions };

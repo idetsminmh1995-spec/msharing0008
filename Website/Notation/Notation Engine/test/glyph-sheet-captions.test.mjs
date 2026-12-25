@@ -8,7 +8,7 @@ const report = JSON.parse(readFileSync(new URL("./fixtures/glyph-sheets/glyph-sh
 const bravura = JSON.parse(readFileSync(new URL("../third_party/bravura/Bravura.json", import.meta.url), "utf8"));
 const TOLERANCE = 0.02;
 
-const CAPTION = /<g data-caption="([^"]*)" data-glyph="([^"]*)" data-x="([^"]*)" data-y="([^"]*)" data-scale="([^"]*)" data-internal="([^"]*)" data-position="([^"]*)" data-reference-advance="([^"]*)" data-reference-bbox-ne="([^"]*)" data-reference-bbox-sw="([^"]*)">/g;
+const CAPTION = /<g data-caption="([^"]*)" data-glyph="([^"]*)" data-x="([^"]*)" data-y="([^"]*)" data-scale="([^"]*)" data-internal="([^"]*)" data-position="([^"]*)" data-reference-advance="([^"]*)" data-reference-bbox-ne="([^"]*)" data-reference-bbox-sw="([^"]*)"[^>]*>/g;
 
 function close(actual, expected, label) {
   assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= TOLERANCE, `${label}: ${actual} != ${expected} (±${TOLERANCE})`);
