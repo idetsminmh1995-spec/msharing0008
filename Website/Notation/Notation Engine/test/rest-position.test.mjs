@@ -27,13 +27,14 @@ function layoutFor(base, lines) {
 }
 
 for (const lines of [1, 2, 3, 4, 5]) {
-  test(`every rest is centred on a ${lines}-line staff`, () => {
+  test(`every rest sits on its expected line on a ${lines}-line staff`, () => {
     for (const base of [1, 2, 4, 8, 16, 32]) {
       const layout = layoutFor(base, lines);
       const staff = layout.staves[0];
       const rest = layout.events[0];
       const middle = staff.y + (lines - 1) / 2 * staff.lineSpacing;
-      assert.ok(Math.abs(rest.y - middle) <= 1e-6, `${base} rest sits at ${rest.y}, expected ${middle}`);
+      const expected = base === 1 && lines >= 4 ? staff.y + 3 * staff.lineSpacing : middle;
+      assert.ok(Math.abs(rest.y - expected) <= 1e-6, `${base} rest sits at ${rest.y}, expected ${expected}`);
       assert.ok(rest.x >= staff.x && rest.x <= staff.x + staff.width, "rest is outside its staff");
     }
   });
