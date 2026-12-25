@@ -3,6 +3,10 @@
 - [`DOC.md`](DOC.md) — current reference, verified fixes and open limits.
 - [`API.md`](API.md) — public API and the canonical JSON schema table.
 - [`PUBLIC_SURFACE.md`](PUBLIC_SURFACE.md) — generated list of every exported symbol.
+- [`GENERATED_ARTIFACTS.md`](GENERATED_ARTIFACTS.md) — every committed generated artifact, its generator and its freshness guard.
+- [`PERCUSSION_SHEET_REVIEW.md`](PERCUSSION_SHEET_REVIEW.md) — GM 35–87 sheet review table and the x-head duration rule.
+- [`SOURCE_ORACLE_REPORT.md`](SOURCE_ORACLE_REPORT.md) — source-vs-model comparison for clefs, ties, slurs, tuplets, lyrics and attacks.
+- [`STALE_PUBLIC_BUNDLE.md`](STALE_PUBLIC_BUNDLE.md) — measured staleness of the public browser bundle, left unbuilt by rule.
 - [`../Notation Engine/examples/README.md`](../Notation%20Engine/examples/README.md) — runnable public API example.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — module boundaries and data flow.
 - [`FORMAT_SUPPORT.md`](FORMAT_SUPPORT.md) — declared reader coverage and losses.
