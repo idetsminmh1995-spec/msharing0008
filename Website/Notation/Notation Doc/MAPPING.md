@@ -9,13 +9,17 @@ A row with an **Alias of** key names the same instrument as that key and shares
 its lane. Different instruments never share a lane; where two families meet,
 they use different noteheads (x, diamond, triangle, cross, circle-x, square).
 
-An `x-open` row is the open hi-hat: it draws a hollow x head
-(`noteheadXHalf`) with a small `o` (`brassMuteOpen`) above. The hollow head
-and the `o` keep open and closed hi-hat distinct at score size.
+An `x-open` row is the open hi-hat: it draws the x head for its duration
+(`noteheadXWhole`, `noteheadXHalf` or `noteheadXBlack`) with a small SMuFL
+`pictOpen` ring above. Half-open and closed states use `pictHalfOpen1`,
+`pictHalfOpen2` and `brassMuteClosed`. The ring and the x head keep open and
+closed hi-hat distinct at score size.
 
 When a percussion note or chord tone arrives without a notehead or stem, the
-layout resolves both from the written step and octave in this table. A
-notehead or stem the file states still wins.
+layout resolves both from the sounding GM key first, then from the written
+step and octave in this table. A notehead or stem the file states still wins.
+A derived field emits `PERC_FIELD_DERIVED`; a field with no answer emits
+`PERC_FIELD_MISSING` instead of being guessed.
 
 The kit positions in the first block follow the Percussive Arts Society /
 Weinberg convention and the common drum legend reproduced by Wikipedia:

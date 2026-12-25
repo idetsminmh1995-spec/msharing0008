@@ -14,6 +14,7 @@
 - [`Notation-Geometry-Guitar-Coverage.md`](Notation-Geometry-Guitar-Coverage.md) — slur regression, whole-corpus geometry guards and coverage records for this pass.
 - [Notation-Oracle-Clef-2026-12-06.md](Notation-Oracle-Clef-2026-12-06.md) — MuseScore initial clef, wolf-das-staendchen attack closure, 0.75-space header clearance, alphaTab removal.
 - [`Notation-Oracle-Visual-2026-12-06.md`](Notation-Oracle-Visual-2026-12-06.md) — the visual half of the alphaTab comparison: tie-stop accidentals, Guitar Pro placeholder voices, and the keys the oracle cannot verify.
+- [`Percussion-Open-Hihat-2026-12-06.md`](Percussion-Open-Hihat-2026-12-06.md) — open hi-hat marker, separate voice stems, sounding-key lane resolution and percussion field diagnostics.
 - [`Guitar-Mark-Placement.md`](Guitar-Mark-Placement.md) — one lane grid for guitar marks, anchored bends and spans, TAB time signatures, and the documentation corrections for this pass.
 - [`Guitar-TAB-Layout.md`](Guitar-TAB-Layout.md) — chord diagrams, TAB staff geometry and guitar-specific marks.
 - [`ACCURACY_BENCHMARK.md`](ACCURACY_BENCHMARK.md) — P0 input/expected/observed cases.

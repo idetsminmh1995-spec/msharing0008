@@ -107,12 +107,15 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `MUSICXML_EXPORT_PERFORMANCE_OMITTED` | info | `src/write/musicxml.ts` | 1 |
 | `MUSICXML_EXPORT_TRANSPOSE_MIXED` | warning | `src/write/musicxml.ts` | 1 |
 | `MUSICXML_NO_PARTS` | error | `src/read/musicxml.ts` | 1 |
+| `MUSICXML_PERCUSSION_DROPPED_EVENT` | warning | `src/read/musicxml.ts` | 1 |
 | `MUSICXML_UNSUPPORTED_CLEF` | warning | `src/read/musicxml.ts` | 1 |
 | `MXL_WITHOUT_SCORE` | error | `src/read/musicxml.ts` | 1 |
 | `NAVIGATION_TARGET_MISSING` | warning | `src/playback/timeline.ts` | 1 |
 | `NAVIGATION_TARGET_NOT_FOUND` | warning | `src/playback/timeline.ts` | 1 |
 | `NON_INTEGER_TICK` | warning | `src/playback/timeline.ts` | 1 |
 | `PART_GROUP_WITHOUT_START` | warning | `src/read/musicxml.ts` | 1 |
+| `PERC_FIELD_DERIVED` | info | `src/layout/layout.ts` | 2 |
+| `PERC_FIELD_MISSING` | warning | `src/layout/layout.ts` | 2 |
 | `PLAYBACK_LIMIT_REACHED` | warning | `src/playback/timeline.ts` | 1 |
 | `PLAYBACK_NAVIGATION_LOOP` | warning | `src/playback/timeline.ts` | 1 |
 | `SLUR_HEIGHT_CLAMPED` | warning | `src/layout/layout.ts` | 1 |

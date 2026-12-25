@@ -379,7 +379,9 @@ regenerated. Only `guitarpro/percussion-all.gp5` changed in `expected.json`.
 
 **Open hi-hat.** `x-open` is a semantic notehead, not a second x glyph:
 `noteheadGlyphFor()` returns `noteheadXBlack` for a filled x head, and the
-layout adds an `open-hi-hat` articulation mapped to `brassMuteOpen` above it.
+layout adds an `open-hi-hat` marker mapped to SMuFL `pictOpen` at 0.35 scale
+above it; half-open and closed states use `pictHalfOpen1`,
+`pictHalfOpen2` and `brassMuteClosed`.
 MIDI import keeps `x-open` distinct from `x` in `percussionDisplayKey()`, so
 closed and open hi-hat on the same onset stay separate. The before/after
 sample (42, 46, 42, 46) was rendered and checked: before showed a double-x
@@ -394,13 +396,17 @@ beam groups of four events with two beams each; voice 1 stems stay up and the
 voice 2 kick stems stay down. The contact sheets and groove were also rendered
 and checked by eye.
 
-**Percussion lane inference.** A percussion event that arrives without a
-notehead or stem now resolves both from `src/mapping/drums.ts` through
-`drumDisplayForPitch()`: G5 → x up, C5 → normal up, D4 → x down, F4 → normal
-down. A stated notehead or stem still wins. The same rule applies to each
-chord tone, so a G5+C5 chord draws an x head and a normal head even when the
-Writer sends only step and octave. `test/drum-render-audit.test.mjs` has a
-dedicated G5+C5 chord test that asserts exactly `G5:noteheadXBlack` and
+**Percussion lane inference.** A percussion tone that arrives without a
+notehead or stem resolves both from its sounding GM key first, then from
+`src/mapping/drums.ts` through `drumDisplayForPitch()`: G5 → x up, C5 → normal
+up, D4 → x down, F4 → normal down. A stated notehead or stem still wins, and
+the chord event's notehead is never used for a tone. The same rule applies to
+each chord tone, so a G5+C5 chord draws an x head and a normal head even when
+the Writer sends only step and octave. A derived field emits
+`PERC_FIELD_DERIVED`; a field with no stated value and no lane answer emits
+`PERC_FIELD_MISSING` instead of being guessed. A malformed MusicXML
+`<unpitched>` note is dropped with `MUSICXML_PERCUSSION_DROPPED_EVENT`.
+`test/drum-render-audit.test.mjs` has a dedicated G5+C5 chord test that asserts exactly `G5:noteheadXBlack` and
 `C5:noteheadBlack`. The width pass reads the same resolved
 notehead, so spacing does not use the normal-head width for an x head.
 

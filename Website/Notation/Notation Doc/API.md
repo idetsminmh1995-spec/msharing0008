@@ -445,8 +445,9 @@ flats for a flat key. `DRUM_INSTRUMENTS` is the canonical percussion map for
 GM1 keys 35-81 and GM2 keys 27-34 and 82-87. Each row is one instrument with
 its GM key, name, staff step/octave, notehead (`normal`, `x`, `x-open`,
 `diamond`, `triangle`, `cross`, `circle-x` or `square`) and stem direction.
-`x-open` is the open hi-hat spelling: it draws the same x head as `x` with a
-small `o` (`brassMuteOpen`) above. A
+`x-open` is the open hi-hat spelling: it draws the same x head as `x` (sized
+by duration) with a small SMuFL `pictOpen` ring above. Half-open and closed
+states use `pictHalfOpen1`, `pictHalfOpen2` and `brassMuteClosed`. A
 row may name an `aliasOf` key when it is the same instrument as that row, so
 the two keys share one lane. Different instruments never share a lane. The
 table and every row are frozen; `DRUM_DISPLAY` is derived from it and is frozen
