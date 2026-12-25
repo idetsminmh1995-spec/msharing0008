@@ -155,10 +155,12 @@ Disagreements: 14.
 
 ## What the disagreements mean
 
-- `ties`, `slurs`, `tuplets` and `lyrics` count source XML elements, while the
-  engine counts events. A chord with one `<tie>` per chord tone is one engine
-  event; the source counts every tone. The counts therefore differ without the
-  drawn result being wrong. `test/source-oracle.test.mjs` keeps the pitch,
-  spelling, duration, key/time and measure checks that are directly comparable.
-- `clefs` is carried forward per measure on both sides; a difference here is a
-  real clef-sequence difference and is listed with its first differing measure.
+- `slurs` count source `<slur type="start">` elements per note, while the
+  engine counts one slur per chord event. A chord whose tones each carry a
+  slur therefore differs by one per chord without the drawn slur being wrong.
+- `clefs` in multi-staff parts compare a source sequence that repeats one
+  clef state across the part's staves with an engine sequence kept per staff.
+  The counts match, but the order differs at staff boundaries; single-staff
+  files pass. This is a limitation of the source oracle, not a clef change.
+- `ties`, `tuplets` and `lyrics` are counted per note or per chord tone on
+  both sides; the report shows no remaining disagreement in those fields.
