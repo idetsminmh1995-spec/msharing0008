@@ -18,7 +18,7 @@ rule for most families, and the Rule comparison section records which ones it co
 | Sheet | File | Glyph entries | Kind |
 | --- | --- | ---: | --- |
 | Clefs | `clefs.svg` | 15 | direct |
-| Time signatures | `time-signatures.svg` | 12 | direct |
+| Time signatures | `time-signatures.svg` | 25 | direct |
 | Key signatures — every key | `key-signatures.svg` | 57 | direct |
 | Rests | `rests.svg` | 12 | direct |
 | Noteheads | `noteheads.svg` | 37 | direct |
@@ -38,8 +38,9 @@ rule for most families, and the Rule comparison section records which ones it co
 | Hairpins | `hairpins.svg` | 1283 | score |
 | Lyrics | `lyrics.svg` | 11 | score |
 | Chord symbols and diagrams | `chord-symbols.svg` | 46 | score |
-| Percussion | `percussion.svg` | 71 | score |
+| Percussion — GM 35–87, durations and open hi-hat | `percussion.svg` | 200 | score |
 | TAB techniques | `tab-techniques.svg` | 5 | score |
+| Guitar techniques | `guitar-techniques.svg` | 2 | guitar |
 
 ## Position report
 
@@ -49,133 +50,872 @@ defect. The percussion table lists one representative position per glyph.
 
 ### Clefs
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| gClef | line 2 (from bottom) | y 21.00 | 0.00 |
-| gClef8vb | line 2 (from bottom) | y 21.00 | 0.00 |
-| gClef8va | line 2 (from bottom) | y 21.00 | 0.00 |
-| gClef15mb | line 2 (from bottom) | y 48.00 | 0.00 |
-| gClef15ma | line 2 (from bottom) | y 48.00 | 0.00 |
-| fClef | line 4 (from bottom) | y 46.00 | 0.00 |
-| fClef8vb | line 4 (from bottom) | y 73.00 | 0.00 |
-| fClef8va | line 4 (from bottom) | y 73.00 | 0.00 |
-| fClef15mb | line 4 (from bottom) | y 73.00 | 0.00 |
-| fClef15ma | line 4 (from bottom) | y 100.00 | 0.00 |
-| cClef | line 3 (from bottom) | y 101.00 | 0.00 |
-| cClef8vb | line 3 (from bottom) | y 101.00 | 0.00 |
-| unpitchedPercussionClef1 | line 3 (from bottom, percussion) | y 128.00 | 0.00 |
-| 4stringTabClef | centred on the 6-line TAB staff | y 128.50 | 0.00 |
-| 6stringTabClef | centred on the 6-line TAB staff | y 128.50 | 0.00 |
+Checked 15 item(s) in `clefs.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| G | gClef | 3.00 | 3.00 | 0.00 | pass |
+| G | gClef8vb | 3.00 | 3.00 | 0.00 | pass |
+| G | gClef8va | 3.00 | 3.00 | 0.00 | pass |
+| G | gClef15mb | 3.00 | 3.00 | 0.00 | pass |
+| G | gClef15ma | 3.00 | 3.00 | 0.00 | pass |
+| F | fClef | 1.00 | 1.00 | 0.00 | pass |
+| F | fClef8vb | 1.00 | 1.00 | 0.00 | pass |
+| F | fClef8va | 1.00 | 1.00 | 0.00 | pass |
+| F | fClef15mb | 1.00 | 1.00 | 0.00 | pass |
+| F | fClef15ma | 1.00 | 1.00 | 0.00 | pass |
+| C | cClef | 2.00 | 2.00 | 0.00 | pass |
+| C | cClef8vb | 2.00 | 2.00 | 0.00 | pass |
+| Percussion | unpitchedPercussionClef1 | 2.00 | 2.00 | 0.00 | pass |
+| TAB | 4stringTabClef | 2.50 | 2.50 | 0.00 | pass |
+| TAB | 6stringTabClef | 2.50 | 2.50 | 0.00 | pass |
+
+### Time signatures
+
+Checked 25 item(s) in `time-signatures.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Digits | timeSig0 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig1 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig2 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig3 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig4 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig5 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig6 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig7 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig8 | 2.00 | 2.00 | 0.00 | pass |
+| Digits | timeSig9 | 2.00 | 2.00 | 0.00 | pass |
+| Common | timeSigCommon | 2.00 | 2.00 | 0.00 | pass |
+| Common | timeSigCutCommon | 2.00 | 2.00 | 0.00 | pass |
+| Stacked examples | timeSig3 | 1.00 | 1.00 | 0.00 | pass |
+| Stacked examples | timeSig4 | 3.00 | 3.00 | 0.00 | pass |
+| Stacked examples | timeSig6 | 1.00 | 1.00 | 0.00 | pass |
+| Stacked examples | timeSig8 | 3.00 | 3.00 | 0.00 | pass |
+| Stacked examples | timeSig1 | 1.00 | 1.00 | 0.00 | pass |
+| Stacked examples | timeSig2 | 0.99 | 0.99 | 0.00 | pass |
+| Stacked examples | timeSig8 | 3.00 | 3.00 | 0.00 | pass |
+| Stacked examples | timeSig5 | 0.99 | 0.99 | 0.00 | pass |
+| Stacked examples | timeSig4 | 3.00 | 3.00 | 0.00 | pass |
+| Stacked examples | timeSig7 | 1.00 | 1.00 | 0.00 | pass |
+| Stacked examples | timeSig8 | 3.00 | 3.00 | 0.00 | pass |
+| Stacked examples | timeSig2 | 0.99 | 0.99 | 0.00 | pass |
+| Stacked examples | timeSig2 | 2.99 | 2.99 | 0.00 | pass |
+
+### Key signatures — every key
+
+Checked 57 item(s) in `key-signatures.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| 7 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 7 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 7 flats | accidentalFlat | 2.50 | 2.50 | 0.00 | pass |
+| 7 flats | accidentalFlat | 1.00 | 1.00 | 0.00 | pass |
+| 7 flats | accidentalFlat | 3.00 | 3.00 | 0.00 | pass |
+| 7 flats | accidentalFlat | 1.50 | 1.50 | 0.00 | pass |
+| 7 flats | accidentalFlat | 3.50 | 3.50 | 0.00 | pass |
+| 6 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 6 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 6 flats | accidentalFlat | 2.50 | 2.50 | 0.00 | pass |
+| 6 flats | accidentalFlat | 1.00 | 1.00 | 0.00 | pass |
+| 6 flats | accidentalFlat | 3.00 | 3.00 | 0.00 | pass |
+| 6 flats | accidentalFlat | 1.50 | 1.50 | 0.00 | pass |
+| 5 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 5 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 5 flats | accidentalFlat | 2.50 | 2.50 | 0.00 | pass |
+| 5 flats | accidentalFlat | 1.00 | 1.00 | 0.00 | pass |
+| 5 flats | accidentalFlat | 3.00 | 3.00 | 0.00 | pass |
+| 4 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 4 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 4 flats | accidentalFlat | 2.50 | 2.50 | 0.00 | pass |
+| 4 flats | accidentalFlat | 1.00 | 1.00 | 0.00 | pass |
+| 3 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 3 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 3 flats | accidentalFlat | 2.50 | 2.50 | 0.00 | pass |
+| 2 flats | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| 2 flats | accidentalFlat | 0.50 | 0.50 | 0.00 | pass |
+| 1 flat | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| C / A minor (0) | accidentalNatural | 2.00 | 2.00 | 0.00 | pass |
+| 1 sharp | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 2 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 2 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 3 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 3 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 3 sharps | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| 4 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 4 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 4 sharps | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| 4 sharps | accidentalSharp | 1.00 | 1.00 | 0.00 | pass |
+| 5 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 5 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 5 sharps | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| 5 sharps | accidentalSharp | 1.00 | 1.00 | 0.00 | pass |
+| 5 sharps | accidentalSharp | 2.50 | 2.50 | 0.00 | pass |
+| 6 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 6 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 6 sharps | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| 6 sharps | accidentalSharp | 1.00 | 1.00 | 0.00 | pass |
+| 6 sharps | accidentalSharp | 2.50 | 2.50 | 0.00 | pass |
+| 6 sharps | accidentalSharp | 0.50 | 0.50 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 1.50 | 1.50 | 0.00 | pass |
+| 7 sharps | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 1.00 | 1.00 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 2.50 | 2.50 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 0.50 | 0.50 | 0.00 | pass |
+| 7 sharps | accidentalSharp | 2.00 | 2.00 | 0.00 | pass |
 
 ### Rests
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| restWhole | hangs below line 4 | y 19.00 | 0.00 |
-| restHalf | sits on line 3 | y 20.00 | 0.00 |
-| restQuarter | centred on line 3 | y 20.00 | 0.00 |
-| rest8th | centred on line 3 | y 47.00 | 0.00 |
-| rest16th | centred on line 3 | y 47.00 | 0.00 |
-| rest32nd | centred on line 3 | y 47.00 | 0.00 |
-| rest64th | centred on line 3 | y 74.00 | 0.00 |
-| rest128th | centred on line 3 | y 74.00 | 0.00 |
-| restHBar | H-bar, centred on line 3, spans the measure | y 74.00 | 0.00 |
-| restHBarLeft | left end of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
-| restHBarRight | right end of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
-| restHBarMiddle | middle of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
+Checked 12 item(s) in `rests.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Durations | restWhole | 1.00 | 1.00 | 0.00 | pass |
+| Durations | restHalf | 2.00 | 2.00 | 0.00 | pass |
+| Durations | restQuarter | 2.00 | 2.00 | 0.00 | pass |
+| Durations | rest8th | 2.00 | 2.00 | 0.00 | pass |
+| Durations | rest16th | 2.00 | 2.00 | 0.00 | pass |
+| Durations | rest32nd | 2.00 | 2.00 | 0.00 | pass |
+| Durations | rest64th | 2.00 | 2.00 | 0.00 | pass |
+| Durations | rest128th | 2.00 | 2.00 | 0.00 | pass |
+| Multi-bar | restHBar | 2.00 | 2.00 | 0.00 | pass |
+| Multi-bar | restHBarLeft | 2.00 | 2.00 | 0.00 | pass |
+| Multi-bar | restHBarRight | 2.00 | 2.00 | 0.00 | pass |
+| Multi-bar | restHBarMiddle | 2.00 | 2.00 | 0.00 | pass |
 
 ### Noteheads
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| noteheadDoubleWhole | line 3, centred | y 20.00 | 0.00 |
-| noteheadWhole | line 3, centred | y 20.00 | 0.00 |
-| noteheadHalf | line 3, centred | y 20.00 | 0.00 |
-| noteheadBlack | line 3, centred | y 47.00 | 0.00 |
-| noteheadXWhole | line 3, centred | y 47.00 | 0.00 |
-| noteheadXHalf | line 3, centred | y 47.00 | 0.00 |
-| noteheadXBlack | line 3, centred | y 74.00 | 0.00 |
-| noteheadPlusWhole | line 3, centred | y 74.00 | 0.00 |
-| noteheadPlusHalf | line 3, centred | y 74.00 | 0.00 |
-| noteheadPlusBlack | line 3, centred | y 101.00 | 0.00 |
-| noteheadDiamondWhole | line 3, centred | y 101.00 | 0.00 |
-| noteheadDiamondHalf | line 3, centred | y 101.00 | 0.00 |
-| noteheadDiamondBlack | line 3, centred | y 128.00 | 0.00 |
-| noteheadLargeArrowUpWhole | line 3, centred | y 128.00 | 0.00 |
-| noteheadLargeArrowUpHalf | line 3, centred | y 128.00 | 0.00 |
-| noteheadLargeArrowUpBlack | line 3, centred | y 155.00 | 0.00 |
-| noteheadLargeArrowDownWhole | line 3, centred | y 155.00 | 0.00 |
-| noteheadLargeArrowDownHalf | line 3, centred | y 155.00 | 0.00 |
-| noteheadLargeArrowDownBlack | line 3, centred | y 182.00 | 0.00 |
-| noteheadCircledWhole | line 3, centred | y 182.00 | 0.00 |
-| noteheadCircledHalf | line 3, centred | y 182.00 | 0.00 |
-| noteheadCircledBlack | line 3, centred | y 209.00 | 0.00 |
-| noteheadTriangleUpWhole | line 3, centred | y 209.00 | 0.00 |
-| noteheadTriangleUpHalf | line 3, centred | y 209.00 | 0.00 |
-| noteheadTriangleUpBlack | line 3, centred | y 236.00 | 0.00 |
-| noteheadTriangleDownWhole | line 3, centred | y 236.00 | 0.00 |
-| noteheadTriangleDownHalf | line 3, centred | y 236.00 | 0.00 |
-| noteheadTriangleDownBlack | line 3, centred | y 263.00 | 0.00 |
-| noteheadSlashWhiteWhole | line 3, centred | y 263.00 | 0.00 |
-| noteheadSlashWhiteHalf | line 3, centred | y 263.00 | 0.00 |
-| noteheadSlashHorizontalEnds | line 3, centred | y 290.00 | 0.00 |
-| noteheadSquareWhite | line 3, centred | y 290.00 | 0.00 |
-| noteheadSquareBlack | line 3, centred | y 290.00 | 0.00 |
-| noteheadCircleXWhole | line 3, centred | y 317.00 | 0.00 |
-| noteheadCircleXHalf | line 3, centred | y 317.00 | 0.00 |
-| noteheadCircleX | line 3, centred | y 317.00 | 0.00 |
-| noteheadNull | line 3, centred | y 344.00 | 0.00 |
+Checked 37 item(s) in `noteheads.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Basic | noteheadDoubleWhole | 2.00 | 2.00 | 0.00 | pass |
+| Basic | noteheadWhole | 2.00 | 2.00 | 0.00 | pass |
+| Basic | noteheadHalf | 2.00 | 2.00 | 0.00 | pass |
+| Basic | noteheadBlack | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadXWhole | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadXHalf | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadXBlack | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadPlusWhole | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadPlusHalf | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadPlusBlack | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadDiamondWhole | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadDiamondHalf | 2.00 | 2.00 | 0.00 | pass |
+| X / plus / diamond | noteheadDiamondBlack | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowUpWhole | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowUpHalf | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowUpBlack | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowDownWhole | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowDownHalf | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadLargeArrowDownBlack | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadCircledWhole | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadCircledHalf | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadCircledBlack | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleUpWhole | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleUpHalf | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleUpBlack | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleDownWhole | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleDownHalf | 2.00 | 2.00 | 0.00 | pass |
+| Arrows / circled / triangles | noteheadTriangleDownBlack | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadSlashWhiteWhole | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadSlashWhiteHalf | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadSlashHorizontalEnds | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadSquareWhite | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadSquareBlack | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadCircleXWhole | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadCircleXHalf | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadCircleX | 2.00 | 2.00 | 0.00 | pass |
+| Slash / square / circle-x / null | noteheadNull | 2.00 | 2.00 | 0.00 | pass |
 
 ### Accidentals
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| accidentalSharp | line 3 | y 20.00 | 0.00 |
-| accidentalFlat | line 3 | y 20.00 | 0.00 |
-| accidentalNatural | line 3 | y 20.00 | 0.00 |
-| accidentalDoubleSharp | line 3 | y 47.00 | 0.00 |
-| accidentalDoubleFlat | line 3 | y 47.00 | 0.00 |
-| accidentalTripleSharp | line 3 | y 47.00 | 0.00 |
-| accidentalTripleFlat | line 3 | y 74.00 | 0.00 |
-| accidentalQuarterToneSharpStein | line 3 | y 74.00 | 0.00 |
-| accidentalQuarterToneFlatStein | line 3 | y 74.00 | 0.00 |
-| accidentalThreeQuarterTonesSharpStein | line 3 | y 101.00 | 0.00 |
-| accidentalThreeQuarterTonesFlatZimmermann | line 3 | y 101.00 | 0.00 |
-| accidentalSharpParens | line 3 | y 101.00 | 0.00 |
-| accidentalFlatParens | line 3 | y 128.00 | 0.00 |
-| accidentalNaturalParens | line 3 | y 128.00 | 0.00 |
+Checked 14 item(s) in `accidentals.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Standard | accidentalSharp | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalNatural | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalDoubleSharp | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalDoubleFlat | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalTripleSharp | 2.00 | 2.00 | 0.00 | pass |
+| Standard | accidentalTripleFlat | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalQuarterToneSharpStein | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalQuarterToneFlatStein | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalThreeQuarterTonesSharpStein | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalThreeQuarterTonesFlatZimmermann | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalSharpParens | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalFlatParens | 2.00 | 2.00 | 0.00 | pass |
+| Quarter tones and parentheses | accidentalNaturalParens | 2.00 | 2.00 | 0.00 | pass |
+
+### Flags
+
+Checked 10 item(s) in `flags.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Up | flag8thUp | -1.50 | -1.50 | 0.00 | pass |
+| Up | flag16thUp | -1.50 | -1.50 | 0.00 | pass |
+| Up | flag32ndUp | -1.50 | -1.50 | 0.00 | pass |
+| Up | flag64thUp | -1.50 | -1.50 | 0.00 | pass |
+| Up | flag128thUp | -1.50 | -1.50 | 0.00 | pass |
+| Down | flag8thDown | -1.50 | -1.50 | 0.00 | pass |
+| Down | flag16thDown | -1.50 | -1.50 | 0.00 | pass |
+| Down | flag32ndDown | -1.50 | -1.50 | 0.00 | pass |
+| Down | flag64thDown | -1.50 | -1.50 | 0.00 | pass |
+| Down | flag128thDown | -1.50 | -1.50 | 0.00 | pass |
+
+### Stems and dots
+
+Checked 6 item(s) in `stems-and-dots.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Dots | augmentationDot | -1.50 | -1.50 | 0.00 | pass |
+| Dots | textAugmentationDot | -1.50 | -1.50 | 0.00 | pass |
+| Dots | metAugmentationDot | -1.50 | -1.50 | 0.00 | pass |
+| Dots | repeatDot | -1.50 | -1.50 | 0.00 | pass |
+| Dots | repeatDots | -1.50 | -1.50 | 0.00 | pass |
+| Dots | keyboardPedalDot | -1.50 | -1.50 | 0.00 | pass |
+
+### Articulations
+
+Checked 32 item(s) in `articulations.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Above | articStaccatoAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articStaccatissimoAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articStaccatissimoStrokeAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articAccentAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articMarcatoAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articTenutoAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articTenutoStaccatoAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articStressAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articUnstressAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | articSoftAccentAbove | -1.50 | -1.50 | 0.00 | pass |
+| Above | stringsDownBow | -1.50 | -1.50 | 0.00 | pass |
+| Above | stringsUpBow | -1.50 | -1.50 | 0.00 | pass |
+| Above | brassScoop | -1.50 | -1.50 | 0.00 | pass |
+| Above | brassPlop | -1.50 | -1.50 | 0.00 | pass |
+| Above | brassDoitMedium | -1.50 | -1.50 | 0.00 | pass |
+| Above | brassFallSmoothMedium | -1.50 | -1.50 | 0.00 | pass |
+| Below | articStaccatoBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articStaccatissimoBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articStaccatissimoStrokeBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articAccentBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articMarcatoBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articTenutoBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articTenutoStaccatoBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articStressBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articUnstressBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | articSoftAccentBelow | 5.50 | 5.50 | 0.00 | pass |
+| Below | stringsDownBow | 5.50 | 5.50 | 0.00 | pass |
+| Below | stringsUpBow | 5.50 | 5.50 | 0.00 | pass |
+| Below | brassScoop | 5.50 | 5.50 | 0.00 | pass |
+| Below | brassPlop | 5.50 | 5.50 | 0.00 | pass |
+| Below | brassDoitMedium | 5.50 | 5.50 | 0.00 | pass |
+| Below | brassFallSmoothMedium | 5.50 | 5.50 | 0.00 | pass |
 
 ### Ornaments
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| ornamentTrill | above staff, 1.5 spaces | y 16.50 | 0.00 |
-| ornamentTurn | above staff, 1.5 spaces | y 16.50 | 0.00 |
-| ornamentTurnSlash | above staff, 1.5 spaces | y 16.50 | 0.00 |
-| ornamentTurnInverted | above staff, 1.5 spaces | y 43.50 | 0.00 |
-| ornamentTurnUp | above staff, 1.5 spaces | y 43.50 | 0.00 |
-| ornamentTurnUpS | above staff, 1.5 spaces | y 43.50 | 0.00 |
-| ornamentMordent | above staff, 1.5 spaces | y 70.50 | 0.00 |
-| ornamentShortTrill | above staff, 1.5 spaces | y 70.50 | 0.00 |
-| ornamentSchleifer | above staff, 1.5 spaces | y 70.50 | 0.00 |
-| ornamentTremblement | above staff, 1.5 spaces | y 97.50 | 0.00 |
-| ornamentHaydn | above staff, 1.5 spaces | y 97.50 | 0.00 |
-| ornamentShake3 | above staff, 1.5 spaces | y 97.50 | 0.00 |
-| ornamentTrill | above staff, 1.5 spaces | y 124.50 | 0.00 |
+Checked 13 item(s) in `ornaments.svg`.
 
-### Percussion
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Mapped set | ornamentTrill | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTurn | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTurnSlash | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTurnInverted | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTurnUp | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTurnUpS | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentMordent | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentShortTrill | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentSchleifer | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentTremblement | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentHaydn | -1.50 | -1.50 | 0.00 | pass |
+| Mapped set | ornamentShake3 | -1.50 | -1.50 | 0.00 | pass |
+| Trill with wavy line | ornamentTrill | -1.50 | -1.50 | 0.00 | pass |
 
-| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
-| --- | --- | --- | ---: |
-| noteheadXBlack | A3 (written pitch) | y 18.00 | 0.00 |
-| noteheadTriangleUpBlack | A3 (written pitch) | y 18.00 | 0.00 |
-| noteheadPlusBlack | A3 (written pitch) | y 18.00 | 0.00 |
-| noteheadCircleX | A3 (written pitch) | y 18.00 | 0.00 |
-| noteheadBlack | F4 (written pitch) | y 15.50 | 0.00 |
-| noteheadXHalf | G5 (written pitch) | y 25.50 | 0.00 |
-| noteheadDiamondBlack | F5 (written pitch) | y 40.00 | 0.00 |
-| noteheadSquareBlack | D6 (written pitch) | y 3.50 | 0.00 |
-| noteheadSlashHorizontalEnds | C6 (written pitch) | y 4.00 | 0.00 |
+### Fermatas, breaths and caesura
+
+Checked 15 item(s) in `fermatas-breaths.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Fermata above | fermataAbove | -1.50 | -1.50 | 0.00 | pass |
+| Fermata above | fermataVeryShortAbove | -1.50 | -1.50 | 0.00 | pass |
+| Fermata above | fermataShortAbove | -1.50 | -1.50 | 0.00 | pass |
+| Fermata above | fermataLongAbove | -1.50 | -1.50 | 0.00 | pass |
+| Fermata above | fermataVeryLongAbove | -1.50 | -1.50 | 0.00 | pass |
+| Fermata below | fermataBelow | 5.50 | 5.50 | 0.00 | pass |
+| Fermata below | fermataVeryShortBelow | 5.50 | 5.50 | 0.00 | pass |
+| Fermata below | fermataShortBelow | 5.50 | 5.50 | 0.00 | pass |
+| Fermata below | fermataLongBelow | 5.50 | 5.50 | 0.00 | pass |
+| Fermata below | fermataVeryLongBelow | 5.50 | 5.50 | 0.00 | pass |
+| Breath / caesura | breathMarkComma | -1.50 | -1.50 | 0.00 | pass |
+| Breath / caesura | breathMarkTick | -1.50 | -1.50 | 0.00 | pass |
+| Breath / caesura | breathMarkUpbow | -1.50 | -1.50 | 0.00 | pass |
+| Breath / caesura | breathMarkSalzedo | -1.50 | -1.50 | 0.00 | pass |
+| Breath / caesura | caesura | -1.50 | -1.50 | 0.00 | pass |
+
+### Dynamics
+
+Checked 27 item(s) in `dynamics.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Letters | dynamicPiano | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicPP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicPPP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicPPPP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicPPPPP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicPPPPPP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicForte | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicFF | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicFFF | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicFFFF | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicFFFFF | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicFFFFFF | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicMP | 6.00 | 6.00 | 0.00 | pass |
+| Letters | dynamicMF | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicFortePiano | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicPF | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzando | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzando1 | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzandoPiano | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzandoPianissimo | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzato | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicSforzatoFF | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicForzando | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicRinforzando | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicRinforzando1 | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicNiente | 6.00 | 6.00 | 0.00 | pass |
+| Sforzando and niente | dynamicZ | 6.00 | 6.00 | 0.00 | pass |
+
+### Repeats and navigation
+
+Checked 8 item(s) in `repeats-navigation.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Marks | segno | -1.50 | -1.50 | 0.00 | pass |
+| Marks | coda | -1.50 | -1.50 | 0.00 | pass |
+| Marks | codaSquare | -1.50 | -1.50 | 0.00 | pass |
+| Marks | repeatDot | -1.50 | -1.50 | 0.00 | pass |
+| Marks | repeatDots | -1.50 | -1.50 | 0.00 | pass |
+| Marks | repeatBarUpperDot | -1.50 | -1.50 | 0.00 | pass |
+| Marks | repeatBarLowerDot | -1.50 | -1.50 | 0.00 | pass |
+| Marks | repeatBarSlash | -1.50 | -1.50 | 0.00 | pass |
+
+### Ottava lines
+
+Checked 4 item(s) in `ottava-lines.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Ottava | ottavaAlta | -1.50 | -1.50 | 0.00 | pass |
+| Ottava | ottavaBassa | -1.50 | -1.50 | 0.00 | pass |
+| Ottava | ottava | -1.50 | -1.50 | 0.00 | pass |
+| Ottava | ottavaBassaVb | -1.50 | -1.50 | 0.00 | pass |
+
+### Arpeggio and pedal
+
+Checked 5 item(s) in `arpeggio-pedal.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Arpeggio | arpeggiatoUp | 2.00 | 2.00 | 0.00 | pass |
+| Arpeggio | arpeggiatoDown | 2.00 | 2.00 | 0.00 | pass |
+| Pedal | keyboardPedalPed | 6.00 | 6.00 | 0.00 | pass |
+| Pedal | keyboardPedalUp | 6.00 | 6.00 | 0.00 | pass |
+| Pedal | keyboardPedalSost | 6.00 | 6.00 | 0.00 | pass |
+
+### Tuplets
+
+Checked 5 item(s) in `tuplets.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Digits and brackets | tuplet3 | -1.50 | -1.50 | 0.00 | pass |
+| Digits and brackets | tuplet5 | -1.50 | -1.50 | 0.00 | pass |
+| Digits and brackets | tuplet7 | -1.50 | -1.50 | 0.00 | pass |
+| Digits and brackets | tupletBracketLeftRoman | -1.50 | -1.50 | 0.00 | pass |
+| Digits and brackets | tupletBracketRightRoman | -1.50 | -1.50 | 0.00 | pass |
+
+### Ties and slurs
+
+Checked 4 item(s) in `ties-and-slurs.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Ties and slurs | gClef | 3.00 | 3.00 | 0.00 | pass |
+| Ties and slurs | timeSig4 | 1.00 | 1.00 | 0.00 | pass |
+| Ties and slurs | noteheadBlack | 5.00 | 5.00 | 0.00 | pass |
+| Ties and slurs | noteheadHalf | 4.50 | 4.50 | 0.00 | pass |
+
+### Beams
+
+Checked 5 item(s) in `beams.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Beams | 6stringTabClef | 2.53 | 2.53 | 0.00 | pass |
+| Beams | timeSig3 | 1.37 | 1.37 | 0.00 | pass |
+| Beams | timeSig4 | 3.63 | 3.63 | 0.00 | pass |
+| Beams | flag16thDown | 8.50 | 8.50 | 0.00 | pass |
+| Beams | flag8thDown | 8.50 | 8.50 | 0.00 | pass |
+
+### Hairpins
+
+Checked 20 item(s) in `hairpins.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Hairpins | gClef | 3.00 | 3.00 | 0.00 | pass |
+| Hairpins | timeSig2 | 0.99 | 0.99 | 0.00 | pass |
+| Hairpins | metNoteQuarterUp | -6.00 | -6.00 | 0.00 | pass |
+| Hairpins | dynamicPP | 6.60 | 6.60 | 0.00 | pass |
+| Hairpins | dynamicPiano | 6.60 | 6.60 | 0.00 | pass |
+| Hairpins | fClef | 1.00 | 1.00 | 0.00 | pass |
+| Hairpins | dynamicForte | 7.28 | 7.28 | 0.00 | pass |
+| Hairpins | dynamicMP | 6.60 | 6.60 | 0.00 | pass |
+| Hairpins | dynamicMF | 8.42 | 8.42 | 0.00 | pass |
+| Hairpins | dynamicPPP | 6.60 | 6.60 | 0.00 | pass |
+| Hairpins | fermataBelow | 8.50 | 8.50 | 0.00 | pass |
+| Hairpins | fermataAbove | -4.50 | -4.50 | 0.00 | pass |
+| Hairpins | noteheadHalf | 1.00 | 1.00 | 0.00 | pass |
+| Hairpins | noteheadBlack | 4.50 | 4.50 | 0.00 | pass |
+| Hairpins | noteheadWhole | 0.50 | 0.50 | 0.00 | pass |
+| Hairpins | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
+| Hairpins | flag8thDown | 5.00 | 5.00 | 0.00 | pass |
+| Hairpins | accidentalNatural | 5.00 | 5.00 | 0.00 | pass |
+| Hairpins | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
+| Hairpins | tuplet3 | 3.50 | 3.50 | 0.00 | pass |
+
+### Lyrics
+
+Checked 6 item(s) in `lyrics.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Lyrics | gClef | 3.00 | 3.00 | 0.00 | pass |
+| Lyrics | accidentalSharp | 0.00 | 0.00 | 0.00 | pass |
+| Lyrics | timeSig4 | 1.00 | 1.00 | 0.00 | pass |
+| Lyrics | metNoteQuarterUp | -6.00 | -6.00 | 0.00 | pass |
+| Lyrics | articStaccatoBelow | 6.50 | 6.50 | 0.00 | pass |
+| Lyrics | noteheadBlack | 5.00 | 5.00 | 0.00 | pass |
+
+### Chord symbols and diagrams
+
+Checked 6 item(s) in `chord-symbols.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Chord symbols and diagrams | gClef8vb | 3.00 | 3.00 | 0.00 | pass |
+| Chord symbols and diagrams | timeSig4 | 1.00 | 1.00 | 0.00 | pass |
+| Chord symbols and diagrams | metNoteQuarterUp | -6.00 | -6.00 | 0.00 | pass |
+| Chord symbols and diagrams | noteheadBlack | 0.50 | 0.50 | 0.00 | pass |
+| Chord symbols and diagrams | accidentalSharp | 4.50 | 4.50 | 0.00 | pass |
+| Chord symbols and diagrams | accidentalNatural | 0.00 | 0.00 | 0.00 | pass |
+
+### Percussion — GM 35–87, durations and open hi-hat
+
+Checked 14 item(s) in `percussion.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| Percussion — GM 35–87, durations and open hi-hat | unpitchedPercussionClef1 | 2.00 | 2.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | timeSig4 | 1.00 | 1.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | pictOpen | -2.00 | -2.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadBlack | 3.50 | 3.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadXBlack | 1.50 | 1.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadCircleX | -1.50 | -1.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadTriangleUpBlack | -1.50 | -1.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadDiamondBlack | 0.00 | 0.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadPlusBlack | -2.50 | -2.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadSquareBlack | -2.50 | -2.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadSlashHorizontalEnds | -2.00 | -2.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadXWhole | -0.50 | -0.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | noteheadXHalf | -0.50 | -0.50 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.00 | -4.00 | 0.00 | pass |
+
+### TAB techniques
+
+Checked 4 item(s) in `tab-techniques.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| TAB techniques | 6stringTabClef | 2.53 | 2.53 | 0.00 | pass |
+| TAB techniques | timeSig4 | 1.38 | 1.38 | 0.00 | pass |
+| TAB techniques | guitarVibratoStroke | -2.40 | -2.40 | 0.00 | pass |
+| TAB techniques | guitarRightHandTapping | -2.40 | -2.40 | 0.00 | pass |
+
+### Guitar techniques
+
+Checked 2 item(s) in `guitar-techniques.svg`.
+
+| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| TAB technique | guitarVibratoStroke | -2.40 | -2.40 | 0.00 | pass |
+| TAB technique | guitarRightHandTapping | -2.40 | -2.40 | 0.00 | pass |
+
+## Per-item offset review
+
+Every rendered item is listed once per sheet. Score sheets collapse repeated
+score glyphs to one row per glyph; the byte-for-byte sheet test and the geometry
+test still check every rendered instance.
+
+| Sheet | Item | Glyph | Expected offset | Observed offset | Verdict |
+| --- | --- | --- | ---: | ---: | --- |
+| clefs | G | gClef | 3.00 | 3.00 | pass |
+| clefs | G | gClef8vb | 3.00 | 3.00 | pass |
+| clefs | G | gClef8va | 3.00 | 3.00 | pass |
+| clefs | G | gClef15mb | 3.00 | 3.00 | pass |
+| clefs | G | gClef15ma | 3.00 | 3.00 | pass |
+| clefs | F | fClef | 1.00 | 1.00 | pass |
+| clefs | F | fClef8vb | 1.00 | 1.00 | pass |
+| clefs | F | fClef8va | 1.00 | 1.00 | pass |
+| clefs | F | fClef15mb | 1.00 | 1.00 | pass |
+| clefs | F | fClef15ma | 1.00 | 1.00 | pass |
+| clefs | C | cClef | 2.00 | 2.00 | pass |
+| clefs | C | cClef8vb | 2.00 | 2.00 | pass |
+| clefs | Percussion | unpitchedPercussionClef1 | 2.00 | 2.00 | pass |
+| clefs | TAB | 4stringTabClef | 2.50 | 2.50 | pass |
+| clefs | TAB | 6stringTabClef | 2.50 | 2.50 | pass |
+| time-signatures | Digits | timeSig0 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig1 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig2 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig3 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig4 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig5 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig6 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig7 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig8 | 2.00 | 2.00 | pass |
+| time-signatures | Digits | timeSig9 | 2.00 | 2.00 | pass |
+| time-signatures | Common | timeSigCommon | 2.00 | 2.00 | pass |
+| time-signatures | Common | timeSigCutCommon | 2.00 | 2.00 | pass |
+| time-signatures | Stacked examples | timeSig3 | 1.00 | 1.00 | pass |
+| time-signatures | Stacked examples | timeSig4 | 3.00 | 3.00 | pass |
+| time-signatures | Stacked examples | timeSig6 | 1.00 | 1.00 | pass |
+| time-signatures | Stacked examples | timeSig8 | 3.00 | 3.00 | pass |
+| time-signatures | Stacked examples | timeSig1 | 1.00 | 1.00 | pass |
+| time-signatures | Stacked examples | timeSig2 | 0.99 | 0.99 | pass |
+| time-signatures | Stacked examples | timeSig8 | 3.00 | 3.00 | pass |
+| time-signatures | Stacked examples | timeSig5 | 0.99 | 0.99 | pass |
+| time-signatures | Stacked examples | timeSig4 | 3.00 | 3.00 | pass |
+| time-signatures | Stacked examples | timeSig7 | 1.00 | 1.00 | pass |
+| time-signatures | Stacked examples | timeSig8 | 3.00 | 3.00 | pass |
+| time-signatures | Stacked examples | timeSig2 | 0.99 | 0.99 | pass |
+| time-signatures | Stacked examples | timeSig2 | 2.99 | 2.99 | pass |
+| key-signatures | 7 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 7 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 7 flats | accidentalFlat | 2.50 | 2.50 | pass |
+| key-signatures | 7 flats | accidentalFlat | 1.00 | 1.00 | pass |
+| key-signatures | 7 flats | accidentalFlat | 3.00 | 3.00 | pass |
+| key-signatures | 7 flats | accidentalFlat | 1.50 | 1.50 | pass |
+| key-signatures | 7 flats | accidentalFlat | 3.50 | 3.50 | pass |
+| key-signatures | 6 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 6 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 6 flats | accidentalFlat | 2.50 | 2.50 | pass |
+| key-signatures | 6 flats | accidentalFlat | 1.00 | 1.00 | pass |
+| key-signatures | 6 flats | accidentalFlat | 3.00 | 3.00 | pass |
+| key-signatures | 6 flats | accidentalFlat | 1.50 | 1.50 | pass |
+| key-signatures | 5 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 5 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 5 flats | accidentalFlat | 2.50 | 2.50 | pass |
+| key-signatures | 5 flats | accidentalFlat | 1.00 | 1.00 | pass |
+| key-signatures | 5 flats | accidentalFlat | 3.00 | 3.00 | pass |
+| key-signatures | 4 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 4 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 4 flats | accidentalFlat | 2.50 | 2.50 | pass |
+| key-signatures | 4 flats | accidentalFlat | 1.00 | 1.00 | pass |
+| key-signatures | 3 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 3 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 3 flats | accidentalFlat | 2.50 | 2.50 | pass |
+| key-signatures | 2 flats | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | 2 flats | accidentalFlat | 0.50 | 0.50 | pass |
+| key-signatures | 1 flat | accidentalFlat | 2.00 | 2.00 | pass |
+| key-signatures | C / A minor (0) | accidentalNatural | 2.00 | 2.00 | pass |
+| key-signatures | 1 sharp | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 2 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 2 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 3 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 3 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 3 sharps | accidentalSharp | -0.50 | -0.50 | pass |
+| key-signatures | 4 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 4 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 4 sharps | accidentalSharp | -0.50 | -0.50 | pass |
+| key-signatures | 4 sharps | accidentalSharp | 1.00 | 1.00 | pass |
+| key-signatures | 5 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 5 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 5 sharps | accidentalSharp | -0.50 | -0.50 | pass |
+| key-signatures | 5 sharps | accidentalSharp | 1.00 | 1.00 | pass |
+| key-signatures | 5 sharps | accidentalSharp | 2.50 | 2.50 | pass |
+| key-signatures | 6 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 6 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 6 sharps | accidentalSharp | -0.50 | -0.50 | pass |
+| key-signatures | 6 sharps | accidentalSharp | 1.00 | 1.00 | pass |
+| key-signatures | 6 sharps | accidentalSharp | 2.50 | 2.50 | pass |
+| key-signatures | 6 sharps | accidentalSharp | 0.50 | 0.50 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 0.00 | 0.00 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 1.50 | 1.50 | pass |
+| key-signatures | 7 sharps | accidentalSharp | -0.50 | -0.50 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 1.00 | 1.00 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 2.50 | 2.50 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 0.50 | 0.50 | pass |
+| key-signatures | 7 sharps | accidentalSharp | 2.00 | 2.00 | pass |
+| rests | Durations | restWhole | 1.00 | 1.00 | pass |
+| rests | Durations | restHalf | 2.00 | 2.00 | pass |
+| rests | Durations | restQuarter | 2.00 | 2.00 | pass |
+| rests | Durations | rest8th | 2.00 | 2.00 | pass |
+| rests | Durations | rest16th | 2.00 | 2.00 | pass |
+| rests | Durations | rest32nd | 2.00 | 2.00 | pass |
+| rests | Durations | rest64th | 2.00 | 2.00 | pass |
+| rests | Durations | rest128th | 2.00 | 2.00 | pass |
+| rests | Multi-bar | restHBar | 2.00 | 2.00 | pass |
+| rests | Multi-bar | restHBarLeft | 2.00 | 2.00 | pass |
+| rests | Multi-bar | restHBarRight | 2.00 | 2.00 | pass |
+| rests | Multi-bar | restHBarMiddle | 2.00 | 2.00 | pass |
+| noteheads | Basic | noteheadDoubleWhole | 2.00 | 2.00 | pass |
+| noteheads | Basic | noteheadWhole | 2.00 | 2.00 | pass |
+| noteheads | Basic | noteheadHalf | 2.00 | 2.00 | pass |
+| noteheads | Basic | noteheadBlack | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadXWhole | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadXHalf | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadXBlack | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadPlusWhole | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadPlusHalf | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadPlusBlack | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadDiamondWhole | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadDiamondHalf | 2.00 | 2.00 | pass |
+| noteheads | X / plus / diamond | noteheadDiamondBlack | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowUpWhole | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowUpHalf | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowUpBlack | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowDownWhole | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowDownHalf | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowDownBlack | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadCircledWhole | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadCircledHalf | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadCircledBlack | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleUpWhole | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleUpHalf | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleUpBlack | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleDownWhole | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleDownHalf | 2.00 | 2.00 | pass |
+| noteheads | Arrows / circled / triangles | noteheadTriangleDownBlack | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadSlashWhiteWhole | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadSlashWhiteHalf | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadSlashHorizontalEnds | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadSquareWhite | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadSquareBlack | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadCircleXWhole | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadCircleXHalf | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadCircleX | 2.00 | 2.00 | pass |
+| noteheads | Slash / square / circle-x / null | noteheadNull | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalSharp | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalFlat | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalNatural | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalDoubleSharp | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalDoubleFlat | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalTripleSharp | 2.00 | 2.00 | pass |
+| accidentals | Standard | accidentalTripleFlat | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalQuarterToneSharpStein | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalQuarterToneFlatStein | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalThreeQuarterTonesSharpStein | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalThreeQuarterTonesFlatZimmermann | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalSharpParens | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalFlatParens | 2.00 | 2.00 | pass |
+| accidentals | Quarter tones and parentheses | accidentalNaturalParens | 2.00 | 2.00 | pass |
+| flags | Up | flag8thUp | -1.50 | -1.50 | pass |
+| flags | Up | flag16thUp | -1.50 | -1.50 | pass |
+| flags | Up | flag32ndUp | -1.50 | -1.50 | pass |
+| flags | Up | flag64thUp | -1.50 | -1.50 | pass |
+| flags | Up | flag128thUp | -1.50 | -1.50 | pass |
+| flags | Down | flag8thDown | -1.50 | -1.50 | pass |
+| flags | Down | flag16thDown | -1.50 | -1.50 | pass |
+| flags | Down | flag32ndDown | -1.50 | -1.50 | pass |
+| flags | Down | flag64thDown | -1.50 | -1.50 | pass |
+| flags | Down | flag128thDown | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | augmentationDot | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | textAugmentationDot | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | metAugmentationDot | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | repeatDot | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | repeatDots | -1.50 | -1.50 | pass |
+| stems-and-dots | Dots | keyboardPedalDot | -1.50 | -1.50 | pass |
+| articulations | Above | articStaccatoAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articStaccatissimoAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articStaccatissimoStrokeAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articAccentAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articMarcatoAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articTenutoAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articTenutoStaccatoAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articStressAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articUnstressAbove | -1.50 | -1.50 | pass |
+| articulations | Above | articSoftAccentAbove | -1.50 | -1.50 | pass |
+| articulations | Above | stringsDownBow | -1.50 | -1.50 | pass |
+| articulations | Above | stringsUpBow | -1.50 | -1.50 | pass |
+| articulations | Above | brassScoop | -1.50 | -1.50 | pass |
+| articulations | Above | brassPlop | -1.50 | -1.50 | pass |
+| articulations | Above | brassDoitMedium | -1.50 | -1.50 | pass |
+| articulations | Above | brassFallSmoothMedium | -1.50 | -1.50 | pass |
+| articulations | Below | articStaccatoBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articStaccatissimoBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articStaccatissimoStrokeBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articAccentBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articMarcatoBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articTenutoBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articTenutoStaccatoBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articStressBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articUnstressBelow | 5.50 | 5.50 | pass |
+| articulations | Below | articSoftAccentBelow | 5.50 | 5.50 | pass |
+| articulations | Below | stringsDownBow | 5.50 | 5.50 | pass |
+| articulations | Below | stringsUpBow | 5.50 | 5.50 | pass |
+| articulations | Below | brassScoop | 5.50 | 5.50 | pass |
+| articulations | Below | brassPlop | 5.50 | 5.50 | pass |
+| articulations | Below | brassDoitMedium | 5.50 | 5.50 | pass |
+| articulations | Below | brassFallSmoothMedium | 5.50 | 5.50 | pass |
+| ornaments | Mapped set | ornamentTrill | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTurn | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTurnSlash | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTurnInverted | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTurnUp | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTurnUpS | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentMordent | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentShortTrill | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentSchleifer | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentTremblement | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentHaydn | -1.50 | -1.50 | pass |
+| ornaments | Mapped set | ornamentShake3 | -1.50 | -1.50 | pass |
+| ornaments | Trill with wavy line | ornamentTrill | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata above | fermataAbove | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata above | fermataVeryShortAbove | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata above | fermataShortAbove | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata above | fermataLongAbove | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata above | fermataVeryLongAbove | -1.50 | -1.50 | pass |
+| fermatas-breaths | Fermata below | fermataBelow | 5.50 | 5.50 | pass |
+| fermatas-breaths | Fermata below | fermataVeryShortBelow | 5.50 | 5.50 | pass |
+| fermatas-breaths | Fermata below | fermataShortBelow | 5.50 | 5.50 | pass |
+| fermatas-breaths | Fermata below | fermataLongBelow | 5.50 | 5.50 | pass |
+| fermatas-breaths | Fermata below | fermataVeryLongBelow | 5.50 | 5.50 | pass |
+| fermatas-breaths | Breath / caesura | breathMarkComma | -1.50 | -1.50 | pass |
+| fermatas-breaths | Breath / caesura | breathMarkTick | -1.50 | -1.50 | pass |
+| fermatas-breaths | Breath / caesura | breathMarkUpbow | -1.50 | -1.50 | pass |
+| fermatas-breaths | Breath / caesura | breathMarkSalzedo | -1.50 | -1.50 | pass |
+| fermatas-breaths | Breath / caesura | caesura | -1.50 | -1.50 | pass |
+| dynamics | Letters | dynamicPiano | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicPP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicPPP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicPPPP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicPPPPP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicPPPPPP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicForte | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicFF | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicFFF | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicFFFF | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicFFFFF | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicFFFFFF | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicMP | 6.00 | 6.00 | pass |
+| dynamics | Letters | dynamicMF | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicFortePiano | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicPF | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzando | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzando1 | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzandoPiano | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzandoPianissimo | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzato | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicSforzatoFF | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicForzando | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicRinforzando | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicRinforzando1 | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicNiente | 6.00 | 6.00 | pass |
+| dynamics | Sforzando and niente | dynamicZ | 6.00 | 6.00 | pass |
+| repeats-navigation | Marks | segno | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | coda | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | codaSquare | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | repeatDot | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | repeatDots | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | repeatBarUpperDot | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | repeatBarLowerDot | -1.50 | -1.50 | pass |
+| repeats-navigation | Marks | repeatBarSlash | -1.50 | -1.50 | pass |
+| ottava-lines | Ottava | ottavaAlta | -1.50 | -1.50 | pass |
+| ottava-lines | Ottava | ottavaBassa | -1.50 | -1.50 | pass |
+| ottava-lines | Ottava | ottava | -1.50 | -1.50 | pass |
+| ottava-lines | Ottava | ottavaBassaVb | -1.50 | -1.50 | pass |
+| arpeggio-pedal | Arpeggio | arpeggiatoUp | 2.00 | 2.00 | pass |
+| arpeggio-pedal | Arpeggio | arpeggiatoDown | 2.00 | 2.00 | pass |
+| arpeggio-pedal | Pedal | keyboardPedalPed | 6.00 | 6.00 | pass |
+| arpeggio-pedal | Pedal | keyboardPedalUp | 6.00 | 6.00 | pass |
+| arpeggio-pedal | Pedal | keyboardPedalSost | 6.00 | 6.00 | pass |
+| tuplets | Digits and brackets | tuplet3 | -1.50 | -1.50 | pass |
+| tuplets | Digits and brackets | tuplet5 | -1.50 | -1.50 | pass |
+| tuplets | Digits and brackets | tuplet7 | -1.50 | -1.50 | pass |
+| tuplets | Digits and brackets | tupletBracketLeftRoman | -1.50 | -1.50 | pass |
+| tuplets | Digits and brackets | tupletBracketRightRoman | -1.50 | -1.50 | pass |
+| ties-and-slurs | Ties and slurs | gClef | 3.00 | 3.00 | pass |
+| ties-and-slurs | Ties and slurs | timeSig4 | 1.00 | 1.00 | pass |
+| ties-and-slurs | Ties and slurs | noteheadBlack | 5.00 | 5.00 | pass |
+| ties-and-slurs | Ties and slurs | noteheadHalf | 4.50 | 4.50 | pass |
+| beams | Beams | 6stringTabClef | 2.53 | 2.53 | pass |
+| beams | Beams | timeSig3 | 1.37 | 1.37 | pass |
+| beams | Beams | timeSig4 | 3.63 | 3.63 | pass |
+| beams | Beams | flag16thDown | 8.50 | 8.50 | pass |
+| beams | Beams | flag8thDown | 8.50 | 8.50 | pass |
+| hairpins | Hairpins | gClef | 3.00 | 3.00 | pass |
+| hairpins | Hairpins | timeSig2 | 0.99 | 0.99 | pass |
+| hairpins | Hairpins | metNoteQuarterUp | -6.00 | -6.00 | pass |
+| hairpins | Hairpins | dynamicPP | 6.60 | 6.60 | pass |
+| hairpins | Hairpins | dynamicPiano | 6.60 | 6.60 | pass |
+| hairpins | Hairpins | fClef | 1.00 | 1.00 | pass |
+| hairpins | Hairpins | dynamicForte | 7.28 | 7.28 | pass |
+| hairpins | Hairpins | dynamicMP | 6.60 | 6.60 | pass |
+| hairpins | Hairpins | dynamicMF | 8.42 | 8.42 | pass |
+| hairpins | Hairpins | dynamicPPP | 6.60 | 6.60 | pass |
+| hairpins | Hairpins | fermataBelow | 8.50 | 8.50 | pass |
+| hairpins | Hairpins | fermataAbove | -4.50 | -4.50 | pass |
+| hairpins | Hairpins | noteheadHalf | 1.00 | 1.00 | pass |
+| hairpins | Hairpins | noteheadBlack | 4.50 | 4.50 | pass |
+| hairpins | Hairpins | noteheadWhole | 0.50 | 0.50 | pass |
+| hairpins | Hairpins | accidentalFlat | 2.00 | 2.00 | pass |
+| hairpins | Hairpins | flag8thDown | 5.00 | 5.00 | pass |
+| hairpins | Hairpins | accidentalNatural | 5.00 | 5.00 | pass |
+| hairpins | Hairpins | accidentalSharp | -0.50 | -0.50 | pass |
+| hairpins | Hairpins | tuplet3 | 3.50 | 3.50 | pass |
+| lyrics | Lyrics | gClef | 3.00 | 3.00 | pass |
+| lyrics | Lyrics | accidentalSharp | 0.00 | 0.00 | pass |
+| lyrics | Lyrics | timeSig4 | 1.00 | 1.00 | pass |
+| lyrics | Lyrics | metNoteQuarterUp | -6.00 | -6.00 | pass |
+| lyrics | Lyrics | articStaccatoBelow | 6.50 | 6.50 | pass |
+| lyrics | Lyrics | noteheadBlack | 5.00 | 5.00 | pass |
+| chord-symbols | Chord symbols and diagrams | gClef8vb | 3.00 | 3.00 | pass |
+| chord-symbols | Chord symbols and diagrams | timeSig4 | 1.00 | 1.00 | pass |
+| chord-symbols | Chord symbols and diagrams | metNoteQuarterUp | -6.00 | -6.00 | pass |
+| chord-symbols | Chord symbols and diagrams | noteheadBlack | 0.50 | 0.50 | pass |
+| chord-symbols | Chord symbols and diagrams | accidentalSharp | 4.50 | 4.50 | pass |
+| chord-symbols | Chord symbols and diagrams | accidentalNatural | 0.00 | 0.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | unpitchedPercussionClef1 | 2.00 | 2.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | timeSig4 | 1.00 | 1.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | pictOpen | -2.00 | -2.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadBlack | 3.50 | 3.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXBlack | 1.50 | 1.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadCircleX | -1.50 | -1.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadTriangleUpBlack | -1.50 | -1.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadDiamondBlack | 0.00 | 0.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadPlusBlack | -2.50 | -2.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadSquareBlack | -2.50 | -2.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadSlashHorizontalEnds | -2.00 | -2.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXWhole | -0.50 | -0.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXHalf | -0.50 | -0.50 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.00 | -4.00 | pass |
+| tab-techniques | TAB techniques | 6stringTabClef | 2.53 | 2.53 | pass |
+| tab-techniques | TAB techniques | timeSig4 | 1.38 | 1.38 | pass |
+| tab-techniques | TAB techniques | guitarVibratoStroke | -2.40 | -2.40 | pass |
+| tab-techniques | TAB techniques | guitarRightHandTapping | -2.40 | -2.40 | pass |
+| guitar-techniques | TAB technique | guitarVibratoStroke | -2.40 | -2.40 | pass |
+| guitar-techniques | TAB technique | guitarRightHandTapping | -2.40 | -2.40 | pass |
 
 ## Review table
 
@@ -186,8 +926,9 @@ defect. The percussion table lists one representative position per glyph.
 | clefs | C | cClef, cClef8vb | line 3 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 101.00–101.00, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | clefs | Percussion | unpitchedPercussionClef1 | line 3 (from bottom, percussion) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–10.00, y 128.00–128.00, 1 glyph; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | clefs | TAB | 4stringTabClef, 6stringTabClef | centred on the 6-line TAB staff | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 128.50–128.50, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| time-signatures | Digits | timeSig0, timeSig1, timeSig2, timeSig3, timeSig4, timeSig5, timeSig6, timeSig7, timeSig8, timeSig9 | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 16.50–97.50, 10 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| time-signatures | Common | timeSigCommon, timeSigCutCommon | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 97.50–97.50, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| time-signatures | Digits | timeSig0, timeSig1, timeSig2, timeSig3, timeSig4, timeSig5, timeSig6, timeSig7, timeSig8, timeSig9 | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 20.00–101.00, 10 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| time-signatures | Common | timeSigCommon, timeSigCutCommon | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 101.00–101.00, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| time-signatures | Stacked examples | timeSig3, timeSig4, timeSig6, timeSig8, timeSig1, timeSig2, timeSig5, timeSig7 | 3/4 numerator, offset 1.00; 3/4 denominator, offset 3.00; 6/8 numerator, offset 1.00; 6/8 denominator, offset 3.00; 12/8 numerator, offset 1.00; 12/8 numerator, offset 0.99; 12/8 denominator, offset 3.00; 5/4 numerator, offset 0.99; 5/4 denominator, offset 3.00; 7/8 numerator, offset 1.00; 7/8 denominator, offset 3.00; 2/2 numerator, offset 0.99; 2/2 denominator, offset 2.99 | No staff-position rule in `ENGRAVING_RULES.md`. | x 35.39–145.46, y 126.99–156.00, 13 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 7 flats | accidentalFlat | line 3; space 4; space 2; line 4; line 2; space 3; space 1 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 18.50–75.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 6 flats | accidentalFlat | line 3; space 4; space 2; line 4; line 2; space 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 72.50–127.50, 6 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 5 flats | accidentalFlat | line 3; space 4; space 2; line 4; line 2 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 126.50–156.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
@@ -233,8 +974,9 @@ defect. The percussion table lists one representative position per glyph.
 | hairpins | Hairpins | gClef, noteheadBlack, noteheadHalf, noteheadWhole, tuplet3 | score position (see the rendered page) | `Hairpin thickness`: 0.16 spaces. | 60 glyph entries on page 2; 60 captions; features beams=2, ties=1, slurs=4, hairpins=1, tuplets=3, lyrics=0, chordSymbols=0, events=34 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
 | lyrics | Lyrics | gClef, accidentalSharp, timeSig4, metNoteQuarterUp, articStaccatoBelow, noteheadBlack | score position (see the rendered page) | No staff-position rule in `ENGRAVING_RULES.md`. | 11 glyph entries on page 0; 11 captions; features beams=0, ties=0, slurs=1, hairpins=0, tuplets=0, lyrics=1, chordSymbols=0, events=5 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
 | chord-symbols | Chord symbols and diagrams | gClef8vb, timeSig4, metNoteQuarterUp, noteheadBlack, accidentalSharp, accidentalNatural | score position (see the rendered page) | No staff-position rule in `ENGRAVING_RULES.md`. | 46 glyph entries on page 0; 46 captions; features beams=0, ties=0, slurs=0, hairpins=0, tuplets=0, lyrics=0, chordSymbols=8, events=8 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
-| percussion | Percussion | unpitchedPercussionClef1, timeSig4, metNoteQuarterUp, brassMuteOpen, noteheadXBlack, noteheadTriangleUpBlack, noteheadPlusBlack, noteheadCircleX, noteheadBlack, noteheadXHalf, noteheadDiamondBlack | score position (see the rendered page) | `Percussion notehead`: GM drum mapping chooses the SMuFL notehead. | 43 glyph entries on page 0; 43 captions; features beams=0, ties=0, slurs=0, hairpins=0, tuplets=0, lyrics=0, chordSymbols=0, events=36 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | unpitchedPercussionClef1, timeSig4, pictOpen, noteheadBlack, noteheadXBlack, noteheadCircleX, noteheadTriangleUpBlack | score position (see the rendered page) | `Percussion notehead`: GM drum mapping chooses the SMuFL notehead. | 63 glyph entries on page 0; 190 captions; features beams=0, ties=0, slurs=0, hairpins=0, tuplets=0, lyrics=0, chordSymbols=0, events=54 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
 | tab-techniques | TAB techniques | 6stringTabClef, timeSig4, guitarVibratoStroke, guitarRightHandTapping | score position (see the rendered page) | No staff-position rule in `ENGRAVING_RULES.md`. | 5 glyph entries on page 0; 5 captions; features beams=0, ties=0, slurs=0, hairpins=0, tuplets=0, lyrics=0, chordSymbols=0, events=14 | pass: the score page renders the family and the glyph index repeats every glyph with its Bravura metrics |
+| guitar-techniques | Guitar techniques |  | score position (see the rendered page) | No staff-position rule in `ENGRAVING_RULES.md`. | 0 glyph entries on page 0; 2 captions; features events=14, marks=10 | cannot verify: the selected page has no glyph entry |
 
 ## Rule comparison
 
@@ -243,7 +985,7 @@ That table states no staff-position rule for the following sheets, so there is
 nothing in it to agree or disagree with; the caption is the only statement of
 position and the review table records it as observed:
 
-- `clefs`, `time-signatures`, `rests`, `noteheads`, `articulations`, `ornaments`, `fermatas-breaths`, `dynamics`, `repeats-navigation`, `lyrics`, `chord-symbols`, `tab-techniques`.
+- `clefs`, `time-signatures`, `rests`, `noteheads`, `articulations`, `ornaments`, `fermatas-breaths`, `dynamics`, `repeats-navigation`, `lyrics`, `chord-symbols`, `tab-techniques`, `guitar-techniques`.
 
 Disagreements: none. The rules that do exist are thickness or spacing rules
 (beams, ties, slurs, hairpins, tuplets, octave/pedal lines, stems) or the
@@ -256,6 +998,13 @@ missing position rules are a documentation gap, not a caption error.
   to line 2 from the bottom, which is still not line 4. It now hangs from line 4
   (`staffTop + max(0, lines - 4)`); `test/rest-placement.test.mjs` fails before the
   fix on 4-, 5- and 6-line staves and passes after it.
+- `time-signatures / Digits` — every digit was drawn 1.5 spaces above the staff because the
+  sheet reused the above-staff placement. The sheet now centres digits and common/cut on
+  line 3 and draws 3/4, 6/8, 12/8, 5/4, 7/8 and 2/2 with the layout's numerator/denominator
+  rule; `test/time-signature-sheet.test.mjs` fails before the fix.
+- `percussion` — the sheet was a stale Guitar Pro render that still carried `brassMuteOpen`
+  and had no GM 35–87 review. It now renders the synthetic GM 35–87 fixture with duration
+  variants and the small `pictOpen` marker; `test/percussion-sheet.test.mjs` fails before the fix.
 - `ornaments / Mapped set` — the trill mark and a following `wavy-line` start shared an
   anchor: the wavy span began 0.8 spaces from the note while the trill glyph is 2.084
   spaces wide. `src/layout/layout.ts` now starts the span after the trill's ink.

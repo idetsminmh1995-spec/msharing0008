@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -90,11 +91,11 @@ for (const family of report.families) {
   }
 }
 
-const POSITION_FAMILIES = ["clefs", "rests", "noteheads", "accidentals", "ornaments", "percussion"];
+const POSITION_FAMILIES = report.families.map((family) => family.id);
 
 function positionRows(family) {
-  const rows = family.entries.filter((entry) => entry.expectedY !== undefined);
-  if (family.id !== "percussion") return rows;
+  const rows = family.entries.filter((entry) => entry.expectedOffset !== undefined);
+  if (family.kind === "direct") return rows;
   const seen = new Set();
   return rows.filter((entry) => {
     if (seen.has(entry.glyph)) return false;
@@ -107,15 +108,18 @@ const positionSections = [];
 for (const id of POSITION_FAMILIES) {
   const family = report.families.find((candidate) => candidate.id === id);
   const rows = positionRows(family);
-  positionSections.push(`### ${family.title}`, "", "| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |", "| --- | --- | --- | ---: |");
+  positionSections.push(`### ${family.title}`, "", `Checked ${rows.length} item(s) in \`${family.id}.svg\`.`, "", "| Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |", "| --- | --- | ---: | ---: | ---: | --- |");
   for (const entry of rows) {
-    const difference = entry.difference ?? 0;
-    const verdict = Math.abs(difference) <= 0.02 ? difference.toFixed(2) : `**${difference.toFixed(2)} (defect)**`;
-    positionSections.push(`| ${entry.glyph} | ${entry.position} | y ${entry.renderedY.toFixed(2)} | ${verdict} |`);
+    const expected = entry.expectedOffset ?? 0;
+    const observed = entry.observedOffset ?? 0;
+    const difference = observed - expected;
+    const verdict = Math.abs(difference) <= 0.02 ? "pass" : "**defect**";
+    positionSections.push(`| ${entry.rowLabel ?? family.title} | ${entry.glyph} | ${expected.toFixed(2)} | ${observed.toFixed(2)} | ${difference.toFixed(2)} | ${verdict} |`);
   }
   positionSections.push("");
 }
 
+export function buildGlyphVisualReview() {
 const lines = [
   "# Glyph visual review",
   "",
@@ -145,6 +149,19 @@ const lines = [
   "defect. The percussion table lists one representative position per glyph.",
   "",
   ...positionSections,
+  "## Per-item offset review",
+  "",
+  "Every rendered item is listed once per sheet. Score sheets collapse repeated",
+  "score glyphs to one row per glyph; the byte-for-byte sheet test and the geometry",
+  "test still check every rendered instance.",
+  "",
+  "| Sheet | Item | Glyph | Expected offset | Observed offset | Verdict |",
+  "| --- | --- | --- | ---: | ---: | --- |",
+  ...report.families.flatMap((family) => {
+    const rows = positionRows(family);
+    return rows.map((entry) => `| ${family.id} | ${entry.rowLabel ?? family.title} | ${entry.glyph} | ${(entry.expectedOffset ?? 0).toFixed(2)} | ${(entry.observedOffset ?? 0).toFixed(2)} | ${Math.abs((entry.observedOffset ?? 0) - (entry.expectedOffset ?? 0)) <= 0.02 ? "pass" : "**defect**"} |`);
+  }),
+  "",
   "## Review table",
   "",
   "| Sheet | Row | Glyph(s) | Expected position | `ENGRAVING_RULES.md` rule | Observed | Verdict |",
@@ -171,6 +188,13 @@ const lines = [
   "  to line 2 from the bottom, which is still not line 4. It now hangs from line 4",
   "  (`staffTop + max(0, lines - 4)`); `test/rest-placement.test.mjs` fails before the",
   "  fix on 4-, 5- and 6-line staves and passes after it.",
+  "- `time-signatures / Digits` — every digit was drawn 1.5 spaces above the staff because the",
+  "  sheet reused the above-staff placement. The sheet now centres digits and common/cut on",
+  "  line 3 and draws 3/4, 6/8, 12/8, 5/4, 7/8 and 2/2 with the layout's numerator/denominator",
+  "  rule; `test/time-signature-sheet.test.mjs` fails before the fix.",
+  "- `percussion` — the sheet was a stale Guitar Pro render that still carried `brassMuteOpen`",
+  "  and had no GM 35–87 review. It now renders the synthetic GM 35–87 fixture with duration",
+  "  variants and the small `pictOpen` marker; `test/percussion-sheet.test.mjs` fails before the fix.",
   "- `ornaments / Mapped set` — the trill mark and a following `wavy-line` start shared an",
   "  anchor: the wavy span began 0.8 spaces from the note while the trill glyph is 2.084",
   "  spaces wide. `src/layout/layout.ts` now starts the span after the trill's ink.",
@@ -184,6 +208,12 @@ const lines = [
   "",
 ];
 
-const out = `${root}../Notation Doc/GLYPH_VISUAL_REVIEW.md`;
-writeFileSync(out, lines.join("\n"));
-console.log(`wrote ${out} with ${rows.length} rows`);
+return lines.join("\n");
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const out = `${root}../Notation Doc/GLYPH_VISUAL_REVIEW.md`;
+  const text = buildGlyphVisualReview();
+  writeFileSync(out, text);
+  console.log(`wrote ${out} with ${rows.length} rows`);
+}
