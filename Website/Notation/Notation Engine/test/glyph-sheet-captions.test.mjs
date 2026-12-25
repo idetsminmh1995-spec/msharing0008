@@ -103,7 +103,7 @@ test("a rest caption's stated line matches the y it is drawn at", () => {
     const staff = local.filter((line) => Math.abs(line.y1 - nearest.y1) <= 5);
     assert.ok(staff.length >= 5, `${caption.id} has no five-line staff behind it`);
     const staffTop = Math.min(...staff.map((line) => line.y1));
-    const expected = /line 4/.test(caption.position) ? staffTop + 3 : staffTop + 2;
+    const expected = /line 4/.test(caption.position) ? staffTop + Math.max(0, staff.length - 4) : staffTop + 2;
     close(caption.y, expected, `${caption.id} ${caption.position}`);
   }
 });

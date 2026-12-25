@@ -63,15 +63,15 @@ defect. The percussion table lists one representative position per glyph.
 | fClef15ma | line 4 (from bottom) | y 100.00 | 0.00 |
 | cClef | line 3 (from bottom) | y 101.00 | 0.00 |
 | cClef8vb | line 3 (from bottom) | y 101.00 | 0.00 |
-| unpitchedPercussionClef1 | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
-| 4stringTabClef | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
-| 6stringTabClef | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
+| unpitchedPercussionClef1 | line 3 (from bottom, percussion) | y 128.00 | 0.00 |
+| 4stringTabClef | centred on the 6-line TAB staff | y 128.50 | 0.00 |
+| 6stringTabClef | centred on the 6-line TAB staff | y 128.50 | 0.00 |
 
 ### Rests
 
 | Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
 | --- | --- | --- | ---: |
-| restWhole | hangs below line 4 | y 21.00 | 0.00 |
+| restWhole | hangs below line 4 | y 19.00 | 0.00 |
 | restHalf | sits on line 3 | y 20.00 | 0.00 |
 | restQuarter | centred on line 3 | y 20.00 | 0.00 |
 | rest8th | centred on line 3 | y 47.00 | 0.00 |
@@ -79,10 +79,10 @@ defect. The percussion table lists one representative position per glyph.
 | rest32nd | centred on line 3 | y 47.00 | 0.00 |
 | rest64th | centred on line 3 | y 74.00 | 0.00 |
 | rest128th | centred on line 3 | y 74.00 | 0.00 |
-| restHBar | centred on line 3, spans the measure | y 74.00 | 0.00 |
-| restHBarLeft | centred on line 3, spans the measure | y 101.00 | 0.00 |
-| restHBarRight | centred on line 3, spans the measure | y 101.00 | 0.00 |
-| restHBarMiddle | centred on line 3, spans the measure | y 101.00 | 0.00 |
+| restHBar | H-bar, centred on line 3, spans the measure | y 74.00 | 0.00 |
+| restHBarLeft | left end of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
+| restHBarRight | right end of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
+| restHBarMiddle | middle of a multi-measure rest, centred on line 3 | y 101.00 | 0.00 |
 
 ### Noteheads
 
@@ -184,7 +184,8 @@ defect. The percussion table lists one representative position per glyph.
 | clefs | G | gClef, gClef8vb, gClef8va, gClef15mb, gClef15ma | line 2 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 21.00–48.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | clefs | F | fClef, fClef8vb, fClef8va, fClef15mb, fClef15ma | line 4 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 46.00–100.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | clefs | C | cClef, cClef8vb | line 3 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 101.00–101.00, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| clefs | Percussion / TAB | unpitchedPercussionClef1, 4stringTabClef, 6stringTabClef | line 3 (from bottom, percussion/TAB) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 128.00–128.00, 3 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | Percussion | unpitchedPercussionClef1 | line 3 (from bottom, percussion) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–10.00, y 128.00–128.00, 1 glyph; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | TAB | 4stringTabClef, 6stringTabClef | centred on the 6-line TAB staff | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 128.50–128.50, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | time-signatures | Digits | timeSig0, timeSig1, timeSig2, timeSig3, timeSig4, timeSig5, timeSig6, timeSig7, timeSig8, timeSig9 | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 16.50–97.50, 10 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | time-signatures | Common | timeSigCommon, timeSigCutCommon | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 97.50–97.50, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 7 flats | accidentalFlat | line 3; space 4; space 2; line 4; line 2; space 3; space 1 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 18.50–75.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
@@ -202,8 +203,8 @@ defect. The percussion table lists one representative position per glyph.
 | key-signatures | 5 sharps | accidentalSharp | line 5; space 3; space above staff; line 4; space 2 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 368.50–398.50, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 6 sharps | accidentalSharp | line 5; space 3; space above staff; line 4; space 2; space 4 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 396.00–452.50, 6 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 7 sharps | accidentalSharp | line 5; space 3; space above staff; line 4; space 2; space 4; line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 450.00–506.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| rests | Durations | restWhole, restHalf, restQuarter, rest8th, rest16th, rest32nd, rest64th, rest128th | hangs below line 4; sits on line 3; centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 20.00–74.00, 8 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| rests | Multi-bar | restHBar, restHBarLeft, restHBarRight, restHBarMiddle | centred on line 3, spans the measure | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 74.00–101.00, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| rests | Durations | restWhole, restHalf, restQuarter, rest8th, rest16th, rest32nd, rest64th, rest128th | hangs below line 4; sits on line 3; centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 19.00–74.00, 8 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| rests | Multi-bar | restHBar, restHBarLeft, restHBarRight, restHBarMiddle | H-bar, centred on line 3, spans the measure; left end of a multi-measure rest, centred on line 3; right end of a multi-measure rest, centred on line 3; middle of a multi-measure rest, centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 74.00–101.00, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | noteheads | Basic | noteheadDoubleWhole, noteheadWhole, noteheadHalf, noteheadBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 20.00–47.00, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | noteheads | X / plus / diamond | noteheadXWhole, noteheadXHalf, noteheadXBlack, noteheadPlusWhole, noteheadPlusHalf, noteheadPlusBlack, noteheadDiamondWhole, noteheadDiamondHalf, noteheadDiamondBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 47.00–128.00, 9 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | noteheads | Arrows / circled / triangles | noteheadLargeArrowUpWhole, noteheadLargeArrowUpHalf, noteheadLargeArrowUpBlack, noteheadLargeArrowDownWhole, noteheadLargeArrowDownHalf, noteheadLargeArrowDownBlack, noteheadCircledWhole, noteheadCircledHalf, noteheadCircledBlack, noteheadTriangleUpWhole, noteheadTriangleUpHalf, noteheadTriangleUpBlack, noteheadTriangleDownWhole, noteheadTriangleDownHalf, noteheadTriangleDownBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 128.00–263.00, 15 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
@@ -251,9 +252,10 @@ missing position rules are a documentation gap, not a caption error.
 
 ## Wrong rows found and fixed
 
-- `rests / Durations` — the whole rest was drawn on line 3, not hanging from line 4.
-  `src/layout/layout.ts` now places `restWhole` one line above the staff middle.
-  `test/rest-placement.test.mjs` fails before the fix and passes after it.
+- `rests / Durations` — the whole rest was drawn on line 3, and a first fix moved it
+  to line 2 from the bottom, which is still not line 4. It now hangs from line 4
+  (`staffTop + max(0, lines - 4)`); `test/rest-placement.test.mjs` fails before the
+  fix on 4-, 5- and 6-line staves and passes after it.
 - `ornaments / Mapped set` — the trill mark and a following `wavy-line` start shared an
   anchor: the wavy span began 0.8 spaces from the note while the trill glyph is 2.084
   spaces wide. `src/layout/layout.ts` now starts the span after the trill's ink.

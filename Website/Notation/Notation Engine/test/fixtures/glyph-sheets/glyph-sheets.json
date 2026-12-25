@@ -337,9 +337,9 @@
           "y": 128,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "Percussion",
           "internal": "percussion clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "line 3 (from bottom, percussion)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.528,
@@ -361,12 +361,12 @@
         {
           "glyph": "4stringTabClef",
           "x": 64.66666666666666,
-          "y": 128,
+          "y": 128.5,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "TAB",
           "internal": "4-string TAB clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "centred on the 6-line TAB staff",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.084,
@@ -381,19 +381,19 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 128,
-          "renderedY": 128,
+          "expectedY": 128.5,
+          "renderedY": 128.5,
           "difference": 0
         },
         {
           "glyph": "6stringTabClef",
           "x": 119.33333333333333,
-          "y": 128,
+          "y": 128.5,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "TAB",
           "internal": "6-string TAB clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "centred on the 6-line TAB staff",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.636,
@@ -408,8 +408,8 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 128,
-          "renderedY": 128,
+          "expectedY": 128.5,
+          "renderedY": 128.5,
           "difference": 0
         }
       ],
@@ -756,9 +756,9 @@
           "y": 128,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "Percussion",
           "internal": "percussion clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "line 3 (from bottom, percussion)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.528,
@@ -781,12 +781,12 @@
         {
           "glyph": "4stringTabClef",
           "x": 64.66666666666666,
-          "y": 128,
+          "y": 128.5,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "TAB",
           "internal": "4-string TAB clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "centred on the 6-line TAB staff",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.084,
@@ -801,20 +801,20 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 128,
-          "renderedY": 128,
+          "expectedY": 128.5,
+          "renderedY": 128.5,
           "difference": 0,
           "captionId": "clefs-13"
         },
         {
           "glyph": "6stringTabClef",
           "x": 119.33333333333333,
-          "y": 128,
+          "y": 128.5,
           "scale": 1,
           "source": "direct",
-          "rowLabel": "Percussion / TAB",
+          "rowLabel": "TAB",
           "internal": "6-string TAB clef",
-          "position": "line 3 (from bottom, percussion/TAB)",
+          "position": "centred on the 6-line TAB staff",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.636,
@@ -829,8 +829,8 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 128,
-          "renderedY": 128,
+          "expectedY": 128.5,
+          "renderedY": 128.5,
           "difference": 0,
           "captionId": "clefs-14"
         }
@@ -5720,7 +5720,7 @@
         {
           "glyph": "restWhole",
           "x": 10,
-          "y": 21,
+          "y": 19,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Durations",
@@ -5740,8 +5740,8 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 21,
-          "renderedY": 21,
+          "expectedY": 19,
+          "renderedY": 19,
           "difference": 0
         },
         {
@@ -5941,7 +5941,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, H-bar",
-          "position": "centred on line 3, spans the measure",
+          "position": "H-bar, centred on line 3, spans the measure",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 3.136,
@@ -5968,7 +5968,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, left end",
-          "position": "centred on line 3, spans the measure",
+          "position": "left end of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.508,
@@ -5995,7 +5995,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, right end",
-          "position": "centred on line 3, spans the measure",
+          "position": "right end of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.508,
@@ -6022,7 +6022,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, middle",
-          "position": "centred on line 3, spans the measure",
+          "position": "middle of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.312,
@@ -6046,7 +6046,7 @@
         {
           "glyph": "restWhole",
           "x": 10,
-          "y": 21,
+          "y": 19,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Durations",
@@ -6066,8 +6066,8 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "expectedY": 21,
-          "renderedY": 21,
+          "expectedY": 19,
+          "renderedY": 19,
           "difference": 0,
           "captionId": "rests-0"
         },
@@ -6275,7 +6275,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, H-bar",
-          "position": "centred on line 3, spans the measure",
+          "position": "H-bar, centred on line 3, spans the measure",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 3.136,
@@ -6303,7 +6303,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, left end",
-          "position": "centred on line 3, spans the measure",
+          "position": "left end of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.508,
@@ -6331,7 +6331,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, right end",
-          "position": "centred on line 3, spans the measure",
+          "position": "right end of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.508,
@@ -6359,7 +6359,7 @@
           "source": "direct",
           "rowLabel": "Multi-bar",
           "internal": "multi-bar rest, middle",
-          "position": "centred on line 3, spans the measure",
+          "position": "middle of a multi-measure rest, centred on line 3",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.312,

@@ -33,7 +33,7 @@ for (const lines of [1, 2, 3, 4, 5]) {
       const staff = layout.staves[0];
       const rest = layout.events[0];
       const middle = staff.y + (lines - 1) / 2 * staff.lineSpacing;
-      const expected = base === 1 && lines >= 4 ? staff.y + 3 * staff.lineSpacing : middle;
+      const expected = base === 1 && lines >= 4 ? staff.y + Math.max(0, lines - 4) * staff.lineSpacing : middle;
       assert.ok(Math.abs(rest.y - expected) <= 1e-6, `${base} rest sits at ${rest.y}, expected ${expected}`);
       assert.ok(rest.x >= staff.x && rest.x <= staff.x + staff.width, "rest is outside its staff");
     }

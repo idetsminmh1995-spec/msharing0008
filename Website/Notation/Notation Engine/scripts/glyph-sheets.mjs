@@ -39,7 +39,10 @@ function stepLabel(step) {
 function restPosition(name) {
   if (name === "restWhole") return "hangs below line 4";
   if (name === "restHalf") return "sits on line 3";
-  if (name.startsWith("restHBar")) return "centred on line 3, spans the measure";
+  if (name === "restHBar") return "H-bar, centred on line 3, spans the measure";
+  if (name === "restHBarLeft") return "left end of a multi-measure rest, centred on line 3";
+  if (name === "restHBarRight") return "right end of a multi-measure rest, centred on line 3";
+  if (name === "restHBarMiddle") return "middle of a multi-measure rest, centred on line 3";
   return "centred on line 3";
 }
 
@@ -57,7 +60,7 @@ function positionFor(family, row, name, step) {
     if (name.startsWith("gClef")) return "line 2 (from bottom)";
     if (name.startsWith("fClef")) return "line 4 (from bottom)";
     if (name.startsWith("cClef")) return "line 3 (from bottom)";
-    return "line 3 (from bottom, percussion/TAB)";
+    return "line 3 (from bottom, percussion)";
   }
   if (family.id === "time-signatures") return "centred on line 3";
   if (family.id === "noteheads") return "line 3, centred";
@@ -75,12 +78,13 @@ function positionFor(family, row, name, step) {
   return "line 3";
 }
 
-function staffYFor(family, item, staffTop) {
+function staffYFor(family, item, staffTop, lines) {
   if (family.id === "key-signatures") return staffTop + 4 - item.step;
-  if (family.id === "rests") return item.name === "restWhole" ? staffTop + 3 : staffTop + 2;
+  if (family.id === "rests") return item.name === "restWhole" ? staffTop + Math.max(0, lines - 4) : staffTop + 2;
   if (family.id === "clefs") {
     if (item.name.startsWith("gClef")) return staffTop + 3;
     if (item.name.startsWith("fClef")) return staffTop + 1;
+    if (item.name.endsWith("TabClef")) return staffTop + (lines - 1) / 2;
     return staffTop + 2;
   }
   if (family.id === "noteheads" || family.id === "accidentals") return staffTop + 2;
@@ -90,13 +94,14 @@ function staffYFor(family, item, staffTop) {
 }
 
 /** The line each anchor family is expected to sit on, independent of the drawing rule. */
-function expectedStaffY(family, item, staffTop) {
+function expectedStaffY(family, item, staffTop, lines) {
   if (family.id === "clefs") {
     if (item.name.startsWith("gClef")) return staffTop + 3;
     if (item.name.startsWith("fClef")) return staffTop + 1;
+    if (item.name.endsWith("TabClef")) return staffTop + (lines - 1) / 2;
     return staffTop + 2;
   }
-  if (family.id === "rests") return item.name === "restWhole" ? staffTop + 3 : staffTop + 2;
+  if (family.id === "rests") return item.name === "restWhole" ? staffTop + Math.max(0, lines - 4) : staffTop + 2;
   if (family.id === "noteheads" || family.id === "accidentals") return staffTop + 2;
   if (family.id === "ornaments") return staffTop - 1.5;
   return undefined;
@@ -177,10 +182,10 @@ function directSheet(family) {
     const rowTop = headerHeight + visualRow * rowHeight;
     const cellX = margin + column * cellWidth;
     const staffTop = rowTop + 4;
-    const lines = family.staffLines ?? 5;
+    const lines = cell.row.staffLines ?? family.staffLines ?? 5;
     parts.push(staffMarkup(cellX + 1, staffTop, Math.min(cellWidth - 4, 16), lines));
     const x = cellX + 2;
-    const y = staffYFor(family, cell.item, staffTop);
+    const y = staffYFor(family, cell.item, staffTop, lines);
     parts.push(glyphMarkup(glyphs, cell.item.name, x, y, cell.item.scale));
     if (cell.item.wavy) {
       const advance = glyphData(glyphs, cell.item.name).advanceWidth * cell.item.scale;
@@ -188,7 +193,7 @@ function directSheet(family) {
       parts.push(`<path data-wavy-sample="true" d="${wavyPath(start, y - 0.8, start + 6, y - 0.8)}" fill="none" stroke="#000" stroke-width="0.08"/>`);
     }
     const entry = entryFor(cell.item, x, y);
-    const expectedY = expectedStaffY(family, cell.item, staffTop);
+    const expectedY = expectedStaffY(family, cell.item, staffTop, lines);
     if (expectedY !== undefined) {
       entry.expectedY = expectedY;
       entry.renderedY = y;
@@ -289,7 +294,11 @@ const FAMILIES = [
     { label: "G", items: ["gClef", "gClef8vb", "gClef8va", "gClef15mb", "gClef15ma"] },
     { label: "F", items: ["fClef", "fClef8vb", "fClef8va", "fClef15mb", "fClef15ma"] },
     { label: "C", items: ["cClef", "cClef8vb"] },
-    { label: "Percussion / TAB", items: ["unpitchedPercussionClef1", "4stringTabClef", "6stringTabClef"] },
+    { label: "Percussion", staffLines: 5, items: ["unpitchedPercussionClef1"] },
+    { label: "TAB", staffLines: 6, items: [
+      { name: "4stringTabClef", position: "centred on the 6-line TAB staff" },
+      { name: "6stringTabClef", position: "centred on the 6-line TAB staff" },
+    ] },
   ] },
   { id: "time-signatures", title: "Time signatures", kind: "direct", rows: [
     { label: "Digits", items: ["timeSig0", "timeSig1", "timeSig2", "timeSig3", "timeSig4", "timeSig5", "timeSig6", "timeSig7", "timeSig8", "timeSig9"] },

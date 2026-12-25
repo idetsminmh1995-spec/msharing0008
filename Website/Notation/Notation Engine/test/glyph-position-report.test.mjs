@@ -59,7 +59,7 @@ test("the drawn clefs sit on their MusicXML lines, counted from the bottom", () 
 });
 
 test("noteheads and accidentals sit on line 3 while ornaments sit 1.5 spaces above", () => {
-  for (const [id, glyph, offset] of [["noteheads", "noteheadDoubleWhole", 2], ["accidentals", "accidentalSharp", 2], ["ornaments", "ornamentTrill", -1.5], ["rests", "restWhole", 3], ["rests", "restHalf", 2]]) {
+  for (const [id, glyph, offset] of [["noteheads", "noteheadDoubleWhole", 2], ["accidentals", "accidentalSharp", 2], ["ornaments", "ornamentTrill", -1.5], ["rests", "restWhole", 1], ["rests", "restHalf", 2]]) {
     const svg = readFileSync(new URL(`./fixtures/glyph-sheets/${id}.svg`, import.meta.url), "utf8");
     const caption = firstCaption(svg, glyph);
     const staffTop = staffTopFor(svg, caption.x, caption.y);

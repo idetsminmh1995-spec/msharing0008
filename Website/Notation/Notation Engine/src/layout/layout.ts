@@ -1745,7 +1745,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const restY = tablature
                 ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
                 : event.displayPitch === undefined
-                  ? glyphName === "restWhole" && (entry.lines ?? 5) >= 4 ? staffTop + 3 * lineSpacing : staffMiddle
+                  ? glyphName === "restWhole" && (entry.lines ?? 5) >= 4 ? staffTop + Math.max(0, (entry.lines ?? 5) - 4) * lineSpacing : staffMiddle
                   : staffY(event.displayPitch, eventClef, staffTop, staffHeight);
               const restMetrics = metrics(glyphName);
               if (voiceRank > 0 && entry.percussion !== true) {
