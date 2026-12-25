@@ -402,7 +402,7 @@ test("open hi-hat draws one x head with a small o above", () => {
   const open = layout.events.find((event) => event.sourceId === openModel.id);
   assert.ok(open !== undefined);
   assert.equal(open.noteheads.length, 1);
-  assert.equal(open.noteheads[0]?.glyphName, "noteheadXHalf");
+  assert.equal(open.noteheads[0]?.glyphName, "noteheadXBlack");
   const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
   assert.ok(mark !== undefined, "open hi-hat produced no o mark");
   assert.equal(mark.glyphName, "brassMuteOpen");

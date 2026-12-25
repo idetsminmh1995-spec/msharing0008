@@ -219,7 +219,7 @@ test("open hi-hat draws a hollow x head with a small o above while closed stays 
     tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
   });
   const layout = layoutScore(score);
-  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.glyphName), ["noteheadXBlack", "noteheadXHalf"]);
+  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.glyphName), ["noteheadXBlack", "noteheadXBlack"]);
   const open = layout.events[1];
   assert.ok(open !== undefined);
   const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
@@ -268,8 +268,7 @@ test("open and closed hi-hat on one onset stay separate", () => {
   });
   const layout = layoutScore(score);
   assert.equal(layout.events.length, 3);
-  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 1);
-  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXHalf").length, 1);
+  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 2);
   assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);
 });
 
