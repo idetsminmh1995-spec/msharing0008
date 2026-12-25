@@ -901,3 +901,23 @@ The corpus test measures Bravura ink boxes and fails below 0.75. MuseScore
 layout hints remain a report, not a claim: stems/beams are recomputed and
 `<offset>`/`<placement>`/`<autoplace>` are still open. The detailed record is
 [`Notation-Oracle-Clef-2026-12-06.md`](Notation-Oracle-Clef-2026-12-06.md).
+
+## 2026-12-25 — Owner decisions still pending (E)
+
+Two items in Plan §10/§11 need an owner decision or an owner-supplied file.
+Neither is implemented here.
+
+**E1 — Export and transpose boundary.** The engine currently follows Option A:
+`exportScore()` is a data dispatcher for `musicxml`, `midi` and `json`;
+`transposeScore()` is a pure transform; there is no `ScoreHistory` and no
+editor undo stack. The host owns the export workflow, the print/raster step
+and history. Option B would move an export/transpose workflow and editor
+history into Notation. That is a scope change: it must be recorded in Plan §8
+and §10 before any code, and it would take interaction ownership that §8 gives
+to Writer. The Plan, this document and `API.md` all describe Option A, so they
+agree with the shipped behavior; the owner has not signed off on either option.
+
+**E2 — Second red-circle drum case.** The report could not reproduce a second
+red-circle case from any repository score file, so no regression test exists.
+To close it, supply the score or the exact steps; if it reproduces, the case
+gets a failing test before the fix. Plan §11 lists it as not verified.
