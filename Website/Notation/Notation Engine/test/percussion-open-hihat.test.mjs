@@ -142,6 +142,39 @@ test("B1: hands and feet stems are separate lines on every beat", () => {
   }
 });
 
+test("B2: every voice at one onset shares one note column without merging unisons", () => {
+  const voice = (number, id, pitch) => makeVoice({
+    id: `voice-${number}`, number,
+    events: [makeNote({ id, position: fraction(0, 4), writtenDuration: makeWrittenDuration(4), pitch, notehead: "normal", stem: number % 2 === 0 ? "down" : "up" })],
+  });
+  const score = makeScore({
+    id: "b2", title: "B2",
+    instruments: [makeInstrument({ id: "kit", name: "Drum Kit", percussion: true })],
+    parts: [makePart({
+      id: "part", name: "Drum Kit", instrumentId: "kit",
+      staves: [makeStaff({
+        id: "staff", number: 1,
+        measures: [makeMeasure({
+          id: "measure", number: "1",
+          attributes: makeAttributes({ clef: makeClef("percussion"), time: makeTime(4, 4) }),
+          voices: [
+            voice(1, "hat", makePitch("G", 0, 5)),
+            voice(2, "snare", makePitch("C", 0, 5)),
+            voice(3, "kick", makePitch("F", 0, 4)),
+            voice(4, "unison", makePitch("C", 0, 5)),
+          ],
+        })],
+      })],
+    })],
+  });
+  const layout = layoutScore(score);
+  assert.equal(layout.events.length, 4, "unison pitches from two voices must stay two events");
+  const xs = layout.events.map((event) => event.noteheads[0]?.x);
+  assert.ok(xs.every((x) => x !== undefined && Math.abs(x - xs[0]) < 1e-6), `voices drifted out of one column: ${xs.join(", ")}`);
+  const unison = layout.events.filter((event) => event.noteheads[0]?.pitch === "C5");
+  assert.equal(unison.length, 2, "two C5 voices must keep two noteheads");
+});
+
 test("A2: half-open and closed states use their own SMuFL markers", () => {
   const cases = [
     ["x-half-open", "pictHalfOpen1"],
