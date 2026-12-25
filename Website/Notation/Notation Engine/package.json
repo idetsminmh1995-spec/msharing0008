@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "M Sharing Notation Engine — rebuilt from the new plan",
+  "description": "M Sharing Notation Engine \u2014 rebuilt from the new plan",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -34,7 +34,12 @@
     "corpus:geometry": "node scripts/corpus-geometry.mjs",
     "guitar:sheet": "node scripts/guitar-glyph-sheet.mjs",
     "glyph:sheets": "node scripts/glyph-sheets.mjs",
-    "glyph:check": "node --test test/glyph-sheets.test.mjs"
+    "glyph:check": "node --test test/glyph-sheets.test.mjs",
+    "coverage:sheets": "node scripts/coverage-sheets.mjs",
+    "percussion:snapshot": "node scripts/percussion-snapshot.mjs",
+    "percussion:review": "node scripts/percussion-review.mjs",
+    "glyph:review": "node scripts/glyph-visual-review.mjs",
+    "oracle:report": "node scripts/source-oracle-report.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
