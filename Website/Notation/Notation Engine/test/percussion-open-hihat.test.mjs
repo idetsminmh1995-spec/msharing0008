@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   fraction, layoutScore, makeAttributes, makeChord, makeClef, makeInstrument, makeMeasure,
   makeNote, makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
+  pitchToMidi,
 } from "../dist/index.js";
 
 const DURATIONS = [
@@ -173,6 +174,38 @@ test("B2: every voice at one onset shares one note column without merging unison
   assert.ok(xs.every((x) => x !== undefined && Math.abs(x - xs[0]) < 1e-6), `voices drifted out of one column: ${xs.join(", ")}`);
   const unison = layout.events.filter((event) => event.noteheads[0]?.pitch === "C5");
   assert.equal(unison.length, 2, "two C5 voices must keep two noteheads");
+});
+
+test("B3: a tone without a notehead takes its lane from the sounding GM key", () => {
+  const openKey = makePitch("A", 1, 2);
+  const snareKey = makePitch("D", 0, 2);
+  assert.equal(pitchToMidi(openKey), 46);
+  assert.equal(pitchToMidi(snareKey), 38);
+  const note = layoutScore(percussionScore([makeNote({
+    id: "keyed-open", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+    pitch: makePitch("G", 0, 5), soundingPitch: openKey,
+  })])).events[0];
+  assert.equal(note?.noteheads[0]?.glyphName, "noteheadXBlack");
+  const noteLayout = layoutScore(percussionScore([makeNote({
+    id: "keyed-open", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+    pitch: makePitch("G", 0, 5), soundingPitch: openKey,
+  })]));
+  assert.equal(noteLayout.marks.find((mark) => mark.value === "open-hi-hat")?.glyphName, "pictOpen");
+
+  const chord = layoutScore(percussionScore([makeChord({
+    id: "keyed-chord", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+    pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+    soundingPitches: [openKey, snareKey],
+  })])).events[0];
+  assert.deepEqual(chord?.noteheads.map((head) => head.glyphName), ["noteheadXBlack", "noteheadBlack"]);
+
+  const stated = layoutScore(percussionScore([makeChord({
+    id: "stated", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+    pitches: [makePitch("G", 0, 5), makePitch("C", 0, 5)],
+    soundingPitches: [openKey, snareKey], toneNoteheads: ["cross", "normal"],
+  })]));
+  assert.deepEqual(stated.events[0]?.noteheads.map((head) => head.glyphName), ["noteheadPlusBlack", "noteheadBlack"]);
+  assert.equal(stated.marks.some((mark) => mark.value === "open-hi-hat"), false, "a stated tone notehead must win over the lane table");
 });
 
 test("A2: half-open and closed states use their own SMuFL markers", () => {

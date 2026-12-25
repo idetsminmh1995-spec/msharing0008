@@ -7,7 +7,7 @@ import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import { CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
 import { GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
-import { drumDisplayForPitch } from "../mapping/drums.js";
+import { drumDisplayFor, drumDisplayForPitch, percussionKeyForNote } from "../mapping/drums.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
@@ -452,16 +452,18 @@ function drumLike(record: EventRecord): boolean {
   return record.percussion || (record.event.kind === "note" && record.event.notehead === "x");
 }
 
-/** A percussion notehead the file did not state comes from its written lane. */
-function percussionNotehead(percussion: boolean, pitch: Pick<Pitch, "step" | "octave">, statedNotehead: string | undefined): string | undefined {
+/** A percussion notehead the file did not state comes from its lane and sounding key. */
+function percussionNotehead(percussion: boolean, pitch: Pitch, statedNotehead: string | undefined, soundingPitch?: Pitch): string | undefined {
   if (!percussion || statedNotehead !== undefined) return statedNotehead;
-  return drumDisplayForPitch(pitch)?.notehead;
+  const resolved = percussionKeyForNote({ pitch, ...(soundingPitch === undefined ? {} : { soundingPitch }) });
+  return (resolved === undefined ? undefined : drumDisplayFor(resolved.key)?.notehead) ?? drumDisplayForPitch(pitch)?.notehead;
 }
 
 /** A percussion stem the file did not state comes from the same lane table. */
-function percussionStem(percussion: boolean, pitch: Pick<Pitch, "step" | "octave">, statedNotehead: string | undefined): "up" | "down" | undefined {
+function percussionStem(percussion: boolean, pitch: Pitch, statedNotehead: string | undefined, soundingPitch?: Pitch): "up" | "down" | undefined {
   if (!percussion) return undefined;
-  return drumDisplayForPitch(pitch, statedNotehead)?.stem;
+  const resolved = percussionKeyForNote({ pitch, ...(statedNotehead === undefined ? {} : { notehead: statedNotehead }), ...(soundingPitch === undefined ? {} : { soundingPitch }) });
+  return (resolved === undefined ? undefined : drumDisplayFor(resolved.key)?.stem) ?? drumDisplayForPitch(pitch, statedNotehead)?.stem;
 }
 
 function autoBeamUnit(time: TimeSignature | undefined): Fraction {
@@ -1640,8 +1642,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           if (display === "tab") return 1.6;
           if (display === "slash" || display === "numbered") return 1.2;
           const glyphs = event.kind === "note"
-            ? [noteheadGlyphFor(base, percussionNotehead(entry.percussion, event.pitch, event.notehead))]
-            : event.tones.map((tone) => noteheadGlyphFor(base, percussionNotehead(entry.percussion, tone.pitch, tone.notehead)));
+            ? [noteheadGlyphFor(base, percussionNotehead(entry.percussion, event.pitch, event.notehead, event.soundingPitch))]
+            : event.tones.map((tone) => noteheadGlyphFor(base, percussionNotehead(entry.percussion, tone.pitch, tone.notehead, tone.soundingPitch)));
           if (glyphs.length === 0) return 1.2;
           let right = Math.max(...glyphs.map((glyph) => metrics(glyph).bBox.bBoxNE[0]));
           const dots = event.writtenDuration.dots ?? 0;
@@ -1803,7 +1805,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headPitch = event.kind === "note" ? event.pitch : event.tones[0]?.pitch;
             const headStated = event.kind === "note" ? event.notehead : event.tones[0]?.notehead;
-            const headGlyph = noteheadGlyphFor(base, headPitch === undefined ? headStated : percussionNotehead(entry.percussion, headPitch, headStated));
+            const headGlyph = noteheadGlyphFor(base, headPitch === undefined ? headStated : percussionNotehead(entry.percussion, headPitch, headStated, headPitch === undefined ? undefined : (event.kind === "note" ? event.soundingPitch : event.tones[0]?.soundingPitch)));
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
             const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
             const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
@@ -1815,7 +1817,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 ? "harmonic"
                 : deadTechnique && (statedNotehead === undefined || statedNotehead === "normal") ? "x" : statedNotehead;
               const toneParentheses = ghostTechnique || (event.kind === "note" ? event.noteheadParentheses : event.tones[index]?.noteheadParentheses);
-              const laneNotehead = percussionNotehead(entry.percussion, pitchValue, toneNotehead);
+              const laneNotehead = percussionNotehead(entry.percussion, pitchValue, toneNotehead, event.kind === "note" ? event.soundingPitch : event.tones[index]?.soundingPitch);
               const toneGlyph = display === "slash"
                 ? noteheadGlyphFor(base, "slash")
                 : noteheadGlyphFor(base, display === "numbered" ? undefined : laneNotehead);
@@ -1869,8 +1871,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const belowDistance = bottomY - middle;
             const laneStem = entry.percussion
               ? event.kind === "note"
-                ? percussionStem(true, event.pitch, event.notehead)
-                : event.tones.map((tone) => percussionStem(true, tone.pitch, tone.notehead)).find((stem) => stem !== undefined)
+                ? percussionStem(true, event.pitch, event.notehead, event.soundingPitch)
+                : event.tones.map((tone) => percussionStem(true, tone.pitch, tone.notehead, tone.soundingPitch)).find((stem) => stem !== undefined)
               : undefined;
             const direction: "up" | "down" = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
@@ -1948,8 +1950,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const safeTop = Math.min(topY, staffTop);
             const articulations = [...(event.articulations ?? [])];
             const hiHatTone = event.kind === "note"
-              ? event.notehead === undefined ? undefined : { notehead: event.notehead, index: 0 }
-              : event.tones.map((tone, index) => tone.notehead === undefined ? undefined : { notehead: tone.notehead, index }).find((tone) => tone !== undefined && HI_HAT_MARKERS[tone.notehead] !== undefined);
+              ? (() => {
+                const lane = percussionNotehead(entry.percussion, event.pitch, event.notehead, event.soundingPitch);
+                return lane !== undefined && HI_HAT_MARKERS[lane] !== undefined ? { notehead: lane, index: 0 } : undefined;
+              })()
+              : event.tones.map((tone, index) => {
+                const lane = percussionNotehead(entry.percussion, tone.pitch, tone.notehead, tone.soundingPitch);
+                return lane !== undefined && HI_HAT_MARKERS[lane] !== undefined ? { notehead: lane, index } : undefined;
+              }).find((tone) => tone !== undefined);
             const hiHatMarker = hiHatTone === undefined ? undefined : HI_HAT_MARKERS[hiHatTone.notehead];
             if (hiHatMarker !== undefined && !articulations.includes(hiHatMarker.value)) articulations.push(hiHatMarker.value);
             const aboveArticulations = articulations.filter((articulation) => {

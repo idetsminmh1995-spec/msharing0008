@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DRUM_INSTRUMENTS, drumDisplayForPitch, fraction, layoutScore, makeChord, makeClef, makeInstrument, makeMeasure, makeNote,
-  makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, midiToScore, noteheadGlyphFor, readMusicXml,
+  makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, midiToScore, noteheadGlyphFor, pitchToMidi, readMusicXml,
 } from "../dist/index.js";
 
 function midiScore(key) {
@@ -31,7 +31,9 @@ test("a percussion event without notehead or stem takes both from its written la
         }
       }
     }
-    const lane = drumDisplayForPitch({ step: mapping.step, octave: mapping.octave });
+    const source = score.parts[0].staves[0].measures[0].voices[0].events[0];
+    const explicit = pitchToMidi(source.soundingPitch) !== pitchToMidi(source.pitch) && DRUM_INSTRUMENTS[pitchToMidi(source.soundingPitch)] !== undefined;
+    const lane = explicit ? mapping : drumDisplayForPitch({ step: mapping.step, octave: mapping.octave });
     const event = layoutScore(score).events[0];
     assert.equal(event.noteheads[0].glyphName, noteheadGlyphFor(4, lane?.notehead), `GM ${key} inferred the wrong notehead`);
     assert.equal(event.stem?.direction, lane?.stem, `GM ${key} inferred the wrong stem`);
