@@ -133,6 +133,7 @@ export function sourceMusicXml(bytes, filename) {
   let ties = 0;
   let slurs = 0;
   let tuplets = 0;
+  let lyrics = 0;
   for (const part of parts) {
     const measures = elementChildren(part, "measure");
     const staves = musicXmlStaves(part, measures);
@@ -165,9 +166,12 @@ export function sourceMusicXml(bytes, filename) {
         clefs.push(clef);
       }
       for (const note of elementChildren(measure, "note")) {
-        ties += descendants(note, "tie").filter((tie) => attributeOf(tie, "type") === "start").length;
+        const tieStarts = descendants(note, "tie").filter((tie) => attributeOf(tie, "type") === "start").length;
+        const tiedStarts = descendants(note, "tied").filter((tied) => attributeOf(tied, "type") === "start").length;
+        ties += tieStarts > 0 || tiedStarts > 0 ? 1 : 0;
         slurs += descendants(note, "slur").filter((slur) => attributeOf(slur, "type") === "start").length;
         tuplets += descendants(note, "time-modification").length;
+        lyrics += descendants(note, "lyric").length;
         const pitch = firstChild(note, "pitch");
         if (pitch !== undefined) {
           const parsed = musicXmlPitch(pitch);
@@ -182,7 +186,7 @@ export function sourceMusicXml(bytes, filename) {
       }
     });
   }
-  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets, lyrics };
 }
 
 function parseFraction(value) {
@@ -341,23 +345,31 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
   let ties = 0;
   let slurs = 0;
   let tuplets = 0;
+  let lyrics = 0;
   for (const part of score.parts) {
     const isPercussion = part.instrumentId !== undefined && percussion.has(part.instrumentId);
     for (const staff of part.staves) {
       measureCount += staff.measures.length;
       let key;
       let time;
+      let clef;
       staff.measures.forEach((measure, measureIndex) => {
         if (measure.attributes?.key !== undefined) key = measure.attributes.key;
         if (measure.attributes?.time !== undefined) time = measure.attributes.time;
-        if (measure.attributes?.clef !== undefined) clefs.push(`${measure.attributes.clef.sign}${measure.attributes.clef.line ?? ""}`);
+        if (measure.attributes?.clef !== undefined) clef = measure.attributes.clef;
+        clefs.push(`${clef?.sign ?? "G"}${clef?.line ?? ""}`);
         keyTimes.push(`${measureIndex}|${key?.fifths ?? 0}|${includeKeyMode ? (key?.mode ?? "major") : ""}|${time?.beats ?? 4}/${time?.beatUnit ?? 4}`);
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind !== "rest") addMeasureDuration(durationByMeasure, measureIndex, fractionToNumber(event.duration) * 4);
-            if (event.tie?.start === true) ties += 1;
+            if (event.kind === "chord") {
+              ties += event.tones.filter((tone) => tone.tie?.start === true).length;
+            } else if (event.tie?.start === true) {
+              ties += 1;
+            }
             if (event.slur?.start === true) slurs += 1;
-            if (event.writtenDuration?.tuplet !== undefined) tuplets += 1;
+            if (event.writtenDuration?.tuplet !== undefined) tuplets += event.kind === "chord" ? event.tones.length : 1;
+            lyrics += event.lyrics?.length ?? 0;
             if (isPercussion) {
               if (event.kind === "note") percussionPitches.push(enginePitchMidi(event.soundingPitch));
               else if (event.kind === "chord") for (const tone of event.tones) percussionPitches.push(enginePitchMidi(tone.soundingPitch));
@@ -377,7 +389,7 @@ export function engineFacts(score, { includeKeyMode = true } = {}) {
       });
     }
   }
-  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets };
+  return { measureCount, pitches, spellings, durationByMeasure, keyTimes, clefs, ties, slurs, tuplets, lyrics };
 }
 
 export function sourceFacts(bytes, filename) {
