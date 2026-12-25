@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
+import * as engine from "../dist/index.js";
 import {
   fraction, layoutScore, makeAttributes, makeChord, makeClef, makeInstrument, makeMeasure,
   makeNote, makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
-  pitchToMidi,
+  pitchToMidi, readMusicXml,
 } from "../dist/index.js";
+
+const adapterPath = fileURLToPath(new URL("../../../Writer/Writer Engine/score-adapter.js", import.meta.url));
+const adapter = await import(`data:text/javascript;base64,${Buffer.from(readFileSync(adapterPath, "utf8")).toString("base64")}`);
 
 const DURATIONS = [
   [1, "noteheadXWhole"],
@@ -206,6 +212,50 @@ test("B3: a tone without a notehead takes its lane from the sounding GM key", ()
   })]));
   assert.deepEqual(stated.events[0]?.noteheads.map((head) => head.glyphName), ["noteheadPlusBlack", "noteheadBlack"]);
   assert.equal(stated.marks.some((mark) => mark.value === "open-hi-hat"), false, "a stated tone notehead must win over the lane table");
+});
+
+test("C1: the Writer adapter and MusicXML render the same percussion notation", () => {
+  const quarter = { numerator: 1, denominator: 4 };
+  const writerDocument = {
+    schemaVersion: 1,
+    id: "writer-percussion",
+    title: "Percussion adapter",
+    instruments: [{ id: "kit", name: "Drum Kit", percussion: true }],
+    parts: [{
+      id: "part", name: "Drum Kit", instrumentId: "kit",
+      staves: [{
+        id: "staff", number: 1,
+        measures: [{
+          id: "measure", number: 1,
+          meter: { beats: 4, beatUnit: 4 },
+          clef: { sign: "percussion" },
+          keySignature: { fifths: 0 },
+          voices: [{
+            id: "voice", number: 1,
+            events: [
+              { kind: "note", id: "open", onsetPosition: { numerator: 0, denominator: 4 }, duration: quarter, pitch: { step: "G", octave: 5, alter: 0 }, soundingPitch: { step: "A", alter: 1, octave: 2 }, notehead: "x-open", stem: "up" },
+              { kind: "note", id: "snare", onsetPosition: { numerator: 1, denominator: 4 }, duration: quarter, pitch: { step: "C", octave: 5, alter: 0 }, soundingPitch: { step: "D", alter: 0, octave: 2 }, notehead: "normal", stem: "up" },
+              { kind: "chord", id: "chord", onsetPosition: { numerator: 2, denominator: 4 }, duration: quarter, pitches: [{ step: "G", octave: 5, alter: 0 }, { step: "C", octave: 5, alter: 0 }], pitchSounding: [{ step: "A", alter: 1, octave: 2 }, { step: "D", alter: 0, octave: 2 }], stem: "up" },
+              { kind: "note", id: "snare-2", onsetPosition: { numerator: 3, denominator: 4 }, duration: quarter, pitch: { step: "C", octave: 5, alter: 0 }, soundingPitch: { step: "D", alter: 0, octave: 2 }, notehead: "normal", stem: "up" },
+            ],
+          }],
+        }],
+      }],
+    }],
+  };
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name><score-instrument id="I47"><instrument-name>Open Hi-Hat</instrument-name></score-instrument><midi-instrument id="I47"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>47</midi-unpitched></midi-instrument><score-instrument id="I39"><instrument-name>Acoustic Snare</instrument-name></score-instrument><midi-instrument id="I39"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I47"/><voice>1</voice><type>quarter</type><notehead>x-open</notehead><stem>up</stem></note><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I39"/><voice>1</voice><type>quarter</type><notehead>normal</notehead><stem>up</stem></note><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I47"/><voice>1</voice><type>quarter</type><notehead>x-open</notehead><stem>up</stem></note><note><chord/><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I39"/><voice>1</voice><type>quarter</type><notehead>normal</notehead><stem>up</stem></note><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I39"/><voice>1</voice><type>quarter</type><notehead>normal</notehead><stem>up</stem></note></measure></part></score-partwise>`;
+  const adapterScore = adapter.toCanonicalScore(writerDocument, engine);
+  const xmlScore = readMusicXml(xml).score;
+  const signature = (layout) => ({
+    events: layout.events.map((event) => ({
+      pitch: event.noteheads.map((head) => head.pitch),
+      glyphs: event.noteheads.map((head) => head.glyphName),
+      stem: event.stem?.direction,
+      y: event.noteheads.map((head) => head.y),
+    })),
+    marks: layout.marks.map((mark) => ({ value: mark.value, glyph: mark.glyphName, scale: mark.glyphScale, y: mark.y })),
+  });
+  assert.deepEqual(signature(layoutScore(adapterScore)), signature(layoutScore(xmlScore)));
 });
 
 test("A2: half-open and closed states use their own SMuFL markers", () => {
