@@ -1863,6 +1863,29 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                   ...(tone.tie?.stop === true ? { tied: true } : {}),
                 }])
               : [];
+            if (entry.percussion) {
+              const tones = event.kind === "note"
+                ? [{ id: event.id, pitch: event.pitch, soundingPitch: event.soundingPitch, notehead: event.notehead }]
+                : event.tones.map((tone) => ({ id: tone.id, pitch: tone.pitch, soundingPitch: tone.soundingPitch, notehead: tone.notehead }));
+              for (const tone of tones) {
+                if (tone.notehead !== undefined) continue;
+                const resolved = percussionKeyForNote({ pitch: tone.pitch, ...(tone.soundingPitch === undefined ? {} : { soundingPitch: tone.soundingPitch }) });
+                if (resolved !== undefined && drumDisplayFor(resolved.key)?.notehead !== undefined) {
+                  diagnostics.push({ code: "PERC_FIELD_DERIVED", severity: "info", message: `${tone.id} notehead derived from ${resolved.source === "explicit" ? "the sounding key" : "the lane table"}` });
+                } else {
+                  diagnostics.push({ code: "PERC_FIELD_MISSING", severity: "warning", message: `${tone.id} has no notehead and no lane entry` });
+                }
+              }
+              if (event.stem === undefined) {
+                const first = tones[0];
+                const resolved = first === undefined ? undefined : percussionKeyForNote({ pitch: first.pitch, ...(first.notehead === undefined ? {} : { notehead: first.notehead }), ...(first.soundingPitch === undefined ? {} : { soundingPitch: first.soundingPitch }) });
+                if (resolved !== undefined && drumDisplayFor(resolved.key)?.stem !== undefined) {
+                  diagnostics.push({ code: "PERC_FIELD_DERIVED", severity: "info", message: `${event.id} stem derived from ${resolved.source === "explicit" ? "the sounding key" : "the lane table"}` });
+                } else {
+                  diagnostics.push({ code: "PERC_FIELD_MISSING", severity: "warning", message: `${event.id} has no stem and no lane entry` });
+                }
+              }
+            }
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
             const middle = staffTop + 2 * lineSpacing;

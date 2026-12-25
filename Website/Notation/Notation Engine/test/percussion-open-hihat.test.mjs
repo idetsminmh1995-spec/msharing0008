@@ -258,6 +258,30 @@ test("C1: the Writer adapter and MusicXML render the same percussion notation", 
   assert.deepEqual(signature(layoutScore(adapterScore)), signature(layoutScore(xmlScore)));
 });
 
+test("C2: a derived or missing percussion field is reported, never guessed silently", () => {
+  const lane = layoutScore(percussionScore([makeNote({
+    id: "kick-lane", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4), pitch: makePitch("F", 0, 5),
+  })]));
+  const laneCodes = lane.diagnostics.filter((diagnostic) => diagnostic.code === "PERC_FIELD_DERIVED");
+  assert.equal(laneCodes.length, 2);
+  assert.ok(laneCodes.some((diagnostic) => /notehead derived from the lane table/.test(diagnostic.message)));
+  assert.ok(laneCodes.some((diagnostic) => /stem derived from the lane table/.test(diagnostic.message)));
+
+  const sounding = layoutScore(percussionScore([makeNote({
+    id: "open-key", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+    pitch: makePitch("G", 0, 5), soundingPitch: makePitch("A", 1, 2),
+  })]));
+  assert.ok(sounding.diagnostics.some((diagnostic) => diagnostic.code === "PERC_FIELD_DERIVED" && /notehead derived from the sounding key/.test(diagnostic.message)));
+
+  const missing = layoutScore(percussionScore([makeNote({
+    id: "unknown-lane", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4), pitch: makePitch("C", 0, 7),
+  })]));
+  const missingCodes = missing.diagnostics.filter((diagnostic) => diagnostic.code === "PERC_FIELD_MISSING");
+  assert.equal(missingCodes.length, 2);
+  assert.ok(missingCodes.some((diagnostic) => /has no notehead/.test(diagnostic.message)));
+  assert.ok(missingCodes.some((diagnostic) => /has no stem/.test(diagnostic.message)));
+});
+
 test("A2: half-open and closed states use their own SMuFL markers", () => {
   const cases = [
     ["x-half-open", "pictHalfOpen1"],
