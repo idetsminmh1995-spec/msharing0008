@@ -405,7 +405,7 @@ test("open hi-hat draws one x head with a small o above", () => {
   assert.equal(open.noteheads[0]?.glyphName, "noteheadXBlack");
   const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
   assert.ok(mark !== undefined, "open hi-hat produced no o mark");
-  assert.equal(mark.glyphName, "brassMuteOpen");
+  assert.equal(mark.glyphName, "pictOpen");
   assert.equal(mark.placement, "above");
   assert.ok(mark.y < open.noteheads[0].y, "o mark should sit above the x head");
   assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);

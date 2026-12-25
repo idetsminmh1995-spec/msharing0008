@@ -227,8 +227,23 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   "breath-mark-upbow": "breathMarkUpbow",
   "breath-mark-salzedo": "breathMarkSalzedo",
   caesura: "caesura",
-  "open-hi-hat": "brassMuteOpen",
+  "open-hi-hat": "pictOpen",
 };
+
+interface HiHatMarker {
+  readonly value: string;
+  readonly glyphName: string;
+  readonly scale: number;
+}
+
+const HI_HAT_MARKERS: Readonly<Record<string, HiHatMarker>> = Object.freeze({
+  "x-open": { value: "open-hi-hat", glyphName: "pictOpen", scale: 0.35 },
+  "x-half-open": { value: "half-open-hi-hat", glyphName: "pictHalfOpen1", scale: 0.35 },
+  "x-half-open-2": { value: "half-open-hi-hat-2", glyphName: "pictHalfOpen2", scale: 0.35 },
+  "x-closed": { value: "closed-hi-hat", glyphName: "brassMuteClosed", scale: 0.35 },
+});
+
+const HI_HAT_MARKER_VALUES: ReadonlySet<string> = new Set(Object.values(HI_HAT_MARKERS).map((marker) => marker.value));
 
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   staccato: "articStaccatoBelow",
@@ -1932,12 +1947,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const lyricBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const safeTop = Math.min(topY, staffTop);
             const articulations = [...(event.articulations ?? [])];
-            const openHiHat = event.kind === "note"
-              ? event.notehead === "x-open"
-              : event.tones.some((tone) => tone.notehead === "x-open");
-            if (openHiHat && !articulations.includes("open-hi-hat")) articulations.push("open-hi-hat");
+            const hiHatTone = event.kind === "note"
+              ? event.notehead === undefined ? undefined : { notehead: event.notehead, index: 0 }
+              : event.tones.map((tone, index) => tone.notehead === undefined ? undefined : { notehead: tone.notehead, index }).find((tone) => tone !== undefined && HI_HAT_MARKERS[tone.notehead] !== undefined);
+            const hiHatMarker = hiHatTone === undefined ? undefined : HI_HAT_MARKERS[hiHatTone.notehead];
+            if (hiHatMarker !== undefined && !articulations.includes(hiHatMarker.value)) articulations.push(hiHatMarker.value);
             const aboveArticulations = articulations.filter((articulation) => {
-              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || HI_HAT_MARKER_VALUES.has(articulation);
               return (event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above")) === "above";
             }).length;
             const aboveOrnaments = (event.ornaments ?? []).filter((ornament) => (event.ornamentPlacements?.[ornament] ?? "above") === "above").length;
@@ -1994,8 +2010,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             let aboveArticulationIndex = 0;
             let belowArticulationIndex = 0;
             for (const articulation of articulations) {
-              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || articulation === "open-hi-hat";
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura" || HI_HAT_MARKER_VALUES.has(articulation);
               const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
+              if (HI_HAT_MARKER_VALUES.has(articulation)) continue;
               const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
               const stackIndex = placement === "below" ? belowArticulationIndex++ : aboveArticulationIndex++;
               const stack = placement === "below"
@@ -2017,6 +2034,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 }
               }
               marks.push({ kind: "articulation", pageIndex, value: articulation, x: markX, y: stack, placement, ...(glyphName === undefined ? {} : { glyphName }) });
+            }
+            if (hiHatMarker !== undefined) {
+              const head = noteheads[hiHatTone?.index ?? 0] ?? noteheads[0]!;
+              const markMetrics = metrics(hiHatMarker.glyphName);
+              const markX = head.x + (head.bBox.bBoxNE[0] - markMetrics.bBox.bBoxNE[0] * hiHatMarker.scale) / 2 * lineSpacing;
+              const aboveBeam = event.beam !== undefined || base >= 8;
+              const markY = safeTop - (aboveBeam ? 4.2 : 1.5) * lineSpacing;
+              marks.push({
+                kind: "articulation", pageIndex, sourceId: event.id, value: hiHatMarker.value,
+                x: markX, y: markY, placement: "above",
+                glyphName: hiHatMarker.glyphName, glyphScale: hiHatMarker.scale,
+              });
             }
             const markFrets = eventLayout.fretTexts ?? [];
             const markAnchor = eventLayout.tablature === true && markFrets.length > 0

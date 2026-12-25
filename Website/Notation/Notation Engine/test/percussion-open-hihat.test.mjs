@@ -60,3 +60,43 @@ test("A1: x-open chooses its glyph by duration, as a note and as a chord tone", 
     }
   }
 });
+
+test("A2: the open marker is a small pictOpen ring centred above the head", () => {
+  const layout = layoutScore(percussionScore([openChord(4)]));
+  const event = layout.events[0];
+  const head = event.noteheads.find((candidate) => candidate.pitch === "G5");
+  const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
+  assert.ok(head !== undefined);
+  assert.ok(mark !== undefined, "open hi-hat produced no marker");
+  assert.equal(mark.glyphName, "pictOpen");
+  assert.ok(mark.glyphScale !== undefined && mark.glyphScale < 0.5, "the open marker must be small, not a full notehead");
+  const scale = mark.glyphScale ?? 1;
+  const headCenter = head.x + head.bBox.bBoxNE[0] / 2;
+  const markWidth = 1.144 * scale;
+  assert.ok(Math.abs((mark.x + markWidth / 2) - headCenter) < 0.05, `mark centre ${mark.x + markWidth / 2} != head centre ${headCenter}`);
+  const headTop = head.y - head.bBox.bBoxNE[1];
+  const markBottom = mark.y;
+  assert.ok(markBottom < headTop - 0.5, `mark bottom ${markBottom} must clear head top ${headTop}`);
+  assert.ok(markWidth < head.bBox.bBoxNE[0], "the marker must be smaller than the head");
+  assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);
+});
+
+test("A2: half-open and closed states use their own SMuFL markers", () => {
+  const cases = [
+    ["x-half-open", "pictHalfOpen1"],
+    ["x-half-open-2", "pictHalfOpen2"],
+    ["x-closed", "brassMuteClosed"],
+  ];
+  for (const [notehead, glyph] of cases) {
+    const score = percussionScore([makeNote({
+      id: notehead, position: fraction(0, 4), writtenDuration: makeWrittenDuration(4),
+      pitch: makePitch("G", 0, 5), notehead, stem: "up",
+    })]);
+    const layout = layoutScore(score);
+    const event = layout.events[0];
+    assert.equal(event?.noteheads[0]?.glyphName, "noteheadXBlack", `${notehead} keeps the x head`);
+    const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value !== "open-hi-hat" && candidate.glyphName === glyph);
+    assert.ok(mark !== undefined, `${notehead} produced no ${glyph} marker`);
+    assert.ok((mark.glyphScale ?? 1) < 0.5, `${notehead} marker is too large`);
+  }
+});

@@ -224,7 +224,7 @@ test("open hi-hat draws a hollow x head with a small o above while closed stays 
   assert.ok(open !== undefined);
   const mark = layout.marks.find((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat");
   assert.ok(mark !== undefined, "open hi-hat produced no o mark");
-  assert.equal(mark.glyphName, "brassMuteOpen");
+  assert.equal(mark.glyphName, "pictOpen");
   assert.equal(mark.placement, "above");
   assert.ok(mark.y < open.noteheads[0].y, "o mark should sit above the x head");
 });

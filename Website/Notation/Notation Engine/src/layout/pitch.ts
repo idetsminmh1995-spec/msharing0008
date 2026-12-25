@@ -134,8 +134,12 @@ export function noteheadGlyphFor(base: number, notehead: string | undefined): st
   const shapeNote = (family: string): string => `${family}${whole ? "DoubleWhole" : half ? "White" : "Black"}`;
   switch (name) {
     case "normal": return noteheadGlyph(base);
-    case "x": return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
-    case "x-open": return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
+    case "x":
+    case "x-open":
+    case "x-half-open":
+    case "x-half-open-2":
+    case "x-closed":
+      return whole ? "noteheadXWhole" : half ? "noteheadXHalf" : "noteheadXBlack";
     case "cross": return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
     case "diamond": return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
     case "harmonic": return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";

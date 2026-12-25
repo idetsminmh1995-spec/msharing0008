@@ -79,5 +79,28 @@ above or below the staff.
 | 86 | Mute Surdo | A3 | normal | down | — | house | house; Gould/Behind Bars (low surdo) |
 | 87 | Open Surdo | G3 | normal | down | — | house | house; Gould/Behind Bars (low surdo) |
 
+## Open and closed hi-hat markers
+
+An open hi-hat is an ordinary x notehead plus a small marker, not a different
+notehead. The x head follows the note's duration (`noteheadXWhole` for a whole,
+`noteheadXHalf` for a half, `noteheadXBlack` for a quarter or shorter). The
+marker is a SMuFL pictogram:
+
+| Model notehead | Marker | SMuFL name | Size |
+| --- | --- | --- | --- |
+| `x-open` | open ring | `pictOpen` (U+E7F8, description "Open") | 0.35 of the glyph's normal size |
+| `x-half-open` | half-open | `pictHalfOpen1` (U+E7F6) | 0.35 |
+| `x-half-open-2` | half-open (Weinberg) | `pictHalfOpen2` (U+E7F7) | 0.35 |
+| `x-closed` | closed / muted | `brassMuteClosed` (U+E5E5, description "Muted (closed)") | 0.35 |
+
+The source is the SMuFL 1.4 percussion pictogram range and the Bravura
+`glyphnames.json`/`Bravura.json` metadata committed under
+`third_party/bravura`. The size is chosen to sit in the staccato-dot family
+(Bravura `articStaccatoAbove` is 0.336 staff spaces across; `pictOpen` at 0.35
+is 0.400 staff spaces). The marker is centred on the x head's ink centre, with
+a fixed gap above the head. When the stem goes up, or the note is beamed or
+flagged, the marker sits above the stem/beam/flag instead, so it cannot cover
+the stem or break beam grouping.
+
 Regenerate with `npm run mapping:update`; `test/mapping-audit.test.mjs`
 fails when this table drifts.
