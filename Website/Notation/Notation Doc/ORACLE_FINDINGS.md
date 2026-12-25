@@ -46,19 +46,63 @@ and the three `tuplets` files agree on attacks, tie origins and tuplets.
 | `beach-fairy-lullaby.mxl` | attacks / ties | 182 / 17 | 184 / 23 | engine is right: the source has cue notes inside chords that alphaTab drops with "`<chord />` cannot be set on the first note" |
 | `beach-o-mistress-mine.musicxml` | attacks | 232 | 234 | engine is right: same cue-note chord case |
 | `wolf-der-schreckenberger.mxl` | tuplets | 48 | 68 | engine is right: the source has 90 `<time-modification>` notes, including 36 `2:1` duplets that alphaTab does not count |
-| `wolf-das-staendchen.mxl` | attacks | 742 | 740 | engine is right: alphaTab counts tie continuations at bars 66/67 and reports the G4 at the barline although the source writes `<forward>6</forward>`; the engine keeps the source's 739 attacks plus one diagnosed orphan tie stop |
+| `wolf-das-staendchen.mxl` | attacks | 739 | 740 | engine is right: alphaTab drops the orphan tie stop at bar 66, and the old scratch run reported 742 by also counting three tie continuations; the engine keeps the source's 739 attacks plus that one diagnosed orphan |
 | MuseScore corpus | all | unreadable | read | alphaTab has no MuseScore importer |
 
 The 4 `.mxl` files were unzipped in the scratch directory and the inner
 `score.xml` was given to alphaTab. alphaTab can read them; the earlier note that
 it cannot was wrong.
 
+### Wolf 742 vs 740, line by line
+
+The 742 in the table is the old scratch count. Re-running alphaTab 1.9.0 on the
+same `score.xml` gives 739 attacks: 762 noteheads minus 23 `isTieDestination`
+notes. The old run missed three of those 23 tie destinations. The engine's 740
+is the source's 739 non-tie-stop attacks plus the one orphan tie stop
+`P2-s2-m66-v5-e2`, which is diagnosed rather than silently dropped. The net
+difference is two: the old 742 counted three tie continuations; the engine
+counts one of those three (the orphan) and diagnoses it.
+
+The old 742 is three above alphaTab's current 739 because it missed three tie
+destinations. The engine's 740 is one above 739 because it keeps the orphan
+tie stop and suppresses every other continuation. The tie destinations in the
+extracted `score.xml` (the `.mxl` is a zip; these are its line numbers):
+
+| Bar | Source lines | Voice | Note | What the source says |
+| ---: | --- | ---: | --- | --- |
+| 66 | 15392, 15395–15401 | 1 | D4 | `<tie type="stop"/>` and `<tie type="start"/>`; no new attack |
+| 66 | 15414–15421 | 1 | F#4 | same stop/start pair |
+| 66 | 15445–15451 | 5 | D3 | same stop/start pair; this is the orphan the engine diagnoses |
+| 66 | 15464–15470 | 5 | A3 | same stop/start pair |
+| 67 | 15528, 15531–15536 | 1 | D4 | `<tie type="stop"/>` only |
+| 67 | 15548–15554 | 1 | F#4 | `<tie type="stop"/>` only |
+| 67 | 15568–15573 | 5 | D3 | `<tie type="stop"/>` only |
+| 67 | 15585–15590 | 5 | A3 | `<tie type="stop"/>` only |
+
+The G4 at the barline is a separate case in bars 1–2. The source writes an
+explicit forward before it, so it is not an attack at the barline:
+
+| Bar | Source lines | Voice | Event | What the source says |
+| ---: | --- | ---: | --- | --- |
+| 1 | 3286–3288 | 2 | `<forward><duration>6</duration></forward>` | moves the voice to the second eighth |
+| 1 | 3290–3296 | 2 | G4 eighth | starts at tick 480, after the forward |
+| 2 | 3562–3564 | 2 | `<forward><duration>6</duration></forward>` | same offset in the next bar |
+| 2 | 3566–3572 | 2 | G4 eighth | starts after the forward, not at the barline |
+
+The engine keeps the forward as time, not as an event, so the G4 is one attack
+at its written position. That is why the engine's 740 is the honest count and
+the old 742 is not.
+
 ## Visual comparison
 
 The visual half was run on 2026-12-06 with a scratch alphaTab renderer that
 captures every partial SVG. It confirmed two engine defects — a tie stop
 repeating its accidental, and a Guitar Pro placeholder rest voice being
-engraved — both now fixed with regression tests. MusicXML stems and Guitar Pro
+engraved. Both fixes landed on 2026-12-23 with regression tests. The wrong
+date appeared because this section was first written at the start of the
+2026-12-06 session, before the fixes existed, and the sentence was never
+updated when the commits landed; the visual run date in the file name is
+correct, and only the fix date was missing. MusicXML stems and Guitar Pro
 stems/accidentals remain unverified because alphaTab does not preserve the
 source stem and does not expose an unambiguous beat-to-stem mapping for TAB.
 See [`Notation-Oracle-Visual-2026-12-06.md`](Notation-Oracle-Visual-2026-12-06.md)
