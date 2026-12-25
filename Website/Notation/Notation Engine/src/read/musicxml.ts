@@ -636,7 +636,18 @@ function noteToEvent(
   const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
   if (isRest) return makeRest({ id, position, writtenDuration, ...(restDisplayPitch === undefined ? {} : { displayPitch: restDisplayPitch }) });
   const parsedPitch = parsePitch(note, diagnostics);
-  if (parsedPitch === undefined) return undefined;
+  if (parsedPitch === undefined) {
+    const unpitched = child(note, "unpitched");
+    if (unpitched !== undefined) {
+      const missing = textAt(unpitched, "display-step") === undefined || textAt(unpitched, "display-octave") === undefined;
+      diagnostics.push({
+        code: "MUSICXML_PERCUSSION_DROPPED_EVENT",
+        severity: "warning",
+        message: `Percussion note ${id} was dropped: ${missing ? "no display-step or display-octave" : "display pitch outside the supported range"}`,
+      });
+    }
+    return undefined;
+  }
   const instrumentId = attribute(child(note, "instrument"), "id");
   const midiUnpitched = child(note, "unpitched") === undefined || instrumentId === undefined
     ? undefined

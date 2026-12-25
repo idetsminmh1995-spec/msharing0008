@@ -282,6 +282,15 @@ test("C2: a derived or missing percussion field is reported, never guessed silen
   assert.ok(missingCodes.some((diagnostic) => /has no stem/.test(diagnostic.message)));
 });
 
+test("C3: a malformed percussion note is dropped with a named diagnostic", () => {
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name><score-instrument id="I38"><instrument-name>Snare</instrument-name></score-instrument><midi-instrument id="I38"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>39</midi-unpitched></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes><note><unpitched><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I38"/><voice>1</voice><type>quarter</type></note><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="I38"/><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const result = readMusicXml(xml);
+  assert.equal(result.score.parts[0].staves[0].measures[0].voices[0].events.length, 1, "the good note must survive");
+  const dropped = result.diagnostics.filter((diagnostic) => diagnostic.code === "MUSICXML_PERCUSSION_DROPPED_EVENT");
+  assert.equal(dropped.length, 1);
+  assert.match(dropped[0].message, /dropped: no display-step or display-octave/);
+});
+
 test("A2: half-open and closed states use their own SMuFL markers", () => {
   const cases = [
     ["x-half-open", "pictHalfOpen1"],
