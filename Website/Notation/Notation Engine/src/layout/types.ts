@@ -163,6 +163,7 @@ export interface EventLayout {
   readonly dynamics: readonly string[];
   readonly lyrics: readonly LyricLayout[];
   readonly tablature?: boolean;
+  readonly percussion?: boolean;
   readonly display?: StaffDisplay;
   readonly fretTexts?: readonly FretTextLayout[];
   readonly graceSlash?: boolean;

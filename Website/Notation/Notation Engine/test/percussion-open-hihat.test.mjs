@@ -106,6 +106,42 @@ test("A3: an open 16th in a beamed group clears the beam without breaking the gr
   assert.ok(Math.abs((mark.x + 1.144 * (mark.glyphScale ?? 1) / 2) - (head.x + head.bBox.bBoxNE[0] / 2)) < 0.05);
 });
 
+test("B1: hands and feet stems are separate lines on every beat", () => {
+  const hands = [
+    makeNote({ id: "snare", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4), pitch: makePitch("C", 0, 5), notehead: "normal", stem: "down" }),
+  ];
+  const feet = [makeNote({ id: "kick", position: fraction(0, 4), writtenDuration: makeWrittenDuration(4), pitch: makePitch("F", 0, 4), notehead: "normal", stem: "down" })];
+  const score = makeScore({
+    id: "b1", title: "B1",
+    instruments: [makeInstrument({ id: "kit", name: "Drum Kit", percussion: true })],
+    parts: [makePart({
+      id: "part", name: "Drum Kit", instrumentId: "kit",
+      staves: [makeStaff({
+        id: "staff", number: 1,
+        measures: [makeMeasure({
+          id: "measure", number: "1",
+          attributes: makeAttributes({ clef: makeClef("percussion"), time: makeTime(4, 4) }),
+          voices: [
+            makeVoice({ id: "hands", number: 1, events: hands }),
+            makeVoice({ id: "feet", number: 2, events: feet }),
+          ],
+        })],
+      })],
+    })],
+  });
+  const layout = layoutScore(score);
+  const stems = layout.events.filter((event) => event.stem !== undefined).map((event) => ({ id: event.sourceId, voice: event.voiceNumber, ...event.stem }));
+  for (let left = 0; left < stems.length; left += 1) {
+    for (let right = left + 1; right < stems.length; right += 1) {
+      const a = stems[left];
+      const b = stems[right];
+      if (a.voice === b.voice) continue;
+      const overlap = Math.min(a.y1, a.y2) < Math.max(b.y1, b.y2) && Math.min(b.y1, b.y2) < Math.max(a.y1, a.y2);
+      assert.ok(!(overlap && Math.abs(a.x - b.x) < 0.5), `${a.id} and ${b.id} stems merge into one line at x=${a.x}`);
+    }
+  }
+});
+
 test("A2: half-open and closed states use their own SMuFL markers", () => {
   const cases = [
     ["x-half-open", "pictHalfOpen1"],

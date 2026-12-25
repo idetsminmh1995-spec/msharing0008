@@ -1998,6 +1998,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               articulations, dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,
               ...(tablature ? { tablature: true } : {}),
+              ...(entry.percussion ? { percussion: true } : {}),
               ...(display === "standard" ? {} : { display }),
               ...(fretTexts.length === 0 ? {} : { fretTexts }),
               ...(event.graceSlash === true ? { graceSlash: true } : {}),
@@ -2952,6 +2953,41 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       severity: "warning",
       message: `${stats.excessive} of ${stats.total} events on ${key} need more than 2 ledger lines in the first system; check the initial clef`,
     });
+  }
+  const percussionStemGroups = new Map<string, EventLayout[]>();
+  for (const event of events) {
+    const record = eventModels.get(event.eventId);
+    if (event.percussion !== true || event.stem === undefined || record === undefined) continue;
+    const key = `${event.partId}:${event.staffNumber}:${event.measureIndex}:${fractionKey(record.event.position)}`;
+    const group = percussionStemGroups.get(key) ?? [];
+    group.push(event);
+    percussionStemGroups.set(key, group);
+  }
+  for (const group of percussionStemGroups.values()) {
+    if (group.length < 2) continue;
+    const current = new Map(group.map((event) => [event.eventId, event]));
+    const ordered = [...current.values()].sort((left, right) => left.voiceNumber - right.voiceNumber);
+    for (let left = 0; left < ordered.length; left += 1) {
+      for (let right = left + 1; right < ordered.length; right += 1) {
+        const first = current.get(ordered[left]!.eventId)!;
+        const second = current.get(ordered[right]!.eventId)!;
+        if (first.voiceNumber === second.voiceNumber || first.stem === undefined || second.stem === undefined) continue;
+        const overlap = Math.min(first.stem.y1, first.stem.y2) < Math.max(second.stem.y1, second.stem.y2)
+          && Math.min(second.stem.y1, second.stem.y2) < Math.max(first.stem.y1, first.stem.y2);
+        if (!overlap || Math.abs(first.stem.x - second.stem.x) >= 0.5) continue;
+        const record = eventModels.get(second.eventId);
+        if (record === undefined || record.event.kind === "rest" || record.event.beam !== undefined || second.noteheads.length === 0) continue;
+        const edge = second.stem.direction === "up"
+          ? Math.min(...second.noteheads.map((head) => head.x + head.bBox.bBoxSW[0] * (head.scale ?? 1) * lineSpacing))
+          : Math.max(...second.noteheads.map((head) => head.x + head.bBox.bBoxNE[0] * (head.scale ?? 1) * lineSpacing));
+        if (Math.abs(edge - second.stem.x) < 0.05) continue;
+        const updated: EventLayout = { ...second, stem: { ...second.stem, x: edge } };
+        current.set(updated.eventId, updated);
+        const index = events.findIndex((event) => event.eventId === updated.eventId);
+        if (index >= 0) events[index] = updated;
+        eventLayouts.set(updated.eventId, updated);
+      }
+    }
   }
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
