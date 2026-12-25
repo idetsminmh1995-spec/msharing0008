@@ -12,6 +12,8 @@ for (const entry of corpusFiles(root)) {
   files[entry.key] = inspected.metrics;
   const oracle = previous.files?.[entry.key]?.oracle;
   if (oracle !== undefined) files[entry.key].oracle = oracle;
+  const coverage = previous.files?.[entry.key]?.coverage;
+  if (coverage !== undefined) files[entry.key].coverage = coverage;
 }
 writeFileSync(new URL("./corpus/expected.json", import.meta.url), `${JSON.stringify({ schemaVersion: 1, files }, null, 2)}\n`);
 console.log(`Wrote ${Object.keys(files).length} corpus expectations to test/corpus/expected.json`);

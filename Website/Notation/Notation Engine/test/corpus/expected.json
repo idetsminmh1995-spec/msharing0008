@@ -933,6 +933,175 @@
         ]
       }
     },
+    "musicxml/coverage-choir-organ-drums.musicxml": {
+      "format": "musicxml",
+      "parts": 3,
+      "staves": 5,
+      "measures": 10,
+      "events": 22,
+      "pages": 1,
+      "systems": 1,
+      "sourceMap": 22,
+      "symbols": 21,
+      "marks": 1,
+      "lyrics": 6,
+      "chordSymbols": 0,
+      "spans": 0,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 22,
+      "durationTicks": 7680,
+      "tracks": 5,
+      "attacksByTrack": [
+        {
+          "partId": "P1",
+          "staffNumber": 1,
+          "attacks": 3
+        },
+        {
+          "partId": "P1",
+          "staffNumber": 2,
+          "attacks": 3
+        },
+        {
+          "partId": "P1",
+          "staffNumber": 3,
+          "attacks": 2
+        },
+        {
+          "partId": "P2",
+          "staffNumber": 1,
+          "attacks": 6
+        },
+        {
+          "partId": "P3",
+          "staffNumber": 1,
+          "attacks": 8
+        }
+      ],
+      "svgSha256": "981241e87e0e479e8c6cab18c1785d83792031392d492dec514f84f3443fd8db",
+      "pageSha256": [
+        "659f7fdaf2338a9e74793c4f44763856623ac9d240176a207073b90bbe01b985"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      },
+      "coverage": {
+        "parts": 3,
+        "staves": 5,
+        "measures": 10,
+        "clefs": [
+          "P1:1:0:G2",
+          "P1:2:0:G2",
+          "P1:3:0:F4",
+          "P2:1:0:G2",
+          "P3:1:0:percussion2"
+        ],
+        "attacks": 22,
+        "tieOrigins": 0,
+        "tuplets": 0,
+        "lyrics": 6,
+        "grace": 0,
+        "cue": 0,
+        "tremolo": 0,
+        "ottava": 0,
+        "pedal": 0,
+        "repeats": 0,
+        "endings": 0,
+        "navigation": 0,
+        "multiRest": 0,
+        "drumMidi": [
+          35,
+          37,
+          41,
+          42,
+          43,
+          45,
+          46,
+          49
+        ]
+      }
+    },
+    "musicxml/coverage-orchestra.musicxml": {
+      "format": "musicxml",
+      "parts": 4,
+      "staves": 4,
+      "measures": 32,
+      "events": 53,
+      "pages": 2,
+      "systems": 4,
+      "sourceMap": 53,
+      "symbols": 37,
+      "marks": 0,
+      "lyrics": 0,
+      "chordSymbols": 0,
+      "spans": 3,
+      "beams": 0,
+      "tuplets": 0,
+      "notes": 74,
+      "durationTicks": 69120,
+      "tracks": 4,
+      "attacksByTrack": [
+        {
+          "partId": "P1",
+          "staffNumber": 1,
+          "attacks": 42
+        },
+        {
+          "partId": "P2",
+          "staffNumber": 1,
+          "attacks": 10
+        },
+        {
+          "partId": "P3",
+          "staffNumber": 1,
+          "attacks": 12
+        },
+        {
+          "partId": "P4",
+          "staffNumber": 1,
+          "attacks": 10
+        }
+      ],
+      "svgSha256": "ee6b49f5e773d49153851a9f0e239d683742daa3788455a34029ee5f6fe0c707",
+      "pageSha256": [
+        "7dc830a6622d013dcdfb5258ac5754a0292ae32085dc9401cf1e94048b53847f",
+        "b1daf73504e18faa29be9b14a3bab6e0197765efa9f071b4da1a5a1f816a860a"
+      ],
+      "diagnostics": {
+        "read": [],
+        "layout": [],
+        "playback": []
+      },
+      "coverage": {
+        "parts": 4,
+        "staves": 4,
+        "measures": 32,
+        "clefs": [
+          "P1:1:0:G2",
+          "P2:1:0:G2",
+          "P3:1:0:G2",
+          "P4:1:0:F4",
+          "P4:1:1:G2"
+        ],
+        "attacks": 34,
+        "tieOrigins": 1,
+        "tuplets": 0,
+        "lyrics": 0,
+        "grace": 1,
+        "cue": 2,
+        "tremolo": 1,
+        "ottava": 1,
+        "pedal": 1,
+        "repeats": 2,
+        "endings": 2,
+        "navigation": 2,
+        "multiRest": 2,
+        "drumMidi": []
+      }
+    },
     "musicxml/dorico-enharmonics.musicxml": {
       "format": "musicxml",
       "parts": 4,

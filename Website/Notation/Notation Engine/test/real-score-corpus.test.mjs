@@ -21,12 +21,12 @@ function expectedFormat(directory, name) {
   throw new Error(`Unclassified corpus file ${directory}/${name}`);
 }
 
-test("corpus expectations cover exactly the 32 real-score files", () => {
+test("corpus expectations cover exactly the 34 real-score files", () => {
   assert.equal(expected.schemaVersion, 1);
-  assert.equal(entries.length, 32);
+  assert.equal(entries.length, 34);
   assert.deepEqual(Object.keys(expected.files).sort(), entries.map((entry) => entry.key).sort());
   assert.equal(entries.filter((entry) => entry.directory === "musescore").length, 10);
-  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 12);
+  assert.equal(entries.filter((entry) => entry.directory === "musicxml").length, 14);
   assert.equal(entries.filter((entry) => entry.directory === "guitarpro").length, 10);
 });
 
@@ -51,7 +51,7 @@ test("the corpus keeps every mid-measure clef change", () => {
       }
     }
   }
-  assert.deepEqual(counts, { musicxml: 31, musescore: 28 });
+  assert.deepEqual(counts, { musicxml: 32, musescore: 28 });
 });
 
 for (const entry of entries) {
@@ -93,7 +93,7 @@ for (const entry of entries) {
       assert.ok(Number.isInteger(source.pageIndex) && source.pageIndex >= 0 && source.pageIndex < layout.pages.length);
     }
 
-    const { oracle: _oracle, ...stored } = expected.files[entry.key];
+    const { oracle: _oracle, coverage: _coverage, ...stored } = expected.files[entry.key];
     assert.deepEqual(metrics, stored, `${entry.key} changed; run npm run corpus:update after verifying the new render`);
     assert.equal(metrics.pageSha256.length, metrics.pages);
     assert.equal(metrics.pages, pages.length);
