@@ -3012,7 +3012,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           ? Math.min(...second.noteheads.map((head) => head.x + head.bBox.bBoxSW[0] * (head.scale ?? 1) * lineSpacing))
           : Math.max(...second.noteheads.map((head) => head.x + head.bBox.bBoxNE[0] * (head.scale ?? 1) * lineSpacing));
         if (Math.abs(edge - second.stem.x) < 0.05) continue;
-        const updated: EventLayout = { ...second, stem: { ...second.stem, x: edge } };
+        const dx = edge - second.stem.x;
+        const updated: EventLayout = { ...second, stem: { ...second.stem, x: edge }, flags: second.flags.map((flag) => ({ ...flag, x: flag.x + dx })) };
         current.set(updated.eventId, updated);
         const index = events.findIndex((event) => event.eventId === updated.eventId);
         if (index >= 0) events[index] = updated;

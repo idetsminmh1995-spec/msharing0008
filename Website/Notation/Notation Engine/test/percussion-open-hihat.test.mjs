@@ -149,6 +149,35 @@ test("B1: hands and feet stems are separate lines on every beat", () => {
   }
 });
 
+test("B1: a separated flagged stem keeps its flag", () => {
+  const hands = [
+    makeNote({ id: "snare", position: fraction(0, 4), writtenDuration: makeWrittenDuration(8), pitch: makePitch("C", 0, 5), notehead: "normal", stem: "down" }),
+  ];
+  const feet = [makeNote({ id: "kick", position: fraction(0, 4), writtenDuration: makeWrittenDuration(8), pitch: makePitch("F", 0, 4), notehead: "normal", stem: "down" })];
+  const layout = layoutScore(makeScore({
+    id: "b1-flag", title: "B1 flag",
+    instruments: [makeInstrument({ id: "kit", name: "Drum Kit", percussion: true })],
+    parts: [makePart({
+      id: "part", name: "Drum Kit", instrumentId: "kit",
+      staves: [makeStaff({
+        id: "staff", number: 1,
+        measures: [makeMeasure({
+          id: "measure", number: "1",
+          attributes: makeAttributes({ clef: makeClef("percussion"), time: makeTime(4, 4) }),
+          voices: [
+            makeVoice({ id: "hands", number: 1, events: hands }),
+            makeVoice({ id: "feet", number: 2, events: feet }),
+          ],
+        })],
+      })],
+    })],
+  }));
+  const snare = layout.events.find((event) => event.sourceId === "snare");
+  assert.ok(snare?.stem !== undefined);
+  assert.ok(snare.flags.length > 0, "the eighth note must carry a flag");
+  for (const flag of snare.flags) assert.ok(Math.abs(flag.x - snare.stem.x) < 0.001, "a moved stem must carry its flag");
+});
+
 test("B2: every voice at one onset shares one note column without merging unisons", () => {
   const voice = (number, id, pitch) => makeVoice({
     id: `voice-${number}`, number,
