@@ -2,63 +2,179 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createGlyphLibrary, layoutScore, readMusicFile, renderPageSvg } from "../dist/index.js";
 import { guitarTechniqueScore } from "../test/fixtures/guitar-technique-score.mjs";
+import {
+  appendCaptionTable,
+  captionGroup,
+  escape,
+  glyphData,
+  glyphMarkup,
+  internalName,
+  referenceFor,
+  staffMarkup,
+  text,
+} from "./glyph-sheet-utils.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = `${root}test/fixtures/glyph-sheets`;
 const glyphs = createGlyphLibrary(readFileSync(`${root}third_party/bravura/Bravura.otf`));
-const staffSpacesPerEm = 4;
-const text = (x, y, value, size = 2.2, anchor = "start") => `<text x="${x}" y="${y}" font-size="${size}" font-family="serif" text-anchor="${anchor}" fill="#000">${value}</text>`;
-const escape = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function glyphData(name) {
-  const metadata = glyphs.font.metadata;
-  const borrowedFrom = name === "noteheadNull" ? "noteheadBlack" : undefined;
-  const bBox = metadata.glyphBBoxes[name] ?? (borrowedFrom === undefined ? undefined : metadata.glyphBBoxes[borrowedFrom]);
-  const advanceWidth = metadata.glyphAdvanceWidths[name];
-  if (bBox === undefined || advanceWidth === undefined) throw new Error(`Bravura has no metadata for ${name}`);
-  const anchors = metadata.glyphsWithAnchors[name] ?? (borrowedFrom === undefined ? {} : metadata.glyphsWithAnchors[borrowedFrom] ?? {});
-  return { name, bBox, advanceWidth, anchors, hasOutline: glyphs.hasGlyphOutline(name), ...(borrowedFrom === undefined ? {} : { borrowedFrom }) };
+const STEP_INDEX = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+const SHARP_ORDER = [{ step: "F", octave: 5 }, { step: "C", octave: 5 }, { step: "G", octave: 5 }, { step: "D", octave: 5 }, { step: "A", octave: 4 }, { step: "E", octave: 5 }, { step: "B", octave: 4 }];
+const FLAT_ORDER = [{ step: "B", octave: 4 }, { step: "E", octave: 5 }, { step: "A", octave: 4 }, { step: "D", octave: 5 }, { step: "G", octave: 4 }, { step: "C", octave: 5 }, { step: "F", octave: 4 }];
+const STEP_LABELS = ["line 1", "space 1", "line 2", "space 2", "line 3", "space 3", "line 4", "space 4", "line 5"];
+
+function keySignatureStep(fifths, index) {
+  const order = fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
+  const pitch = order[index] ?? { step: "C", octave: 5 };
+  const bottom = 30; // G clef line 2: E4 is the bottom line.
+  return ((pitch.octave * 7 + STEP_INDEX[pitch.step]) - bottom) * 0.5;
 }
 
-function glyphMarkup(name, x, y, scale = 1) {
-  const data = glyphData(name);
-  if (!data.hasOutline) {
-    const width = (data.bBox.bBoxNE[0] - data.bBox.bBoxSW[0]) * scale;
-    const height = (data.bBox.bBoxNE[1] - data.bBox.bBoxSW[1]) * scale;
-    return `<g data-glyph="${escape(name)}" data-x="${x}" data-y="${y}" data-scale="${scale}" data-zero-ink="true"><rect x="${x}" y="${y - data.bBox.bBoxNE[1] * scale}" width="${width}" height="${height}" fill="none" stroke="#999" stroke-width="0.1" stroke-dasharray="0.3 0.3"/></g>`;
+function stepLabel(step) {
+  if (step > 4) return "space above staff";
+  if (step < 0) return "space below staff";
+  return STEP_LABELS[Math.round(step * 2)] ?? "staff";
+}
+
+function restPosition(name) {
+  if (name === "restWhole") return "hangs below line 4";
+  if (name === "restHalf") return "sits on line 3";
+  if (name.startsWith("restHBar")) return "centred on line 3, spans the measure";
+  return "centred on line 3";
+}
+
+function placementFor(family, row, name) {
+  if (family.id === "dynamics") return "below";
+  if (family.id === "arpeggio-pedal") return name.startsWith("keyboardPedal") ? "below" : "beside";
+  if (/below/i.test(row.label)) return "below";
+  return "above";
+}
+
+function positionFor(family, row, name, step) {
+  if (family.id === "key-signatures") return stepLabel(step);
+  if (family.id === "rests") return restPosition(name);
+  if (family.id === "clefs") {
+    if (name.startsWith("gClef")) return "line 2";
+    if (name.startsWith("fClef")) return "line 4";
+    if (name.startsWith("cClef")) return "line 3";
+    return "line 3 (percussion/TAB)";
   }
-  const glyph = glyphs.glyph(name);
-  const s = (staffSpacesPerEm / glyph.unitsPerEm) * scale;
-  return `<g data-glyph="${escape(name)}" data-x="${x}" data-y="${y}" data-scale="${scale}"><path d="${glyph.path}" transform="translate(${x} ${y}) scale(${s} ${-s})" fill="#000"/></g>`;
+  if (family.id === "time-signatures") return "centred on line 3";
+  if (family.id === "noteheads") return "line 3, centred";
+  if (family.id === "accidentals") return "line 3";
+  if (family.id === "flags") return "stem end, line 3";
+  if (family.id === "stems-and-dots") return "line 3";
+  if (family.id === "articulations") return row.label.toLowerCase().includes("below") ? "below staff, 1.5 spaces" : "above staff, 1.5 spaces";
+  if (family.id === "ornaments") return "above staff, 1.5 spaces";
+  if (family.id === "fermatas-breaths") return row.label.toLowerCase().includes("below") ? "below staff, 1.5 spaces" : "above staff, 1.5 spaces";
+  if (family.id === "dynamics") return "below staff, 2 spaces";
+  if (family.id === "repeats-navigation") return "above staff, 1.5 spaces";
+  if (family.id === "ottava-lines") return "above staff, 1.5 spaces";
+  if (family.id === "arpeggio-pedal") return name.startsWith("keyboardPedal") ? "below staff, 2 spaces" : "beside staff, line 3";
+  if (family.id === "tuplets") return "above staff, 1.5 spaces";
+  return "line 3";
+}
+
+function staffYFor(family, item, staffTop) {
+  if (family.id === "key-signatures") return staffTop + 4 - item.step;
+  if (family.id === "rests") return item.name === "restWhole" ? staffTop + 3 : staffTop + 2;
+  if (family.id === "clefs") {
+    if (item.name.startsWith("gClef")) return staffTop + 3;
+    if (item.name.startsWith("fClef")) return staffTop + 1;
+    return staffTop + 2;
+  }
+  if (item.placement === "below") return family.id === "dynamics" || family.id === "arpeggio-pedal" ? staffTop + 6 : staffTop + 5.5;
+  if (item.placement === "above") return staffTop - 1.5;
+  return staffTop + 2;
+}
+
+function wavyPath(x1, y1, x2, y2) {
+  const length = x2 - x1;
+  const waves = Math.max(1, Math.round(length / 0.7));
+  const amplitude = 0.18;
+  let path = `M ${x1} ${y1}`;
+  for (let index = 0; index < waves; index += 1) {
+    const mid = x1 + (length * (index + 0.5)) / waves;
+    const end = x1 + (length * (index + 1)) / waves;
+    const direction = index % 2 === 0 ? -1 : 1;
+    path += ` Q ${mid} ${y1 + direction * amplitude} ${end} ${y1}`;
+  }
+  return path;
+}
+
+function normalizeItem(family, row, raw, index) {
+  const item = typeof raw === "string" ? { name: raw } : raw;
+  const step = item.step ?? (family.id === "key-signatures" ? keySignatureStep(row.fifths, index) : undefined);
+  const placement = item.placement ?? placementFor(family, row, item.name);
+  return {
+    name: item.name,
+    scale: item.scale ?? 1,
+    placement,
+    wavy: item.wavy === true,
+    rowLabel: row.label,
+    ...(step === undefined ? {} : { step }),
+    position: item.position ?? positionFor(family, row, item.name, step ?? 0),
+    internal: item.internal ?? internalName(glyphs, item.name),
+  };
+}
+
+function entryFor(item, x, y, source = "direct") {
+  const data = glyphData(glyphs, item.name);
+  return {
+    glyph: item.name,
+    x,
+    y,
+    scale: item.scale,
+    source,
+    rowLabel: item.rowLabel,
+    internal: item.internal,
+    position: item.position,
+    reference: referenceFor(glyphs, item.name),
+    zeroInk: !data.hasOutline,
+    ...(data.borrowedFrom === undefined ? {} : { borrowedFrom: data.borrowedFrom }),
+  };
 }
 
 function directSheet(family) {
   const margin = 8;
-  const rowHeight = 8;
-  const labelWidth = 24;
   const width = 180;
-  const height = margin * 2 + family.rows.length * rowHeight;
+  const columns = family.columns ?? 3;
+  const cellWidth = (width - margin * 2) / columns;
+  const headerHeight = 14;
+  const rowHeight = 27;
+  const cells = [];
+  for (const row of family.rows) for (const [index, raw] of row.items.entries()) cells.push({ row, item: normalizeItem(family, row, raw, index) });
+  const visualRows = Math.ceil(cells.length / columns);
+  const height = headerHeight + visualRows * rowHeight + margin;
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width * 10}" height="${height * 10}" role="img" aria-label="${escape(family.title)}">`];
   parts.push(`<rect width="${width}" height="${height}" fill="#fff"/>`);
   parts.push(text(margin, margin + 2.2, family.title, 3.2));
   const entries = [];
-  for (const [rowIndex, row] of family.rows.entries()) {
-    const y = margin + 6 + rowIndex * rowHeight;
-    parts.push(text(margin, y + 1.2, row.label, 2.1));
-    let x = margin + labelWidth;
-    for (const item of row.items) {
-      const name = typeof item === "string" ? item : item.name;
-      const scale = typeof item === "string" ? 1 : (item.scale ?? 1);
-      const data = glyphData(name);
-      const glyphWidth = (data.bBox.bBoxNE[0] - data.bBox.bBoxSW[0]) * scale;
-      const baseline = y + 2.4;
-      parts.push(glyphMarkup(name, x, baseline, scale));
-      entries.push({ glyph: name, x, y: baseline, scale, zeroInk: !data.hasOutline, ...(data.borrowedFrom === undefined ? {} : { borrowedFrom: data.borrowedFrom }), source: "direct" });
-      x += Math.max(glyphWidth, 3.2) + 4;
+  const captions = [];
+  for (const [index, cell] of cells.entries()) {
+    const visualRow = Math.floor(index / columns);
+    const column = index % columns;
+    const rowTop = headerHeight + visualRow * rowHeight;
+    const cellX = margin + column * cellWidth;
+    const staffTop = rowTop + 4;
+    const lines = family.staffLines ?? 5;
+    parts.push(staffMarkup(cellX + 1, staffTop, Math.min(cellWidth - 4, 16), lines));
+    const x = cellX + 2;
+    const y = staffYFor(family, cell.item, staffTop);
+    parts.push(glyphMarkup(glyphs, cell.item.name, x, y, cell.item.scale));
+    if (cell.item.wavy) {
+      const advance = glyphData(glyphs, cell.item.name).advanceWidth * cell.item.scale;
+      const start = x + advance + 0.2;
+      parts.push(`<path data-wavy-sample="true" d="${wavyPath(start, y - 0.8, start + 6, y - 0.8)}" fill="none" stroke="#000" stroke-width="0.08"/>`);
     }
+    const entry = entryFor(cell.item, x, y);
+    const captionId = `${family.id}-${index}`;
+    parts.push(captionGroup(entry, cellX + 1, staffTop + 6.5, { id: captionId, fontSize: 1.0 }));
+    entries.push(entry);
+    captions.push({ ...entry, captionId });
   }
   parts.push("</svg>");
-  return { svg: parts.join("\n"), entries };
+  return { svg: parts.join("\n"), entries, captions };
 }
 
 function scoreSheet(family) {
@@ -74,7 +190,19 @@ function scoreSheet(family) {
   const page = family.page ?? 0;
   const svg = renderPageSvg(layout, page, { glyphs, title: family.title });
   const entries = [];
-  const add = (glyph, x, y, scale = 1, source = "score", pageIndex = 0) => entries.push({ glyph, x, y, scale, source, pageIndex });
+  const add = (glyph, x, y, scale = 1, source = "score", pageIndex = 0) => entries.push({
+    glyph,
+    x,
+    y,
+    scale,
+    source,
+    pageIndex,
+    rowLabel: family.title,
+    internal: internalName(glyphs, glyph),
+    position: "score position (see score)",
+    reference: referenceFor(glyphs, glyph),
+    zeroInk: !glyphData(glyphs, glyph).hasOutline,
+  });
   for (const symbol of layout.symbols) if (symbol.glyphName !== undefined) add(symbol.glyphName, symbol.x, symbol.y, symbol.scale ?? 1, `symbol:${symbol.kind}`, symbol.pageIndex);
   for (const mark of layout.marks) if (mark.glyphName !== undefined) add(mark.glyphName, mark.x, mark.y, mark.glyphScale ?? 1, `mark:${mark.kind}`, mark.pageIndex ?? 0);
   for (const event of layout.events) {
@@ -94,7 +222,9 @@ function scoreSheet(family) {
     chordSymbols: layout.chordSymbols.filter((chord) => chord.pageIndex === page).length,
     events: layout.events.filter((event) => event.pageIndex === page).length,
   };
-  return { svg, entries, features };
+  const pageEntries = entries.filter((entry) => entry.pageIndex === page);
+  const table = appendCaptionTable(glyphs, svg, pageEntries, { id: family.id, title: `${family.title} — glyph index` });
+  return { svg: table.svg, entries, captions: table.captions, features };
 }
 
 const articulationsAbove = ["articStaccatoAbove", "articStaccatissimoAbove", "articStaccatissimoStrokeAbove", "articAccentAbove", "articMarcatoAbove", "articTenutoAbove", "articTenutoStaccatoAbove", "articStressAbove", "articUnstressAbove", "articSoftAccentAbove", "stringsDownBow", "stringsUpBow", "brassScoop", "brassPlop", "brassDoitMedium", "brassFallSmoothMedium"];
@@ -106,8 +236,11 @@ const accidentals = ["accidentalSharp", "accidentalFlat", "accidentalNatural", "
 const keyRows = [];
 for (let fifths = -7; fifths <= 7; fifths += 1) {
   const count = Math.abs(fifths);
-  const name = fifths === 0 ? "C / A minor (0)" : `${fifths > 0 ? `${fifths} sharp${fifths === 1 ? "" : "s"}` : `${-fifths} flat${fifths === -1 ? "" : "s"}`}`;
-  keyRows.push({ label: name, items: Array.from({ length: Math.max(1, count) }, () => fifths >= 0 ? "accidentalSharp" : "accidentalFlat") });
+  const name = fifths === 0 ? "C / A minor (0)" : `${fifths > 0 ? `${fifths} sharp${fifths === 1 ? "" : "s"}` : `${-fifths} flat${-fifths === 1 ? "" : "s"}`}`;
+  const items = fifths === 0
+    ? [{ name: "accidentalNatural", internal: "natural (no key signature)", position: "line 3", step: 2 }]
+    : Array.from({ length: count }, () => fifths >= 0 ? "accidentalSharp" : "accidentalFlat");
+  keyRows.push({ label: name, fifths, items });
 }
 
 const FAMILIES = [
@@ -121,10 +254,15 @@ const FAMILIES = [
     { label: "Digits", items: ["timeSig0", "timeSig1", "timeSig2", "timeSig3", "timeSig4", "timeSig5", "timeSig6", "timeSig7", "timeSig8", "timeSig9"] },
     { label: "Common", items: ["timeSigCommon", "timeSigCutCommon"] },
   ] },
-  { id: "key-signatures", title: "Key signatures — every key", kind: "direct", rows: keyRows },
+  { id: "key-signatures", title: "Key signatures — every key", kind: "direct", columns: 3, rows: keyRows },
   { id: "rests", title: "Rests", kind: "direct", rows: [
     { label: "Durations", items: ["restWhole", "restHalf", "restQuarter", "rest8th", "rest16th", "rest32nd", "rest64th", "rest128th"] },
-    { label: "Multi-bar", items: ["restHBar", "restHBarLeft", "restHBarRight", "restHBarMiddle"] },
+    { label: "Multi-bar", items: [
+      { name: "restHBar", internal: "multi-bar rest, H-bar" },
+      { name: "restHBarLeft", internal: "multi-bar rest, left end" },
+      { name: "restHBarRight", internal: "multi-bar rest, right end" },
+      { name: "restHBarMiddle", internal: "multi-bar rest, middle" },
+    ] },
   ] },
   { id: "noteheads", title: "Noteheads", kind: "direct", rows: [
     { label: "Basic", items: noteheads.slice(0, 4) },
@@ -147,7 +285,10 @@ const FAMILIES = [
     { label: "Above", items: articulationsAbove },
     { label: "Below", items: articulationsBelow },
   ] },
-  { id: "ornaments", title: "Ornaments", kind: "direct", rows: [{ label: "Mapped set", items: ornaments }] },
+  { id: "ornaments", title: "Ornaments", kind: "direct", rows: [
+    { label: "Mapped set", items: ornaments },
+    { label: "Trill with wavy line", items: [{ name: "ornamentTrill", wavy: true, internal: "trill with wavy line" }] },
+  ] },
   { id: "fermatas-breaths", title: "Fermatas, breaths and caesura", kind: "direct", rows: [
     { label: "Fermata above", items: ["fermataAbove", "fermataVeryShortAbove", "fermataShortAbove", "fermataLongAbove", "fermataVeryLongAbove"] },
     { label: "Fermata below", items: ["fermataBelow", "fermataVeryShortBelow", "fermataShortBelow", "fermataLongBelow", "fermataVeryLongBelow"] },
@@ -185,8 +326,8 @@ for (const family of FAMILIES) {
   const sheet = family.kind === "direct" ? directSheet(family) : scoreSheet(family);
   const file = `${outDir}/${family.id}.svg`;
   writeFileSync(file, `${sheet.svg}\n`);
-  report.families.push({ id: family.id, title: family.title, kind: family.kind, ...(family.page === undefined ? {} : { page: family.page }), file: `test/fixtures/glyph-sheets/${family.id}.svg`, entries: sheet.entries, ...(sheet.features === undefined ? {} : { features: sheet.features }) });
-  console.log(`${family.id}: ${sheet.entries.length} glyph entries`);
+  report.families.push({ id: family.id, title: family.title, kind: family.kind, ...(family.page === undefined ? {} : { page: family.page }), file: `test/fixtures/glyph-sheets/${family.id}.svg`, entries: sheet.entries, captions: sheet.captions ?? [], ...(sheet.features === undefined ? {} : { features: sheet.features }) });
+  console.log(`${family.id}: ${sheet.entries.length} glyph entries, ${(sheet.captions ?? []).length} captions`);
 }
 writeFileSync(`${outDir}/glyph-sheets.json`, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`wrote ${FAMILIES.length} sheets and glyph-sheets.json`);
