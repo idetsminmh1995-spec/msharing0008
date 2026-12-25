@@ -979,13 +979,15 @@
           "attacks": 8
         }
       ],
-      "svgSha256": "981241e87e0e479e8c6cab18c1785d83792031392d492dec514f84f3443fd8db",
+      "svgSha256": "b926f6770a5ef239534e6446f800a1d50dabb52013bdb62220dba540ff67faa4",
       "pageSha256": [
-        "659f7fdaf2338a9e74793c4f44763856623ac9d240176a207073b90bbe01b985"
+        "f6ef030c71be50857724f8a8a0dab8601bd671a87b672bd4d690efc583ac32d0"
       ],
       "diagnostics": {
         "read": [],
-        "layout": [],
+        "layout": [
+          "PERC_FIELD_MISSING"
+        ],
         "playback": []
       },
       "coverage": {
@@ -1837,13 +1839,15 @@
           "attacks": 61
         }
       ],
-      "svgSha256": "5fcf967c19065c525adc1d8075318307240498fcab25d8b9bee0cab584607d43",
+      "svgSha256": "4dc3a8e5511a9b1f0bac7f7a63053fea98c5c3f35d6357fe2b93f12ab2cfa273",
       "pageSha256": [
-        "162ba754966fa6c20c237f0f10f9753e4125bf0a1f94e78989598f253b06acde"
+        "7a927dd7b376761fdcb8d68326286c8f471ba1ad9c8e1170fb379239da3ee7b5"
       ],
       "diagnostics": {
         "read": [],
-        "layout": [],
+        "layout": [
+          "PERC_FIELD_MISSING"
+        ],
         "playback": []
       },
       "oracle": {
