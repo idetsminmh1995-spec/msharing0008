@@ -81,6 +81,31 @@ test("A2: the open marker is a small pictOpen ring centred above the head", () =
   assert.equal(layout.marks.filter((candidate) => candidate.kind === "articulation" && candidate.value === "open-hi-hat").length, 1);
 });
 
+test("A3: an open 16th in a beamed group clears the beam without breaking the group", () => {
+  const events = [];
+  for (let index = 0; index < 16; index += 1) {
+    const beam = index % 4 === 0 ? "1:begin" : index % 4 === 3 ? "1:end" : "1:continue";
+    events.push(makeNote({
+      id: `hat-${index}`, position: fraction(index, 16), writtenDuration: makeWrittenDuration(16),
+      pitch: makePitch("G", 0, 5), notehead: index === 5 ? "x-open" : "x", stem: "up", beam,
+    }));
+  }
+  const layout = layoutScore(percussionScore(events));
+  assert.equal(layout.beams.length, 4, "the open 16th must not split the beam group");
+  const open = layout.events.find((event) => event.sourceId === "hat-5");
+  const beam = layout.beams.find((candidate) => candidate.eventIds.includes("hat-5"));
+  assert.ok(open !== undefined);
+  assert.ok(beam !== undefined);
+  assert.deepEqual(beam.eventIds, ["hat-4", "hat-5", "hat-6", "hat-7"]);
+  const mark = layout.marks.find((candidate) => candidate.value === "open-hi-hat");
+  assert.ok(mark !== undefined);
+  const beamY = beam.y1 + (beam.y2 - beam.y1) * ((mark.x - beam.x1) / (beam.x2 - beam.x1));
+  assert.ok(mark.y < beamY - 0.2, `mark bottom ${mark.y} must sit above beam ${beamY}`);
+  const head = open.noteheads[0];
+  assert.ok(head !== undefined);
+  assert.ok(Math.abs((mark.x + 1.144 * (mark.glyphScale ?? 1) / 2) - (head.x + head.bBox.bBoxNE[0] / 2)) < 0.05);
+});
+
 test("A2: half-open and closed states use their own SMuFL markers", () => {
   const cases = [
     ["x-half-open", "pictHalfOpen1"],
