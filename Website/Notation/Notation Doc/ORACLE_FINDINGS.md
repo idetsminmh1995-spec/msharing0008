@@ -108,6 +108,44 @@ source stem and does not expose an unambiguous beat-to-stem mapping for TAB.
 See [`Notation-Oracle-Visual-2026-12-06.md`](Notation-Oracle-Visual-2026-12-06.md)
 for the files, method, measurements and limits.
 
+## Opening-clef evidence for every corpus staff without a stated opening clef
+
+The table lists every MuseScore corpus staff whose first measure has no explicit
+`<Clef>`. `Instrument default` is the part's `defaultClef` or instrument clef;
+`First explicit clef` is the first clef the file itself states; `Notes before it`
+is the sounding range the rule sees; `Rule choice` is the clef the engine puts
+in measure 1; `Max ledger lines` is the worst note under that choice. Every
+staff is at or below four ledger lines, so the inferred opening is plausible
+for the music that follows. Staff 1 is omitted where the file states its
+opening clef in measure 1.
+
+| File | Staff | Instrument default | First explicit clef | Notes before it | Rule choice | Max ledger lines |
+| --- | ---: | --- | --- | --- | --- | ---: |
+| `bantock-under-the-moon.mscx` | 1 | none | none | C4–E5 | G2 | 1 |
+| `bantock-under-the-moon.mscx` | 2 | none | none | F3–G6 | G2 | 4 |
+| `beach-take-o-take.mscx` | 1 | none | none | E4–A5 | G2 | 1 |
+| `beach-take-o-take.mscx` | 2 | none | none | E3–A5 | G2 | 3 |
+| `beach-take-o-take.mscx` | 3 | F | none | C2–E4 | F4 | 2 |
+| `beethoven-bitten.mscx` | 1 | none | none | E4–F5 | G2 | 0 |
+| `beethoven-bitten.mscx` | 2 | none | none | F3–F5 | G2 | 3 |
+| `beethoven-bitten.mscx` | 3 | F | none | B1–F4 | F4 | 2 |
+| `beethoven-die-liebe-des-naechsten.mscx` | 2 | none | none | F3–G5 | G2 | 3 |
+| `beethoven-die-liebe-des-naechsten.mscx` | 3 | F | m17 G | B1–E4 | F4 | 2 |
+| `wolf-der-musikant.mscx` | 1 | none | none | E4–E5 | G2 | 0 |
+| `wolf-der-musikant.mscx` | 2 | none | none | C4–A6 | G2 | 4 |
+| `wolf-der-musikant.mscx` | 3 | F | m4 F | E4–A4 | G2 | 0 |
+| `wolf-der-soldat-ii.mscx` | 1 | none | m4 G | no notes | G2 | 0 |
+| `wolf-der-soldat-ii.mscx` | 2 | none | none | F3–A6 | G2 | 4 |
+| `wolf-der-soldat-ii.mscx` | 3 | F | m3 G | G1–E4 | F4 | 3 |
+| `wolf-verschwiegene-liebe.mscx` | 1 | none | none | C4–F5 | G2 | 1 |
+| `wolf-verschwiegene-liebe.mscx` | 2 | none | none | A3–A6 | G2 | 4 |
+| `wolf-verschwiegene-liebe.mscx` | 3 | F | m9 F | A3–D5 | G2 | 2 |
+
+The synthetic cases in `test/musescore-clef-synthetic.test.mjs` cover the
+decisions this table cannot show: a declared bass clef that loses to high notes
+and a later treble clef, alto and tenor clefs, an octave-transposing treble
+clef, and a percussion clef.
+
 ## Still not verified
 
 - MuseScore corpus files, because alphaTab cannot import `.mscx`/`.mscz`.

@@ -52,3 +52,31 @@ test("the instrument default wins a tie with the pitch range", () => {
   assert.deepEqual(clefOf(read.score), { sign: "G", line: 2 });
   assert.equal(read.diagnostics.some((diagnostic) => diagnostic.code === "MSCX_CLEF_AMBIGUOUS"), false);
 });
+
+test("a declared bass clef loses to a high opening and a later treble clef", () => {
+  const read = scoreWith([chord(67) + chord(72) + chord(74), `<Clef><concertClefType>G</concertClefType></Clef>${chord(72)}`], "F");
+  assert.deepEqual(clefOf(read.score, 0), { sign: "G", line: 2 });
+  assert.deepEqual(clefOf(read.score, 1), { sign: "G", line: 2 });
+  assert.equal(read.diagnostics.some((diagnostic) => diagnostic.code === "MSCX_CLEF_AMBIGUOUS"), false);
+});
+
+test("a declared alto clef is kept for notes around middle C", () => {
+  const read = scoreWith([chord(57), chord(60), chord(64)], "C3");
+  assert.deepEqual(clefOf(read.score), { sign: "C", line: 3 });
+});
+
+test("a declared tenor clef is kept for notes around middle C", () => {
+  const read = scoreWith([chord(48), chord(52), chord(55)], "C4");
+  assert.deepEqual(clefOf(read.score), { sign: "C", line: 4 });
+});
+
+test("an octave-transposing treble clef keeps its octave change", () => {
+  const read = scoreWith([chord(60), chord(64), chord(67)], "G8vb");
+  assert.deepEqual(clefOf(read.score), { sign: "G", line: 2, octaveChange: -1 });
+});
+
+test("a declared percussion clef is kept on an unpitched staff", () => {
+  const read = scoreWith([chord(60)], "PERC");
+  assert.deepEqual(clefOf(read.score), { sign: "percussion" });
+  assert.equal(read.diagnostics.some((diagnostic) => diagnostic.code === "MSCX_CLEF_AMBIGUOUS"), false);
+});
