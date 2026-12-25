@@ -2497,7 +2497,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         x2 = Math.min(system === undefined ? lastX + 1 : system.x + system.width - 0.5, lastX + 1);
       }
       if (x2 > layout.x + 0.2 || (target !== undefined && target.systemIndex > layout.systemIndex)) {
-        spans.push({ kind: "wavy", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: target?.sourceId ?? model.id, x1: layout.x + 0.8, y1: y, x2, y2: y, height: 0, fromSystemIndex: layout.systemIndex, toSystemIndex: target?.systemIndex ?? layout.systemIndex });
+        const trillInk = (model.ornaments ?? []).includes("trill") ? metrics("ornamentTrill").bBox.bBoxNE[0] : 0;
+        const wavyStart = layout.x + (trillInk > 0 ? trillInk + 0.15 : 0.8);
+        spans.push({ kind: "wavy", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: target?.sourceId ?? model.id, x1: wavyStart, y1: y, x2, y2: y, height: 0, fromSystemIndex: layout.systemIndex, toSystemIndex: target?.systemIndex ?? layout.systemIndex });
       }
     }
   }
