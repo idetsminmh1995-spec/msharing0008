@@ -465,8 +465,8 @@ Checked 5 item(s) in `beams.svg`.
 | Beams | 6stringTabClef | 2.53 | 2.53 | 0.00 | pass |
 | Beams | timeSig3 | 1.37 | 1.37 | 0.00 | pass |
 | Beams | timeSig4 | 3.63 | 3.63 | 0.00 | pass |
-| Beams | flag16thDown | 8.50 | 8.50 | 0.00 | pass |
-| Beams | flag8thDown | 8.50 | 8.50 | 0.00 | pass |
+| Beams | flag16thDown | 8.63 | 8.63 | 0.00 | pass |
+| Beams | flag8thDown | 8.63 | 8.63 | 0.00 | pass |
 
 ### Hairpins
 
@@ -490,7 +490,7 @@ Checked 20 item(s) in `hairpins.svg`.
 | Hairpins | noteheadBlack | 4.50 | 4.50 | 0.00 | pass |
 | Hairpins | noteheadWhole | 0.50 | 0.50 | 0.00 | pass |
 | Hairpins | accidentalFlat | 2.00 | 2.00 | 0.00 | pass |
-| Hairpins | flag8thDown | 5.00 | 5.00 | 0.00 | pass |
+| Hairpins | flag8thDown | 5.30 | 5.30 | 0.00 | pass |
 | Hairpins | accidentalNatural | 5.00 | 5.00 | 0.00 | pass |
 | Hairpins | accidentalSharp | -0.50 | -0.50 | 0.00 | pass |
 | Hairpins | tuplet3 | 3.50 | 3.50 | 0.00 | pass |
@@ -540,7 +540,7 @@ Checked 14 item(s) in `percussion.svg`.
 | Percussion — GM 35–87, durations and open hi-hat | noteheadSlashHorizontalEnds | -2.00 | -2.00 | 0.00 | pass |
 | Percussion — GM 35–87, durations and open hi-hat | noteheadXWhole | -0.50 | -0.50 | 0.00 | pass |
 | Percussion — GM 35–87, durations and open hi-hat | noteheadXHalf | -0.50 | -0.50 | 0.00 | pass |
-| Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.00 | -4.00 | 0.00 | pass |
+| Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.48 | -4.48 | 0.00 | pass |
 
 ### TAB techniques
 
@@ -862,8 +862,8 @@ test still check every rendered instance.
 | beams | Beams | 6stringTabClef | 2.53 | 2.53 | pass |
 | beams | Beams | timeSig3 | 1.37 | 1.37 | pass |
 | beams | Beams | timeSig4 | 3.63 | 3.63 | pass |
-| beams | Beams | flag16thDown | 8.50 | 8.50 | pass |
-| beams | Beams | flag8thDown | 8.50 | 8.50 | pass |
+| beams | Beams | flag16thDown | 8.63 | 8.63 | pass |
+| beams | Beams | flag8thDown | 8.63 | 8.63 | pass |
 | hairpins | Hairpins | gClef | 3.00 | 3.00 | pass |
 | hairpins | Hairpins | timeSig2 | 0.99 | 0.99 | pass |
 | hairpins | Hairpins | metNoteQuarterUp | -6.00 | -6.00 | pass |
@@ -880,7 +880,7 @@ test still check every rendered instance.
 | hairpins | Hairpins | noteheadBlack | 4.50 | 4.50 | pass |
 | hairpins | Hairpins | noteheadWhole | 0.50 | 0.50 | pass |
 | hairpins | Hairpins | accidentalFlat | 2.00 | 2.00 | pass |
-| hairpins | Hairpins | flag8thDown | 5.00 | 5.00 | pass |
+| hairpins | Hairpins | flag8thDown | 5.30 | 5.30 | pass |
 | hairpins | Hairpins | accidentalNatural | 5.00 | 5.00 | pass |
 | hairpins | Hairpins | accidentalSharp | -0.50 | -0.50 | pass |
 | hairpins | Hairpins | tuplet3 | 3.50 | 3.50 | pass |
@@ -909,7 +909,7 @@ test still check every rendered instance.
 | percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadSlashHorizontalEnds | -2.00 | -2.00 | pass |
 | percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXWhole | -0.50 | -0.50 | pass |
 | percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXHalf | -0.50 | -0.50 | pass |
-| percussion | Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.00 | -4.00 | pass |
+| percussion | Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.48 | -4.48 | pass |
 | tab-techniques | TAB techniques | 6stringTabClef | 2.53 | 2.53 | pass |
 | tab-techniques | TAB techniques | timeSig4 | 1.38 | 1.38 | pass |
 | tab-techniques | TAB techniques | guitarVibratoStroke | -2.40 | -2.40 | pass |

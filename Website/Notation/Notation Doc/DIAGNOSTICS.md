@@ -119,6 +119,7 @@ diagnostics audit fails when a code, severity or site count drifts.
 | `PLAYBACK_LIMIT_REACHED` | warning | `src/playback/timeline.ts` | 1 |
 | `PLAYBACK_NAVIGATION_LOOP` | warning | `src/playback/timeline.ts` | 1 |
 | `SLUR_HEIGHT_CLAMPED` | warning | `src/layout/layout.ts` | 1 |
+| `STEM_ANCHOR_FALLBACK` | warning | `src/layout/layout.ts` | 2 |
 | `STRING_FRET_OUT_OF_RANGE` | warning | `src/mapping/string-setup.ts` | 2 |
 | `STRING_FRET_PITCH_MISMATCH` | warning | `src/mapping/string-setup.ts` | 3 |
 | `TRANSPOSE_CHORD_SYMBOL_SKIPPED` | warning | `src/edit/transpose.ts` | 1 |

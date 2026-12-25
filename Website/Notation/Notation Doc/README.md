@@ -8,6 +8,7 @@
 - [`SOURCE_ORACLE_REPORT.md`](SOURCE_ORACLE_REPORT.md) — source-vs-model comparison for clefs, ties, slurs, tuplets, lyrics and attacks.
 - [`STALE_PUBLIC_BUNDLE.md`](STALE_PUBLIC_BUNDLE.md) — measured staleness of the public browser bundle, left unbuilt by rule.
 - [`Sheet-Fixture-Truth-2026-12-06.md`](Sheet-Fixture-Truth-2026-12-06.md) — work record for this pass: stale sheets, placement guards, percussion review, oracle report and the public-bundle measurement.
+- [`Notation-Stem-Anchors-2026-12-06.md`](Notation-Stem-Anchors-2026-12-06.md) — work record: every stem, flag, beam and ledger junction now uses the Bravura/SMuFL anchors.
 - [`../Notation Engine/examples/README.md`](../Notation%20Engine/examples/README.md) — runnable public API example.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — module boundaries and data flow.
 - [`FORMAT_SUPPORT.md`](FORMAT_SUPPORT.md) — declared reader coverage and losses.

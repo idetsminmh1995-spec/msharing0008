@@ -106,8 +106,11 @@ test("P0 beams: four eighths form one beam that spans the group", () => {
   assert.equal(layout.beams.length, 1);
   const beam = layout.beams[0];
   assert.deepEqual(beam.eventIds, ["e1", "e2", "e3", "e4"]);
-  const xs = layout.events.map((event) => event.x);
-  assert.ok(beam.x1 <= Math.min(...xs) && beam.x2 >= Math.max(...xs));
+  const first = layout.events.find((event) => event.eventId === "e1");
+  const last = layout.events.find((event) => event.eventId === "e4");
+  assert.ok(first?.stem !== undefined && last?.stem !== undefined);
+  assert.ok(beam.x1 >= first.stem.x - first.stem.thickness / 2 - 1e-9 && beam.x1 <= first.stem.x + first.stem.thickness / 2 + 1e-9, "beam starts on the first stem");
+  assert.ok(beam.x2 >= last.stem.x - last.stem.thickness / 2 - 1e-9 && beam.x2 <= last.stem.x + last.stem.thickness / 2 + 1e-9, "beam ends on the last stem");
 });
 
 test("P0 ties and slurs: each span starts and ends on its own noteheads", () => {

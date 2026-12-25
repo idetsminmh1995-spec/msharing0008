@@ -31512,15 +31512,15 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 10.119080093780692,
-          "y": 29.45,
+          "x": 10.179080093780692,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31553,26 +31553,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 10.119080093780692,
-            "right": 11.283080093780692,
-            "top": 26.201974,
-            "bottom": 29.486
+            "left": 10.179080093780692,
+            "right": 11.343080093780692,
+            "top": 26.329974,
+            "bottom": 29.614
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 35.70592174693759,
-          "y": 29.45,
+          "x": 35.76592174693759,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31605,26 +31605,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 35.70592174693759,
-            "right": 36.86992174693759,
-            "top": 26.201974,
-            "bottom": 29.486
+            "left": 35.76592174693759,
+            "right": 36.929921746937595,
+            "top": 26.329974,
+            "bottom": 29.614
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 42.102632160226825,
-          "y": 29.45,
+          "x": 42.16263216022683,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31657,26 +31657,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 42.102632160226825,
-            "right": 43.26663216022683,
-            "top": 26.201974,
-            "bottom": 29.486
+            "left": 42.16263216022683,
+            "right": 43.32663216022683,
+            "top": 26.329974,
+            "bottom": 29.614
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 48.49934257351606,
-          "y": 29.45,
+          "x": 48.55934257351606,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31709,26 +31709,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 48.49934257351606,
-            "right": 49.66334257351606,
-            "top": 26.201974,
-            "bottom": 29.486
+            "left": 48.55934257351606,
+            "right": 49.723342573516064,
+            "top": 26.329974,
+            "bottom": 29.614
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 54.89605298680529,
-          "y": 29.45,
+          "x": 54.95605298680529,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31761,26 +31761,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 54.89605298680529,
-            "right": 56.06005298680529,
-            "top": 26.201974,
-            "bottom": 29.486
+            "left": 54.95605298680529,
+            "right": 56.12005298680529,
+            "top": 26.329974,
+            "bottom": 29.614
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 61.292763400094515,
-          "y": 29.45,
+          "x": 61.35276340009452,
+          "y": 29.582,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -31821,26 +31821,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.632000000000001,
+          "expectedOffset": 8.632000000000001,
           "glyphBox": {
-            "left": 61.292763400094515,
-            "right": 62.51676340009451,
-            "top": 26.218,
-            "bottom": 29.506
+            "left": 61.35276340009452,
+            "right": 62.576763400094514,
+            "top": 26.35,
+            "bottom": 29.638
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 68.14638170004726,
-          "y": 29.45,
+          "x": 68.20638170004726,
+          "y": 29.582,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -31881,26 +31881,26 @@
             "height": 5
           },
           "staffTop": 20.95,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.632000000000001,
+          "expectedOffset": 8.632000000000001,
           "glyphBox": {
-            "left": 68.14638170004726,
-            "right": 69.37038170004726,
-            "top": 26.218,
-            "bottom": 29.506
+            "left": 68.20638170004726,
+            "right": 69.43038170004726,
+            "top": 26.35,
+            "bottom": 29.638
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 21.138720629203938,
-          "y": 48.75,
+          "x": 21.198720629203937,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31933,26 +31933,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 21.138720629203938,
-            "right": 22.30272062920394,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 21.198720629203937,
+            "right": 22.362720629203938,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 24.447772479626618,
-          "y": 48.75,
+          "x": 24.507772479626617,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -31985,26 +31985,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 24.447772479626618,
-            "right": 25.61177247962662,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 24.507772479626617,
+            "right": 25.67177247962662,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 27.756824330049298,
-          "y": 48.75,
+          "x": 27.816824330049297,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32037,26 +32037,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 27.756824330049298,
-            "right": 28.9208243300493,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 27.816824330049297,
+            "right": 28.9808243300493,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 31.065876180471978,
-          "y": 48.75,
+          "x": 31.125876180471977,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32089,26 +32089,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 31.065876180471978,
-            "right": 32.229876180471976,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 31.125876180471977,
+            "right": 32.28987618047198,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 34.37492803089466,
-          "y": 48.75,
+          "x": 34.43492803089466,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32149,26 +32149,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.631999999999998,
+          "expectedOffset": 8.631999999999998,
           "glyphBox": {
-            "left": 34.37492803089466,
-            "right": 35.598928030894655,
-            "top": 45.518,
-            "bottom": 48.806
+            "left": 34.43492803089466,
+            "right": 35.65892803089466,
+            "top": 45.65,
+            "bottom": 48.937999999999995
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 37.9203407277761,
-          "y": 48.75,
+          "x": 37.9803407277761,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32209,26 +32209,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.631999999999998,
+          "expectedOffset": 8.631999999999998,
           "glyphBox": {
-            "left": 37.9203407277761,
-            "right": 39.1443407277761,
-            "top": 45.518,
-            "bottom": 48.806
+            "left": 37.9803407277761,
+            "right": 39.2043407277761,
+            "top": 45.65,
+            "bottom": 48.937999999999995
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 56.20461122901794,
-          "y": 48.75,
+          "x": 56.264611229017945,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32261,26 +32261,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 56.20461122901794,
-            "right": 57.368611229017944,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 56.264611229017945,
+            "right": 57.428611229017946,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 59.264325680108044,
-          "y": 48.75,
+          "x": 59.324325680108046,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32313,26 +32313,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 59.264325680108044,
-            "right": 60.428325680108046,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 59.324325680108046,
+            "right": 60.48832568010805,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 62.324040131198146,
-          "y": 48.75,
+          "x": 62.38404013119815,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32365,26 +32365,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 62.324040131198146,
-            "right": 63.48804013119815,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 62.38404013119815,
+            "right": 63.54804013119815,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 65.38375458228825,
-          "y": 48.75,
+          "x": 65.44375458228825,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32417,26 +32417,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 65.38375458228825,
-            "right": 66.54775458228825,
-            "top": 45.501974,
-            "bottom": 48.786
+            "left": 65.44375458228825,
+            "right": 66.60775458228825,
+            "top": 45.629974,
+            "bottom": 48.914
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 68.44346903337835,
-          "y": 48.75,
+          "x": 68.50346903337835,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32477,26 +32477,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.631999999999998,
+          "expectedOffset": 8.631999999999998,
           "glyphBox": {
-            "left": 68.44346903337835,
-            "right": 69.66746903337835,
-            "top": 45.518,
-            "bottom": 48.806
+            "left": 68.50346903337835,
+            "right": 69.72746903337836,
+            "top": 45.65,
+            "bottom": 48.937999999999995
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 71.72173451668918,
-          "y": 48.75,
+          "x": 71.78173451668918,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32537,26 +32537,26 @@
             "height": 5
           },
           "staffTop": 40.25,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.631999999999998,
+          "expectedOffset": 8.631999999999998,
           "glyphBox": {
-            "left": 71.72173451668918,
-            "right": 72.94573451668919,
-            "top": 45.518,
-            "bottom": 48.806
+            "left": 71.78173451668918,
+            "right": 73.00573451668919,
+            "top": 45.65,
+            "bottom": 48.937999999999995
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 34.36349392652209,
-          "y": 68.05,
+          "x": 34.42349392652209,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32589,26 +32589,26 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 34.36349392652209,
-            "right": 35.52749392652209,
-            "top": 64.801974,
-            "bottom": 68.086
+            "left": 34.42349392652209,
+            "right": 35.58749392652209,
+            "top": 64.929974,
+            "bottom": 68.214
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 40.97873910127431,
-          "y": 68.05,
+          "x": 41.03873910127431,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32641,26 +32641,26 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 40.97873910127431,
-            "right": 42.14273910127431,
-            "top": 64.801974,
-            "bottom": 68.086
+            "left": 41.03873910127431,
+            "right": 42.20273910127431,
+            "top": 64.929974,
+            "bottom": 68.214
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 47.593984276026525,
-          "y": 68.05,
+          "x": 47.65398427602653,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32693,26 +32693,26 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 47.593984276026525,
-            "right": 48.75798427602653,
-            "top": 64.801974,
-            "bottom": 68.086
+            "left": 47.65398427602653,
+            "right": 48.81798427602653,
+            "top": 64.929974,
+            "bottom": 68.214
           }
         },
         {
           "glyph": "flag16thDown",
-          "x": 54.20922945077874,
-          "y": 68.05,
+          "x": 54.269229450778745,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "Combining flag 2 (16th) below",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.168,
@@ -32745,26 +32745,26 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.628,
+          "expectedOffset": 8.628,
           "glyphBox": {
-            "left": 54.20922945077874,
-            "right": 55.373229450778744,
-            "top": 64.801974,
-            "bottom": 68.086
+            "left": 54.269229450778745,
+            "right": 55.43322945077875,
+            "top": 64.929974,
+            "bottom": 68.214
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 60.82447462553097,
-          "y": 68.05,
+          "x": 60.88447462553097,
+          "y": 68.182,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32805,26 +32805,26 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.632000000000005,
+          "expectedOffset": 8.632000000000005,
           "glyphBox": {
-            "left": 60.82447462553097,
-            "right": 62.048474625530964,
-            "top": 64.818,
-            "bottom": 68.106
+            "left": 60.88447462553097,
+            "right": 62.10847462553097,
+            "top": 64.95,
+            "bottom": 68.238
           }
         },
         {
           "glyph": "flag8thDown",
-          "x": 67.91223731276548,
-          "y": 68.05,
+          "x": 67.97223731276549,
+          "y": 68.182,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
           "pageOffset": 0,
           "rowLabel": "Beams",
           "internal": "eighth flag down",
-          "position": "score position, offset 8.50",
+          "position": "score position, offset 8.63",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -32865,13 +32865,13 @@
             "height": 5
           },
           "staffTop": 59.55,
-          "observedOffset": 8.5,
-          "expectedOffset": 8.5,
+          "observedOffset": 8.632000000000005,
+          "expectedOffset": 8.632000000000005,
           "glyphBox": {
-            "left": 67.91223731276548,
-            "right": 69.13623731276549,
-            "top": 64.818,
-            "bottom": 68.106
+            "left": 67.97223731276549,
+            "right": 69.19623731276549,
+            "top": 64.95,
+            "bottom": 68.238
           }
         }
       ],
@@ -33043,8 +33043,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 10.119080093780692,
-          "y": 29.45,
+          "x": 10.179080093780692,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33081,8 +33081,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 35.70592174693759,
-          "y": 29.45,
+          "x": 35.76592174693759,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33119,8 +33119,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 42.102632160226825,
-          "y": 29.45,
+          "x": 42.16263216022683,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33157,8 +33157,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 48.49934257351606,
-          "y": 29.45,
+          "x": 48.55934257351606,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33195,8 +33195,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 54.89605298680529,
-          "y": 29.45,
+          "x": 54.95605298680529,
+          "y": 29.578,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33233,8 +33233,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 61.292763400094515,
-          "y": 29.45,
+          "x": 61.35276340009452,
+          "y": 29.582,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33279,8 +33279,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 68.14638170004726,
-          "y": 29.45,
+          "x": 68.20638170004726,
+          "y": 29.582,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33325,8 +33325,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 21.138720629203938,
-          "y": 48.75,
+          "x": 21.198720629203937,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33363,8 +33363,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 24.447772479626618,
-          "y": 48.75,
+          "x": 24.507772479626617,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33401,8 +33401,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 27.756824330049298,
-          "y": 48.75,
+          "x": 27.816824330049297,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33439,8 +33439,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 31.065876180471978,
-          "y": 48.75,
+          "x": 31.125876180471977,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33477,8 +33477,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 34.37492803089466,
-          "y": 48.75,
+          "x": 34.43492803089466,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33523,8 +33523,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 37.9203407277761,
-          "y": 48.75,
+          "x": 37.9803407277761,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33569,8 +33569,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 56.20461122901794,
-          "y": 48.75,
+          "x": 56.264611229017945,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33607,8 +33607,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 59.264325680108044,
-          "y": 48.75,
+          "x": 59.324325680108046,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33645,8 +33645,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 62.324040131198146,
-          "y": 48.75,
+          "x": 62.38404013119815,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33683,8 +33683,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 65.38375458228825,
-          "y": 48.75,
+          "x": 65.44375458228825,
+          "y": 48.878,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33721,8 +33721,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 68.44346903337835,
-          "y": 48.75,
+          "x": 68.50346903337835,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33767,8 +33767,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 71.72173451668918,
-          "y": 48.75,
+          "x": 71.78173451668918,
+          "y": 48.882,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33813,8 +33813,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 34.36349392652209,
-          "y": 68.05,
+          "x": 34.42349392652209,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33851,8 +33851,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 40.97873910127431,
-          "y": 68.05,
+          "x": 41.03873910127431,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33889,8 +33889,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 47.593984276026525,
-          "y": 68.05,
+          "x": 47.65398427602653,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33927,8 +33927,8 @@
         },
         {
           "glyph": "flag16thDown",
-          "x": 54.20922945077874,
-          "y": 68.05,
+          "x": 54.269229450778745,
+          "y": 68.178,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -33965,8 +33965,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 60.82447462553097,
-          "y": 68.05,
+          "x": 60.88447462553097,
+          "y": 68.182,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -34011,8 +34011,8 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 67.91223731276548,
-          "y": 68.05,
+          "x": 67.97223731276549,
+          "y": 68.182,
           "scale": 1,
           "source": "flag",
           "pageIndex": 0,
@@ -40362,14 +40362,14 @@
         {
           "glyph": "dynamicPP",
           "x": 38.30858129057749,
-          "y": 93.296,
+          "y": 92.096,
           "scale": 1,
           "source": "symbol:dynamic",
           "pageIndex": 20,
           "pageOffset": 2202,
           "rowLabel": "Hairpins",
           "internal": "pp",
-          "position": "score position, offset 7.80",
+          "position": "score position, offset 6.60",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.908,
@@ -40396,13 +40396,13 @@
             "height": 4
           },
           "staffTop": 2287.5,
-          "observedOffset": 7.795999999999822,
-          "expectedOffset": 7.795999999999822,
+          "observedOffset": 6.596000000000004,
+          "expectedOffset": 6.596000000000004,
           "glyphBox": {
             "left": 37.98058129057749,
             "right": 41.22058129057749,
-            "top": 2294.2,
-            "bottom": 2295.864
+            "top": 2293,
+            "bottom": 2294.664
           }
         },
         {
@@ -55622,7 +55622,7 @@
         },
         {
           "glyph": "noteheadWhole",
-          "x": 16.224,
+          "x": 16.184,
           "y": 84.5,
           "scale": 1,
           "source": "notehead",
@@ -55664,8 +55664,8 @@
           "observedOffset": 1,
           "expectedOffset": 1,
           "glyphBox": {
-            "left": 16.224,
-            "right": 17.912,
+            "left": 16.184,
+            "right": 17.872,
             "top": 416,
             "bottom": 417
           }
@@ -57648,7 +57648,7 @@
         },
         {
           "glyph": "noteheadWhole",
-          "x": 17.404,
+          "x": 17.344,
           "y": 32.9,
           "scale": 1,
           "source": "notehead",
@@ -57690,15 +57690,15 @@
           "observedOffset": 2,
           "expectedOffset": 2,
           "glyphBox": {
-            "left": 17.404,
-            "right": 19.092,
+            "left": 17.344,
+            "right": 19.032,
             "top": 474.4,
             "bottom": 475.4
           }
         },
         {
           "glyph": "accidentalFlat",
-          "x": 16.2,
+          "x": 16.14,
           "y": 32.9,
           "scale": 1,
           "source": "accidental",
@@ -57740,8 +57740,8 @@
           "observedOffset": 2,
           "expectedOffset": 2,
           "glyphBox": {
-            "left": 16.2,
-            "right": 17.104,
+            "left": 16.14,
+            "right": 17.044,
             "top": 473.144,
             "bottom": 475.6
           }
@@ -59230,7 +59230,7 @@
         },
         {
           "glyph": "noteheadWhole",
-          "x": 16.224,
+          "x": 16.184,
           "y": 69.2,
           "scale": 1,
           "source": "notehead",
@@ -59272,8 +59272,8 @@
           "observedOffset": 1,
           "expectedOffset": 1,
           "glyphBox": {
-            "left": 16.224,
-            "right": 17.912,
+            "left": 16.184,
+            "right": 17.872,
             "top": 510.7,
             "bottom": 511.7
           }
@@ -90502,15 +90502,15 @@
         },
         {
           "glyph": "flag8thDown",
-          "x": 46.70965971459935,
-          "y": 40,
+          "x": 46.82965971459935,
+          "y": 40.3,
           "scale": 1,
           "source": "flag",
           "pageIndex": 13,
           "pageOffset": 1432,
           "rowLabel": "Hairpins",
           "internal": "eighth flag down",
-          "position": "score position, offset 5.00",
+          "position": "score position, offset 5.30",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.224,
@@ -90545,13 +90545,13 @@
             "height": 4
           },
           "staffTop": 1467,
-          "observedOffset": 5,
-          "expectedOffset": 5,
+          "observedOffset": 5.2999999999999545,
+          "expectedOffset": 5.2999999999999545,
           "glyphBox": {
-            "left": 46.70965971459935,
-            "right": 47.933659714599344,
-            "top": 1468.768,
-            "bottom": 1472.056
+            "left": 46.82965971459935,
+            "right": 48.05365971459935,
+            "top": 1469.068,
+            "bottom": 1472.356
           }
         },
         {
@@ -100210,7 +100210,7 @@
         },
         {
           "glyph": "noteheadWhole",
-          "x": 16.224,
+          "x": 16.184,
           "y": 70.7,
           "scale": 1,
           "source": "notehead",
@@ -100252,15 +100252,15 @@
           "observedOffset": 2.5,
           "expectedOffset": 2.5,
           "glyphBox": {
-            "left": 16.224,
-            "right": 17.912,
+            "left": 16.184,
+            "right": 17.872,
             "top": 1942.2,
             "bottom": 1943.2
           }
         },
         {
           "glyph": "noteheadBlack",
-          "x": 25.139596061281622,
+          "x": 25.099596061281623,
           "y": 73.2,
           "scale": 1,
           "source": "notehead",
@@ -100326,8 +100326,8 @@
           "observedOffset": 5,
           "expectedOffset": 5,
           "glyphBox": {
-            "left": 25.139596061281622,
-            "right": 26.319596061281622,
+            "left": 25.099596061281623,
+            "right": 26.279596061281623,
             "top": 1944.7,
             "bottom": 1945.7
           }
@@ -101100,7 +101100,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 48.5517630777747,
+          "x": 48.5117630777747,
           "y": 70.7,
           "scale": 1,
           "source": "notehead",
@@ -101166,8 +101166,8 @@
           "observedOffset": 2.5,
           "expectedOffset": 2.5,
           "glyphBox": {
-            "left": 48.5517630777747,
-            "right": 49.7317630777747,
+            "left": 48.5117630777747,
+            "right": 49.6917630777747,
             "top": 1942.2,
             "bottom": 1943.2
           }
@@ -102310,7 +102310,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 26.822042520374204,
+          "x": 26.782042520374205,
           "y": 35.9,
           "scale": 1,
           "source": "notehead",
@@ -102376,8 +102376,8 @@
           "observedOffset": 5,
           "expectedOffset": 5,
           "glyphBox": {
-            "left": 26.822042520374204,
-            "right": 28.002042520374204,
+            "left": 26.782042520374205,
+            "right": 27.962042520374204,
             "top": 2017.4,
             "bottom": 2018.4
           }
@@ -102508,7 +102508,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 36.53077084282483,
+          "x": 36.49077084282483,
           "y": 33.9,
           "scale": 1,
           "source": "notehead",
@@ -102574,8 +102574,8 @@
           "observedOffset": 3,
           "expectedOffset": 3,
           "glyphBox": {
-            "left": 36.53077084282483,
-            "right": 37.71077084282483,
+            "left": 36.49077084282483,
+            "right": 37.67077084282483,
             "top": 2015.4,
             "bottom": 2016.4
           }
@@ -103520,7 +103520,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 48.73949916527546,
+          "x": 48.69949916527546,
           "y": 33.4,
           "scale": 1,
           "source": "notehead",
@@ -103586,8 +103586,8 @@
           "observedOffset": 2.5,
           "expectedOffset": 2.5,
           "glyphBox": {
-            "left": 48.73949916527546,
-            "right": 49.91949916527546,
+            "left": 48.69949916527546,
+            "right": 49.87949916527546,
             "top": 2014.9,
             "bottom": 2015.9
           }
@@ -103668,7 +103668,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 57.535082752006495,
+          "x": 57.495082752006496,
           "y": 34.9,
           "scale": 1,
           "source": "notehead",
@@ -103734,15 +103734,15 @@
           "observedOffset": 4,
           "expectedOffset": 4,
           "glyphBox": {
-            "left": 57.535082752006495,
-            "right": 58.715082752006495,
+            "left": 57.495082752006496,
+            "right": 58.675082752006496,
             "top": 2016.4,
             "bottom": 2017.4
           }
         },
         {
           "glyph": "accidentalFlat",
-          "x": 56.331082752006495,
+          "x": 56.291082752006496,
           "y": 34.9,
           "scale": 1,
           "source": "accidental",
@@ -103784,8 +103784,8 @@
           "observedOffset": 4,
           "expectedOffset": 4,
           "glyphBox": {
-            "left": 56.331082752006495,
-            "right": 57.2350827520065,
+            "left": 56.291082752006496,
+            "right": 57.1950827520065,
             "top": 2015.144,
             "bottom": 2017.6
           }
@@ -116782,7 +116782,7 @@
         },
         {
           "glyph": "noteheadHalf",
-          "x": 59.27186386158655,
+          "x": 59.231863861586554,
           "y": 76.9,
           "scale": 1,
           "source": "notehead",
@@ -116848,15 +116848,15 @@
           "observedOffset": 3,
           "expectedOffset": 3,
           "glyphBox": {
-            "left": 59.27186386158655,
-            "right": 60.45186386158655,
+            "left": 59.231863861586554,
+            "right": 60.41186386158655,
             "top": 2499.6,
             "bottom": 2500.6
           }
         },
         {
           "glyph": "noteheadHalf",
-          "x": 59.27186386158655,
+          "x": 59.231863861586554,
           "y": 75.4,
           "scale": 1,
           "source": "notehead",
@@ -116922,15 +116922,15 @@
           "observedOffset": 1.5,
           "expectedOffset": 1.5,
           "glyphBox": {
-            "left": 59.27186386158655,
-            "right": 60.45186386158655,
+            "left": 59.231863861586554,
+            "right": 60.41186386158655,
             "top": 2498.1,
             "bottom": 2499.1
           }
         },
         {
           "glyph": "accidentalSharp",
-          "x": 57.975863861586554,
+          "x": 57.935863861586554,
           "y": 76.9,
           "scale": 1,
           "source": "accidental",
@@ -116980,8 +116980,8 @@
           "observedOffset": 3,
           "expectedOffset": 3,
           "glyphBox": {
-            "left": 57.975863861586554,
-            "right": 58.971863861586556,
+            "left": 57.935863861586554,
+            "right": 58.93186386158656,
             "top": 2498.7,
             "bottom": 2501.4919999999997
           }
@@ -125238,7 +125238,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 51.058019393849094,
+          "x": 51.018019393849094,
           "y": 30.5,
           "scale": 1,
           "source": "notehead",
@@ -125310,8 +125310,8 @@
           "observedOffset": 8.5,
           "expectedOffset": 8.5,
           "glyphBox": {
-            "left": 51.058019393849094,
-            "right": 52.23801939384909,
+            "left": 51.018019393849094,
+            "right": 52.198019393849094,
             "top": 30,
             "bottom": 31
           }
@@ -125799,7 +125799,7 @@
         },
         {
           "glyph": "noteheadBlack",
-          "x": 51.058019393849094,
+          "x": 51.018019393849094,
           "y": 30.5,
           "scale": 1,
           "source": "notehead",
@@ -144132,14 +144132,14 @@
         {
           "glyph": "flag8thUp",
           "x": 28.70081632653061,
-          "y": 72,
+          "y": 71.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
           "pageOffset": 220,
           "rowLabel": "Percussion — GM 35–87, durations and open hi-hat",
           "internal": "eighth flag up",
-          "position": "score position, offset -4.00",
+          "position": "score position, offset -4.48",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.056,
@@ -144180,13 +144180,13 @@
             "height": 4
           },
           "staffTop": 296,
-          "observedOffset": -4,
-          "expectedOffset": -4,
+          "observedOffset": -4.484000000000037,
+          "expectedOffset": -4.484000000000037,
           "glyphBox": {
             "left": 28.70081632653061,
             "right": 29.75681632653061,
-            "top": 291.964,
-            "bottom": 295.24
+            "top": 291.48,
+            "bottom": 294.756
           }
         },
         {
@@ -144360,14 +144360,14 @@
         {
           "glyph": "flag8thUp",
           "x": 8.688,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
           "pageOffset": 220,
           "rowLabel": "Percussion — GM 35–87, durations and open hi-hat",
           "internal": "eighth flag up",
-          "position": "score position, offset -4.00",
+          "position": "score position, offset -4.48",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.056,
@@ -144408,13 +144408,13 @@
             "height": 4
           },
           "staffTop": 310,
-          "observedOffset": -4,
-          "expectedOffset": -4,
+          "observedOffset": -4.484000000000037,
+          "expectedOffset": -4.484000000000037,
           "glyphBox": {
             "left": 8.688,
             "right": 9.744,
-            "top": 305.964,
-            "bottom": 309.24
+            "top": 305.48,
+            "bottom": 308.756
           }
         },
         {
@@ -144479,14 +144479,14 @@
         {
           "glyph": "flag8thUp",
           "x": 25.556,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
           "pageOffset": 220,
           "rowLabel": "Percussion — GM 35–87, durations and open hi-hat",
           "internal": "eighth flag up",
-          "position": "score position, offset -4.00",
+          "position": "score position, offset -4.48",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.056,
@@ -144527,13 +144527,13 @@
             "height": 4
           },
           "staffTop": 310,
-          "observedOffset": -4,
-          "expectedOffset": -4,
+          "observedOffset": -4.484000000000037,
+          "expectedOffset": -4.484000000000037,
           "glyphBox": {
             "left": 25.556,
             "right": 26.612000000000002,
-            "top": 305.964,
-            "bottom": 309.24
+            "top": 305.48,
+            "bottom": 308.756
           }
         },
         {
@@ -144598,14 +144598,14 @@
         {
           "glyph": "flag8thUp",
           "x": 42.42399999999999,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
           "pageOffset": 220,
           "rowLabel": "Percussion — GM 35–87, durations and open hi-hat",
           "internal": "eighth flag up",
-          "position": "score position, offset -4.00",
+          "position": "score position, offset -4.48",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.056,
@@ -144646,13 +144646,13 @@
             "height": 4
           },
           "staffTop": 310,
-          "observedOffset": -4,
-          "expectedOffset": -4,
+          "observedOffset": -4.484000000000037,
+          "expectedOffset": -4.484000000000037,
           "glyphBox": {
             "left": 42.42399999999999,
             "right": 43.47999999999999,
-            "top": 305.964,
-            "bottom": 309.24
+            "top": 305.48,
+            "bottom": 308.756
           }
         },
         {
@@ -144717,14 +144717,14 @@
         {
           "glyph": "flag8thUp",
           "x": 59.291999999999994,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
           "pageOffset": 220,
           "rowLabel": "Percussion — GM 35–87, durations and open hi-hat",
           "internal": "eighth flag up",
-          "position": "score position, offset -4.00",
+          "position": "score position, offset -4.48",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.056,
@@ -144765,13 +144765,13 @@
             "height": 4
           },
           "staffTop": 310,
-          "observedOffset": -4,
-          "expectedOffset": -4,
+          "observedOffset": -4.484000000000037,
+          "expectedOffset": -4.484000000000037,
           "glyphBox": {
             "left": 59.291999999999994,
             "right": 60.34799999999999,
-            "top": 305.964,
-            "bottom": 309.24
+            "top": 305.48,
+            "bottom": 308.756
           }
         }
       ],
@@ -153821,7 +153821,7 @@
         {
           "glyph": "flag8thUp",
           "x": 28.70081632653061,
-          "y": 72,
+          "y": 71.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
@@ -153993,7 +153993,7 @@
         {
           "glyph": "flag8thUp",
           "x": 8.688,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
@@ -154084,7 +154084,7 @@
         {
           "glyph": "flag8thUp",
           "x": 25.556,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
@@ -154175,7 +154175,7 @@
         {
           "glyph": "flag8thUp",
           "x": 42.42399999999999,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,
@@ -154266,7 +154266,7 @@
         {
           "glyph": "flag8thUp",
           "x": 59.291999999999994,
-          "y": 86,
+          "y": 85.51599999999999,
           "scale": 1,
           "source": "flag",
           "pageIndex": 2,

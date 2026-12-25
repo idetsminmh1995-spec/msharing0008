@@ -43,10 +43,10 @@ test("a half note and shorter values have a stem", () => {
 test("a stem-up note puts its stem on the right edge and a stem-down note on the left", () => {
   const up = layoutFor(4, makePitch("C", 0, 4)).events[0];
   assert.equal(up.stem?.direction, "up");
-  assert.ok(Math.abs(up.stem.x - (up.noteheads[0].x + up.noteheads[0].bBox.bBoxNE[0])) <= 1e-6);
+  assert.ok(Math.abs((up.stem.x + up.stem.thickness / 2) - (up.noteheads[0].x + up.noteheads[0].bBox.bBoxNE[0])) <= 1e-6);
   const down = layoutFor(4, makePitch("C", 0, 5)).events[0];
   assert.equal(down.stem?.direction, "down");
-  assert.ok(Math.abs(down.stem.x - (down.noteheads[0].x + down.noteheads[0].bBox.bBoxSW[0])) <= 1e-6);
+  assert.ok(Math.abs((down.stem.x - down.stem.thickness / 2) - (down.noteheads[0].x + down.noteheads[0].bBox.bBoxSW[0])) <= 1e-6);
 });
 
 test("an unbeamed stem is 3.5 staff spaces long", () => {

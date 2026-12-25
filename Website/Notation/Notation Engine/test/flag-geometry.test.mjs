@@ -8,6 +8,7 @@ import {
   makeKey,
   makeMeasure,
   makeNote,
+  BRAVURA_METADATA,
   makePart,
   makePitch,
   makeScore,
@@ -16,6 +17,7 @@ import {
   makeVoice,
   makeWrittenDuration,
 } from "../dist/index.js";
+import { flagAttachmentFor } from "../dist/layout/stem-anchor.js";
 
 const attributes = makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4) });
 const NAMES = { 8: "flag8th", 16: "flag16th", 32: "flag32nd", 64: "flag64th", 128: "flag128th" };
@@ -34,8 +36,10 @@ for (const base of [8, 16, 32, 64, 128]) {
       const event = layoutFor(base, pitch).events[0];
       assert.equal(event.flags.length, 1);
       assert.equal(event.flags[0].glyphName, `${NAMES[base]}${direction}`);
-      assert.equal(event.flags[0].x, event.stem.x);
-      assert.equal(event.flags[0].y, direction === "Up" ? event.stem.y1 : event.stem.y2);
+      const stemEndY = direction === "Up" ? event.stem.y1 : event.stem.y2;
+      const expected = flagAttachmentFor(BRAVURA_METADATA.glyphsWithAnchors[event.flags[0].glyphName] ?? {}, direction === "Up" ? "up" : "down", event.stem.x + event.stem.thickness / 2, stemEndY, 1, 1);
+      assert.equal(event.flags[0].x, expected.x);
+      assert.equal(event.flags[0].y, expected.y);
     }
   });
 }

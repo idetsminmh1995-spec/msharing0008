@@ -107,7 +107,7 @@ test("A3: an open 16th in a beamed group clears the beam without breaking the gr
   const mark = layout.marks.find((candidate) => candidate.value === "open-hi-hat");
   assert.ok(mark !== undefined);
   const beamY = beam.y1 + (beam.y2 - beam.y1) * ((mark.x - beam.x1) / (beam.x2 - beam.x1));
-  assert.ok(mark.y < beamY - 0.2, `mark bottom ${mark.y} must sit above beam ${beamY}`);
+  assert.ok(mark.y <= beamY - beam.thickness / 2 - 0.2, `mark bottom ${mark.y} must keep a 0.2-space gap above the beam top ${beamY - beam.thickness / 2}`);
   const head = open.noteheads[0];
   assert.ok(head !== undefined);
   assert.ok(Math.abs((mark.x + 1.144 * (mark.glyphScale ?? 1) / 2) - (head.x + head.bBox.bBoxNE[0] / 2)) < 0.05);
@@ -175,7 +175,7 @@ test("B1: a separated flagged stem keeps its flag", () => {
   const snare = layout.events.find((event) => event.sourceId === "snare");
   assert.ok(snare?.stem !== undefined);
   assert.ok(snare.flags.length > 0, "the eighth note must carry a flag");
-  for (const flag of snare.flags) assert.ok(Math.abs(flag.x - snare.stem.x) < 0.001, "a moved stem must carry its flag");
+  for (const flag of snare.flags) assert.ok(Math.abs(flag.x - (snare.stem.x + snare.stem.thickness / 2)) < 0.001, "a moved stem must carry its flag at its right edge");
 });
 
 test("B2: every voice at one onset shares one note column without merging unisons", () => {

@@ -8,6 +8,10 @@ Bravura metadata, or marked as house style.
 | --- | --- | --- |
 | Staff line thickness | 0.13 staff spaces | Bravura `engravingDefaults.staffLineThickness` |
 | Stem thickness | 0.12 spaces | Bravura `engravingDefaults.stemThickness` |
+| Stem attachment | `stemUpSE` / `stemDownNW`; the stem centre sits half a stroke inside the anchor | Bravura `glyphsWithAnchors` |
+| Stem length | 3.5 spaces from the attachment anchor to the tip | SMuFL stem-length convention |
+| Flag attachment | `stemUpNW` / `stemDownSW`; the flag's left edge meets the stem's right edge | Bravura `glyphsWithAnchors` |
+| Ledger extension | `legerLineExtension` (0.4 spaces) past the head's own bbox | Bravura `engravingDefaults` |
 | Ledger line thickness / extension | 0.16 / 0.4 spaces | Bravura `engravingDefaults.legerLineThickness` and `legerLineExtension` |
 | Thin barline | 0.16 spaces | Bravura `engravingDefaults.thinBarlineThickness` |
 | Thick barline / thin-thick separation | 0.5 / 0.4 spaces | Bravura `engravingDefaults.thickBarlineThickness` and `thinThickBarlineSeparation` |

@@ -8,6 +8,7 @@ import { endingSpans } from "../repeats.js";
 import { CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
 import { GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
 import { drumDisplayFor, drumDisplayForPitch, percussionKeyForNote } from "../mapping/drums.js";
+import { STEM_THICKNESS, flagAttachmentFor, stemAttachmentFor, stemHeadFor } from "./stem-anchor.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
@@ -18,6 +19,7 @@ import type {
 } from "./types.js";
 
 const TAB_STEM_LENGTH = 3.5;
+const LEGER_LINE_EXTENSION = Number(BRAVURA_METADATA.engravingDefaults.legerLineExtension);
 const TAB_CLEF_TIME_GAP = 1.05;
 const SETUP_TEXT_SIZE = 1.1;
 const SETUP_TEXT_LINE_HEIGHT = 1.35;
@@ -244,6 +246,9 @@ const HI_HAT_MARKERS: Readonly<Record<string, HiHatMarker>> = Object.freeze({
 });
 
 const HI_HAT_MARKER_VALUES: ReadonlySet<string> = new Set(Object.values(HI_HAT_MARKERS).map((marker) => marker.value));
+// Convention: the open ring is centred over the notehead, not the stem-side edge.
+// It sits 1.5 spaces above the head and 4.2 above the staff when beamed; both
+// leave the documented 0.2-space clearance the percussion tests measure.
 
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   staccato: "articStaccatoBelow",
@@ -1805,7 +1810,6 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headPitch = event.kind === "note" ? event.pitch : event.tones[0]?.pitch;
             const headStated = event.kind === "note" ? event.notehead : event.tones[0]?.notehead;
-            const headGlyph = noteheadGlyphFor(base, headPitch === undefined ? headStated : percussionNotehead(entry.percussion, headPitch, headStated, headPitch === undefined ? undefined : (event.kind === "note" ? event.soundingPitch : event.tones[0]?.soundingPitch)));
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
             const harmonic = (event.guitarTechniques ?? []).some((technique) => technique.kind === "harmonic");
             const deadTechnique = (event.guitarTechniques ?? []).some((technique) => technique.kind === "dead-note");
@@ -1898,23 +1902,29 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 : event.tones.map((tone) => percussionStem(true, tone.pitch, tone.notehead, tone.soundingPitch)).find((stem) => stem !== undefined)
               : undefined;
             const direction: "up" | "down" = tablature ? "down" : event.stem ?? laneStem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
-            const headMetrics = metrics(headGlyph);
-            const stemX = tablature
-              ? x
-              : direction === "up"
-                ? Math.max(...noteheads.map((notehead) => notehead.x + notehead.bBox.bBoxNE[0] * (notehead.scale ?? 1) * lineSpacing))
-                : Math.min(...noteheads.map((notehead) => notehead.x + notehead.bBox.bBoxSW[0] * (notehead.scale ?? 1) * lineSpacing));
+            const stemThickness = STEM_THICKNESS * lineSpacing * cueScale;
+            const stemHead = tablature ? undefined : stemHeadFor(noteheads, direction);
+            const stemAttachment = stemHead === undefined ? undefined : stemAttachmentFor(stemHead, metrics(stemHead.glyphName).anchors, direction, stemThickness, lineSpacing);
+            if (stemAttachment !== undefined && !stemAttachment.anchored) {
+              diagnostics.push({ code: "STEM_ANCHOR_FALLBACK", severity: "warning", message: `${stemHead?.glyphName ?? "notehead"} has no ${direction === "up" ? "stemUpSE" : "stemDownNW"} anchor; the stem uses its bounding-box edge` });
+            }
             const stemLength = (tablature ? TAB_STEM_LENGTH : 3.5) * lineSpacing * cueScale;
             const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const stem: StemLayout | undefined = base === 1 ? undefined : tablature
-              ? { direction: "down", x, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: 0.12 * lineSpacing * cueScale }
-              : direction === "up"
-                ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale }
-                : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
+              ? { direction: "down", x, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: stemThickness }
+              : stemAttachment === undefined
+                ? undefined
+                : direction === "up"
+                  ? { direction, x: stemAttachment.x, y1: stemAttachment.y - stemLength, y2: stemAttachment.y, thickness: stemThickness }
+                  : { direction, x: stemAttachment.x, y1: stemAttachment.y, y2: stemAttachment.y + stemLength, thickness: stemThickness };
             const flags: FlagLayout[] = [];
             if (stem !== undefined && (event.beam === undefined || entry.percussion)) {
               const flagName = flagGlyph(base, direction);
-              if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2, ...(cueScale === 1 ? {} : { scale: cueScale }) });
+              if (flagName !== undefined) {
+                const flagScale = cueScale;
+                const flagAttachment = flagAttachmentFor(metrics(flagName).anchors, direction, stem.x + stem.thickness / 2, direction === "up" ? stem.y1 : stem.y2, flagScale, lineSpacing);
+                flags.push({ glyphName: flagName, x: flagAttachment.x, y: flagAttachment.y, ...(flagScale === 1 ? {} : { scale: flagScale }) });
+              }
             }
             const dots: DotLayout[] = [];
             const dotKeys = new Set<string>();
@@ -1957,8 +1967,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const staffBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             for (const notehead of noteheads) {
               const scale = notehead.scale ?? 1;
-              const left = notehead.x + notehead.bBox.bBoxSW[0] * scale - 0.4 * lineSpacing;
-              const right = notehead.x + notehead.bBox.bBoxNE[0] * scale + 0.4 * lineSpacing;
+              const left = notehead.x + notehead.bBox.bBoxSW[0] * scale - LEGER_LINE_EXTENSION * lineSpacing;
+              const right = notehead.x + notehead.bBox.bBoxNE[0] * scale + LEGER_LINE_EXTENSION * lineSpacing;
               if (notehead.y < staffTop - 0.01) {
                 for (let lineY = staffTop - lineSpacing; lineY >= notehead.y - 0.01; lineY -= lineSpacing) addLedgerLine(lineY, left, right);
               } else if (notehead.y > staffBottom + 0.01) {
@@ -2269,14 +2279,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const staff = staves.find((candidate) => candidate.partId === first.partId && candidate.staffNumber === first.staffNumber && candidate.systemIndex === first.systemIndex);
     const middle = staff === undefined ? (topY + bottomY) / 2 : staff.y + staff.height / 2;
     const direction = layouts.find((layout) => layout.stem !== undefined)?.stem?.direction ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
-    const firstHead = first.noteheads[0];
-    const stemX = first.stem?.x ?? (direction === "up"
-      ? first.x + (firstHead?.bBox.bBoxNE[0] ?? 0) * lineSpacing
-      : first.x + (firstHead?.bBox.bBoxSW[0] ?? 0) * lineSpacing);
+    const sharedHead = stemHeadFor(heads, direction);
+    const sharedThickness = STEM_THICKNESS * lineSpacing;
+    const sharedAttachment = sharedHead === undefined ? undefined : stemAttachmentFor(sharedHead, metrics(sharedHead.glyphName).anchors, direction, sharedThickness, lineSpacing);
+    if (sharedAttachment !== undefined && !sharedAttachment.anchored) {
+      diagnostics.push({ code: "STEM_ANCHOR_FALLBACK", severity: "warning", message: `${sharedHead?.glyphName ?? "notehead"} has no ${direction === "up" ? "stemUpSE" : "stemDownNW"} anchor; the shared percussion stem uses its bounding-box edge` });
+    }
     const stemLength = 3.5 * lineSpacing;
     const stem: StemLayout = direction === "up"
-      ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing }
-      : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
+      ? { direction, x: sharedAttachment?.x ?? first.x, y1: (sharedAttachment?.y ?? bottomY) - stemLength, y2: sharedAttachment?.y ?? bottomY, thickness: sharedThickness }
+      : { direction, x: sharedAttachment?.x ?? first.x, y1: sharedAttachment?.y ?? topY, y2: (sharedAttachment?.y ?? topY) + stemLength, thickness: sharedThickness };
     for (const layout of layouts) replaceEvent(layout.eventId, { ...layout, stem });
   }
 
@@ -2630,27 +2642,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const topY = tablature ? staffBottom ?? 0 : Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const bottomY = tablature ? staffBottom ?? 0 : Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const stemLength = 3.5 * lineSpacing;
-    const stemOffsets = new Map<number, number>();
+    const stemCenters = new Map<string, number>();
+    const stemEnds = new Map<string, number>();
     for (const layout of layouts) {
       if (tablature) {
-        stemOffsets.set(layout.x, 0);
+        stemCenters.set(layout.eventId, layout.x);
+        stemEnds.set(layout.eventId, staffBottom ?? layout.y);
         continue;
       }
-      const head = layout.noteheads[0];
-      const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
-      stemOffsets.set(layout.x, direction === "up"
-        ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset)
-        : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
+      const head = stemHeadFor(layout.noteheads, direction);
+      const attachment = head === undefined ? undefined : stemAttachmentFor(head, metrics(head.glyphName).anchors, direction, STEM_THICKNESS * lineSpacing, lineSpacing);
+      stemCenters.set(layout.eventId, attachment?.x ?? layout.x);
+      stemEnds.set(layout.eventId, attachment?.y ?? (direction === "up" ? Math.max(...layout.noteheads.map((value) => value.y)) : Math.min(...layout.noteheads.map((value) => value.y))));
     }
-    const stemXFor = (layout: EventLayout): number => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+    const stemXFor = (layout: EventLayout): number => stemCenters.get(layout.eventId) ?? layout.x;
     const firstStemX = stemXFor(first);
     const lastStemX = stemXFor(last);
     const idealBeamY = (layout: EventLayout): number => {
       const top = Math.min(...layout.noteheads.map((head) => head.y));
-      const bottom = Math.max(...layout.noteheads.map((head) => head.y));
       if (tablature) return (staffBottom ?? topY) + stemLength;
-      if (direction === "up") return (percussion ? Math.min(percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`) ?? top, top) : top) - stemLength;
-      return bottom + stemLength;
+      const anchorY = stemEnds.get(layout.eventId) ?? top;
+      if (direction === "up") return (percussion ? Math.min(percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`) ?? top, top) : anchorY) - stemLength;
+      return anchorY + stemLength;
     };
     const firstIdeal = idealBeamY(first);
     const lastIdeal = idealBeamY(last);
@@ -2670,13 +2683,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     for (const layout of layouts) {
       const stemX = stemXFor(layout);
       const beamY = beamYAt(stemX);
+      const head = stemHeadFor(layout.noteheads, direction);
+      const attachment = head === undefined ? undefined : stemAttachmentFor(head, metrics(head.glyphName).anchors, direction, STEM_THICKNESS * lineSpacing, lineSpacing);
       replaceEvent(layout.eventId, {
         ...layout,
         stem: tablature
-          ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
+          ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: STEM_THICKNESS * lineSpacing }
           : direction === "up"
-            ? { direction, x: stemX, y1: beamY, y2: Math.max(...layout.noteheads.map((head) => head.y)), thickness: 0.12 * lineSpacing }
-            : { direction, x: stemX, y1: Math.min(...layout.noteheads.map((head) => head.y)), y2: beamY, thickness: 0.12 * lineSpacing },
+            ? { direction, x: stemX, y1: beamY, y2: attachment?.y ?? Math.max(...layout.noteheads.map((value) => value.y)), thickness: STEM_THICKNESS * lineSpacing }
+            : { direction, x: stemX, y1: attachment?.y ?? Math.min(...layout.noteheads.map((value) => value.y)), y2: beamY, thickness: STEM_THICKNESS * lineSpacing },
       });
     }
     const beamLevels = layouts.map((value) => {

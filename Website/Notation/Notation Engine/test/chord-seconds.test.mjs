@@ -4,6 +4,7 @@ import {
   fraction, layoutScore, makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure,
   makePart, makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
 } from "../dist/index.js";
+import { STEM_THICKNESS } from "../dist/layout/stem-anchor.js";
 
 
 function chordScore() {
@@ -24,5 +25,5 @@ test("a chord second displaces one notehead instead of stacking two heads on one
   const [first, second] = [...event.noteheads].sort((left, right) => left.y - right.y);
   assert.ok(Math.abs(first.x - second.x) >= first.bBox.bBoxNE[0] - 1e-6, "second head is displaced by one head width");
   assert.ok(event.stem !== undefined);
-  assert.equal(event.stem.x, Math.max(...event.noteheads.map((head) => head.x + head.bBox.bBoxNE[0])), "stem sits on the rightmost head edge");
+  assert.equal(event.stem.x, Math.max(...event.noteheads.map((head) => head.x + head.bBox.bBoxNE[0])) - STEM_THICKNESS / 2, "stem centre sits half a stroke inside the rightmost head edge");
 });

@@ -1,15 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  BRAVURA_METADATA,
   fraction, layoutScore, makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure,
   makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration,
 } from "../dist/index.js";
+import { STEM_THICKNESS, stemAttachmentFor, stemHeadFor } from "../dist/layout/stem-anchor.js";
 
 const p = (step, alter = 0, octave = 4) => makePitch(step, alter, octave);
 const d = (base, dots = 0) => makeWrittenDuration(base, dots === 0 ? {} : { dots });
 const at = (numerator, denominator = 4) => fraction(numerator, denominator);
 const time = makeTime(4, 4);
 const attrs = makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time });
+
+function stemEndFor(event, direction, layout) {
+  const staff = layout.staves.find((candidate) => candidate.partId === event.partId && candidate.staffNumber === event.staffNumber && candidate.systemIndex === event.systemIndex);
+  const lineSpacing = staff?.lineSpacing ?? 1;
+  const head = stemHeadFor(event.noteheads, direction);
+  if (head === undefined) return undefined;
+  return stemAttachmentFor(head, BRAVURA_METADATA.glyphsWithAnchors[head.glyphName] ?? {}, direction, STEM_THICKNESS * lineSpacing, lineSpacing).y;
+}
 
 function measure(id, events, extra = {}) {
   return makeMeasure({
@@ -255,7 +265,7 @@ const FIXTURES = [
       assert.deepEqual([...staffNumbers].sort(), [1, 2]);
       for (const eventId of beam.eventIds) {
         const event = layout.events.find((candidate) => candidate.eventId === eventId);
-        assert.equal(event?.stem?.y2, Math.max(...(event?.noteheads ?? []).map((head) => head.y)), "a cross-staff stem ends on its own notehead");
+        assert.equal(event?.stem?.y2, event === undefined ? undefined : stemEndFor(event, "up", layout), "a cross-staff stem ends on its own notehead anchor");
       }
     },
   },
@@ -443,7 +453,7 @@ const FIXTURES = [
       firstBeam(layout);
       for (const event of layout.events) {
         assert.equal(event.stem?.direction, "up");
-        assert.equal(event.stem?.y2, Math.max(...event.noteheads.map((head) => head.y)), `${event.sourceId} stem must stop at its own notehead`);
+        assert.equal(event.stem?.y2, stemEndFor(event, "up", layout), `${event.sourceId} stem must stop at its own notehead anchor`);
       }
     },
   },
