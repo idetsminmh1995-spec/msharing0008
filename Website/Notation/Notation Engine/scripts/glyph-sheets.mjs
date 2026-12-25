@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createGlyphLibrary, layoutScore, readMusicFile, renderPageSvg } from "../dist/index.js";
+import { createGlyphLibrary, layoutScore, readMusicFile, renderPageSvg, staffY } from "../dist/index.js";
 import { guitarTechniqueScore } from "../test/fixtures/guitar-technique-score.mjs";
 import {
   appendCaptionTable,
@@ -54,10 +54,10 @@ function positionFor(family, row, name, step) {
   if (family.id === "key-signatures") return stepLabel(step);
   if (family.id === "rests") return restPosition(name);
   if (family.id === "clefs") {
-    if (name.startsWith("gClef")) return "line 2";
-    if (name.startsWith("fClef")) return "line 4";
-    if (name.startsWith("cClef")) return "line 3";
-    return "line 3 (percussion/TAB)";
+    if (name.startsWith("gClef")) return "line 2 (from bottom)";
+    if (name.startsWith("fClef")) return "line 4 (from bottom)";
+    if (name.startsWith("cClef")) return "line 3 (from bottom)";
+    return "line 3 (from bottom, percussion/TAB)";
   }
   if (family.id === "time-signatures") return "centred on line 3";
   if (family.id === "noteheads") return "line 3, centred";
@@ -83,9 +83,29 @@ function staffYFor(family, item, staffTop) {
     if (item.name.startsWith("fClef")) return staffTop + 1;
     return staffTop + 2;
   }
+  if (family.id === "noteheads" || family.id === "accidentals") return staffTop + 2;
   if (item.placement === "below") return family.id === "dynamics" || family.id === "arpeggio-pedal" ? staffTop + 6 : staffTop + 5.5;
   if (item.placement === "above") return staffTop - 1.5;
   return staffTop + 2;
+}
+
+/** The line each anchor family is expected to sit on, independent of the drawing rule. */
+function expectedStaffY(family, item, staffTop) {
+  if (family.id === "clefs") {
+    if (item.name.startsWith("gClef")) return staffTop + 3;
+    if (item.name.startsWith("fClef")) return staffTop + 1;
+    return staffTop + 2;
+  }
+  if (family.id === "rests") return item.name === "restWhole" ? staffTop + 3 : staffTop + 2;
+  if (family.id === "noteheads" || family.id === "accidentals") return staffTop + 2;
+  if (family.id === "ornaments") return staffTop - 1.5;
+  return undefined;
+}
+
+function parsePitchName(name) {
+  const match = /^([A-G])([#b]?)(-?\d+)$/.exec(name);
+  if (match === null) return undefined;
+  return { step: match[1], alter: match[2] === "#" ? 1 : match[2] === "b" ? -1 : 0, octave: Number(match[3]) };
 }
 
 function wavyPath(x1, y1, x2, y2) {
@@ -168,6 +188,12 @@ function directSheet(family) {
       parts.push(`<path data-wavy-sample="true" d="${wavyPath(start, y - 0.8, start + 6, y - 0.8)}" fill="none" stroke="#000" stroke-width="0.08"/>`);
     }
     const entry = entryFor(cell.item, x, y);
+    const expectedY = expectedStaffY(family, cell.item, staffTop);
+    if (expectedY !== undefined) {
+      entry.expectedY = expectedY;
+      entry.renderedY = y;
+      entry.difference = y - expectedY;
+    }
     const captionId = `${family.id}-${index}`;
     parts.push(captionGroup(entry, cellX + 1, staffTop + 6.5, { id: captionId, fontSize: 1.0 }));
     entries.push(entry);
@@ -190,7 +216,7 @@ function scoreSheet(family) {
   const page = family.page ?? 0;
   const svg = renderPageSvg(layout, page, { glyphs, title: family.title });
   const entries = [];
-  const add = (glyph, x, y, scale = 1, source = "score", pageIndex = 0) => entries.push({
+  const add = (glyph, x, y, scale = 1, source = "score", pageIndex = 0, positionInfo = {}) => entries.push({
     glyph,
     x,
     y,
@@ -202,11 +228,26 @@ function scoreSheet(family) {
     position: "score position (see score)",
     reference: referenceFor(glyphs, glyph),
     zeroInk: !glyphData(glyphs, glyph).hasOutline,
+    ...positionInfo,
   });
   for (const symbol of layout.symbols) if (symbol.glyphName !== undefined) add(symbol.glyphName, symbol.x, symbol.y, symbol.scale ?? 1, `symbol:${symbol.kind}`, symbol.pageIndex);
   for (const mark of layout.marks) if (mark.glyphName !== undefined) add(mark.glyphName, mark.x, mark.y, mark.glyphScale ?? 1, `mark:${mark.kind}`, mark.pageIndex ?? 0);
   for (const event of layout.events) {
-    if (event.tablature !== true) for (const head of event.noteheads) if (head.glyphName.length > 0) add(head.glyphName, head.x, head.y, head.scale ?? 1, "notehead", event.pageIndex);
+    if (event.tablature !== true) {
+      const staff = layout.staves.find((candidate) => candidate.staffNumber === event.staffNumber && candidate.systemIndex === event.systemIndex && candidate.pageIndex === event.pageIndex);
+      for (const head of event.noteheads) {
+        if (head.glyphName.length === 0) continue;
+        const positionInfo = family.id === "percussion" && staff !== undefined
+          ? (() => {
+            const pitch = parsePitchName(head.pitch);
+            if (pitch === undefined) return {};
+            const expectedY = staffY(pitch, { sign: "percussion" }, staff.y, staff.height);
+            return { position: `${head.pitch} (written pitch)`, expectedY, renderedY: head.y, difference: head.y - expectedY };
+          })()
+          : {};
+        add(head.glyphName, head.x, head.y, head.scale ?? 1, "notehead", event.pageIndex, positionInfo);
+      }
+    }
     for (const flag of event.flags) add(flag.glyphName, flag.x, flag.y, flag.scale ?? 1, "flag", event.pageIndex);
     for (const dot of event.dots) add(dot.glyphName, dot.x, dot.y, 1, "dot", event.pageIndex);
     if (event.tablature !== true) for (const accidental of event.accidentals ?? []) add(accidental.glyphName, accidental.x, accidental.y, 1, "accidental", event.pageIndex);

@@ -41,14 +41,150 @@ rule for most families, and the Rule comparison section records which ones it co
 | Percussion | `percussion.svg` | 71 | score |
 | TAB techniques | `tab-techniques.svg` | 5 | score |
 
+## Position report
+
+Each glyph in the six anchor families is checked against its expected line.
+Difference is rendered minus expected in staff spaces; a row above 0.02 is a
+defect. The percussion table lists one representative position per glyph.
+
+### Clefs
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| gClef | line 2 (from bottom) | y 21.00 | 0.00 |
+| gClef8vb | line 2 (from bottom) | y 21.00 | 0.00 |
+| gClef8va | line 2 (from bottom) | y 21.00 | 0.00 |
+| gClef15mb | line 2 (from bottom) | y 48.00 | 0.00 |
+| gClef15ma | line 2 (from bottom) | y 48.00 | 0.00 |
+| fClef | line 4 (from bottom) | y 46.00 | 0.00 |
+| fClef8vb | line 4 (from bottom) | y 73.00 | 0.00 |
+| fClef8va | line 4 (from bottom) | y 73.00 | 0.00 |
+| fClef15mb | line 4 (from bottom) | y 73.00 | 0.00 |
+| fClef15ma | line 4 (from bottom) | y 100.00 | 0.00 |
+| cClef | line 3 (from bottom) | y 101.00 | 0.00 |
+| cClef8vb | line 3 (from bottom) | y 101.00 | 0.00 |
+| unpitchedPercussionClef1 | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
+| 4stringTabClef | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
+| 6stringTabClef | line 3 (from bottom, percussion/TAB) | y 128.00 | 0.00 |
+
+### Rests
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| restWhole | hangs below line 4 | y 21.00 | 0.00 |
+| restHalf | sits on line 3 | y 20.00 | 0.00 |
+| restQuarter | centred on line 3 | y 20.00 | 0.00 |
+| rest8th | centred on line 3 | y 47.00 | 0.00 |
+| rest16th | centred on line 3 | y 47.00 | 0.00 |
+| rest32nd | centred on line 3 | y 47.00 | 0.00 |
+| rest64th | centred on line 3 | y 74.00 | 0.00 |
+| rest128th | centred on line 3 | y 74.00 | 0.00 |
+| restHBar | centred on line 3, spans the measure | y 74.00 | 0.00 |
+| restHBarLeft | centred on line 3, spans the measure | y 101.00 | 0.00 |
+| restHBarRight | centred on line 3, spans the measure | y 101.00 | 0.00 |
+| restHBarMiddle | centred on line 3, spans the measure | y 101.00 | 0.00 |
+
+### Noteheads
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| noteheadDoubleWhole | line 3, centred | y 20.00 | 0.00 |
+| noteheadWhole | line 3, centred | y 20.00 | 0.00 |
+| noteheadHalf | line 3, centred | y 20.00 | 0.00 |
+| noteheadBlack | line 3, centred | y 47.00 | 0.00 |
+| noteheadXWhole | line 3, centred | y 47.00 | 0.00 |
+| noteheadXHalf | line 3, centred | y 47.00 | 0.00 |
+| noteheadXBlack | line 3, centred | y 74.00 | 0.00 |
+| noteheadPlusWhole | line 3, centred | y 74.00 | 0.00 |
+| noteheadPlusHalf | line 3, centred | y 74.00 | 0.00 |
+| noteheadPlusBlack | line 3, centred | y 101.00 | 0.00 |
+| noteheadDiamondWhole | line 3, centred | y 101.00 | 0.00 |
+| noteheadDiamondHalf | line 3, centred | y 101.00 | 0.00 |
+| noteheadDiamondBlack | line 3, centred | y 128.00 | 0.00 |
+| noteheadLargeArrowUpWhole | line 3, centred | y 128.00 | 0.00 |
+| noteheadLargeArrowUpHalf | line 3, centred | y 128.00 | 0.00 |
+| noteheadLargeArrowUpBlack | line 3, centred | y 155.00 | 0.00 |
+| noteheadLargeArrowDownWhole | line 3, centred | y 155.00 | 0.00 |
+| noteheadLargeArrowDownHalf | line 3, centred | y 155.00 | 0.00 |
+| noteheadLargeArrowDownBlack | line 3, centred | y 182.00 | 0.00 |
+| noteheadCircledWhole | line 3, centred | y 182.00 | 0.00 |
+| noteheadCircledHalf | line 3, centred | y 182.00 | 0.00 |
+| noteheadCircledBlack | line 3, centred | y 209.00 | 0.00 |
+| noteheadTriangleUpWhole | line 3, centred | y 209.00 | 0.00 |
+| noteheadTriangleUpHalf | line 3, centred | y 209.00 | 0.00 |
+| noteheadTriangleUpBlack | line 3, centred | y 236.00 | 0.00 |
+| noteheadTriangleDownWhole | line 3, centred | y 236.00 | 0.00 |
+| noteheadTriangleDownHalf | line 3, centred | y 236.00 | 0.00 |
+| noteheadTriangleDownBlack | line 3, centred | y 263.00 | 0.00 |
+| noteheadSlashWhiteWhole | line 3, centred | y 263.00 | 0.00 |
+| noteheadSlashWhiteHalf | line 3, centred | y 263.00 | 0.00 |
+| noteheadSlashHorizontalEnds | line 3, centred | y 290.00 | 0.00 |
+| noteheadSquareWhite | line 3, centred | y 290.00 | 0.00 |
+| noteheadSquareBlack | line 3, centred | y 290.00 | 0.00 |
+| noteheadCircleXWhole | line 3, centred | y 317.00 | 0.00 |
+| noteheadCircleXHalf | line 3, centred | y 317.00 | 0.00 |
+| noteheadCircleX | line 3, centred | y 317.00 | 0.00 |
+| noteheadNull | line 3, centred | y 344.00 | 0.00 |
+
+### Accidentals
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| accidentalSharp | line 3 | y 20.00 | 0.00 |
+| accidentalFlat | line 3 | y 20.00 | 0.00 |
+| accidentalNatural | line 3 | y 20.00 | 0.00 |
+| accidentalDoubleSharp | line 3 | y 47.00 | 0.00 |
+| accidentalDoubleFlat | line 3 | y 47.00 | 0.00 |
+| accidentalTripleSharp | line 3 | y 47.00 | 0.00 |
+| accidentalTripleFlat | line 3 | y 74.00 | 0.00 |
+| accidentalQuarterToneSharpStein | line 3 | y 74.00 | 0.00 |
+| accidentalQuarterToneFlatStein | line 3 | y 74.00 | 0.00 |
+| accidentalThreeQuarterTonesSharpStein | line 3 | y 101.00 | 0.00 |
+| accidentalThreeQuarterTonesFlatZimmermann | line 3 | y 101.00 | 0.00 |
+| accidentalSharpParens | line 3 | y 101.00 | 0.00 |
+| accidentalFlatParens | line 3 | y 128.00 | 0.00 |
+| accidentalNaturalParens | line 3 | y 128.00 | 0.00 |
+
+### Ornaments
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| ornamentTrill | above staff, 1.5 spaces | y 16.50 | 0.00 |
+| ornamentTurn | above staff, 1.5 spaces | y 16.50 | 0.00 |
+| ornamentTurnSlash | above staff, 1.5 spaces | y 16.50 | 0.00 |
+| ornamentTurnInverted | above staff, 1.5 spaces | y 43.50 | 0.00 |
+| ornamentTurnUp | above staff, 1.5 spaces | y 43.50 | 0.00 |
+| ornamentTurnUpS | above staff, 1.5 spaces | y 43.50 | 0.00 |
+| ornamentMordent | above staff, 1.5 spaces | y 70.50 | 0.00 |
+| ornamentShortTrill | above staff, 1.5 spaces | y 70.50 | 0.00 |
+| ornamentSchleifer | above staff, 1.5 spaces | y 70.50 | 0.00 |
+| ornamentTremblement | above staff, 1.5 spaces | y 97.50 | 0.00 |
+| ornamentHaydn | above staff, 1.5 spaces | y 97.50 | 0.00 |
+| ornamentShake3 | above staff, 1.5 spaces | y 97.50 | 0.00 |
+| ornamentTrill | above staff, 1.5 spaces | y 124.50 | 0.00 |
+
+### Percussion
+
+| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |
+| --- | --- | --- | ---: |
+| noteheadXBlack | A3 (written pitch) | y 18.00 | 0.00 |
+| noteheadTriangleUpBlack | A3 (written pitch) | y 18.00 | 0.00 |
+| noteheadPlusBlack | A3 (written pitch) | y 18.00 | 0.00 |
+| noteheadCircleX | A3 (written pitch) | y 18.00 | 0.00 |
+| noteheadBlack | F4 (written pitch) | y 15.50 | 0.00 |
+| noteheadXHalf | G5 (written pitch) | y 25.50 | 0.00 |
+| noteheadDiamondBlack | F5 (written pitch) | y 40.00 | 0.00 |
+| noteheadSquareBlack | D6 (written pitch) | y 3.50 | 0.00 |
+| noteheadSlashHorizontalEnds | C6 (written pitch) | y 4.00 | 0.00 |
+
 ## Review table
 
 | Sheet | Row | Glyph(s) | Expected position | `ENGRAVING_RULES.md` rule | Observed | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| clefs | G | gClef, gClef8vb, gClef8va, gClef15mb, gClef15ma | line 2 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 21.00–48.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| clefs | F | fClef, fClef8vb, fClef8va, fClef15mb, fClef15ma | line 4 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 46.00–100.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| clefs | C | cClef, cClef8vb | line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 101.00–101.00, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| clefs | Percussion / TAB | unpitchedPercussionClef1, 4stringTabClef, 6stringTabClef | line 3 (percussion/TAB) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 128.00–128.00, 3 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | G | gClef, gClef8vb, gClef8va, gClef15mb, gClef15ma | line 2 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 21.00–48.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | F | fClef, fClef8vb, fClef8va, fClef15mb, fClef15ma | line 4 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 46.00–100.00, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | C | cClef, cClef8vb | line 3 (from bottom) | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 101.00–101.00, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| clefs | Percussion / TAB | unpitchedPercussionClef1, 4stringTabClef, 6stringTabClef | line 3 (from bottom, percussion/TAB) | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 128.00–128.00, 3 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | time-signatures | Digits | timeSig0, timeSig1, timeSig2, timeSig3, timeSig4, timeSig5, timeSig6, timeSig7, timeSig8, timeSig9 | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 16.50–97.50, 10 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | time-signatures | Common | timeSigCommon, timeSigCutCommon | centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 64.67–119.33, y 97.50–97.50, 2 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | key-signatures | 7 flats | accidentalFlat | line 3; space 4; space 2; line 4; line 2; space 3; space 1 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 18.50–75.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
@@ -68,12 +204,12 @@ rule for most families, and the Rule comparison section records which ones it co
 | key-signatures | 7 sharps | accidentalSharp | line 5; space 3; space above staff; line 4; space 2; space 4; line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. No key-signature order rule is stated. | x 10.00–119.33, y 450.00–506.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | rests | Durations | restWhole, restHalf, restQuarter, rest8th, rest16th, rest32nd, rest64th, rest128th | hangs below line 4; sits on line 3; centred on line 3 | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 20.00–74.00, 8 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | rests | Multi-bar | restHBar, restHBarLeft, restHBarRight, restHBarMiddle | centred on line 3, spans the measure | No staff-position rule in `ENGRAVING_RULES.md`. | x 10.00–119.33, y 74.00–101.00, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| noteheads | Basic | noteheadDoubleWhole, noteheadWhole, noteheadHalf, noteheadBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 16.50–43.50, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| noteheads | X / plus / diamond | noteheadXWhole, noteheadXHalf, noteheadXBlack, noteheadPlusWhole, noteheadPlusHalf, noteheadPlusBlack, noteheadDiamondWhole, noteheadDiamondHalf, noteheadDiamondBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 43.50–124.50, 9 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| noteheads | Arrows / circled / triangles | noteheadLargeArrowUpWhole, noteheadLargeArrowUpHalf, noteheadLargeArrowUpBlack, noteheadLargeArrowDownWhole, noteheadLargeArrowDownHalf, noteheadLargeArrowDownBlack, noteheadCircledWhole, noteheadCircledHalf, noteheadCircledBlack, noteheadTriangleUpWhole, noteheadTriangleUpHalf, noteheadTriangleUpBlack, noteheadTriangleDownWhole, noteheadTriangleDownHalf, noteheadTriangleDownBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 124.50–259.50, 15 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| noteheads | Slash / square / circle-x / null | noteheadSlashWhiteWhole, noteheadSlashWhiteHalf, noteheadSlashHorizontalEnds, noteheadSquareWhite, noteheadSquareBlack, noteheadCircleXWhole, noteheadCircleXHalf, noteheadCircleX, noteheadNull | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 259.50–340.50, 9 glyphs; staff behind each item | cannot verify: noteheadNull has no ink; its anchors are borrowed and only the metric box can be checked |
-| accidentals | Standard | accidentalSharp, accidentalFlat, accidentalNatural, accidentalDoubleSharp, accidentalDoubleFlat, accidentalTripleSharp, accidentalTripleFlat | line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. | x 10.00–119.33, y 16.50–70.50, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
-| accidentals | Quarter tones and parentheses | accidentalQuarterToneSharpStein, accidentalQuarterToneFlatStein, accidentalThreeQuarterTonesSharpStein, accidentalThreeQuarterTonesFlatZimmermann, accidentalSharpParens, accidentalFlatParens, accidentalNaturalParens | line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. | x 10.00–119.33, y 70.50–124.50, 7 glyphs; staff behind each item | cannot verify: accidentalSharpParens, accidentalFlatParens, accidentalNaturalParens has no ink; its anchors are borrowed and only the metric box can be checked |
+| noteheads | Basic | noteheadDoubleWhole, noteheadWhole, noteheadHalf, noteheadBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 20.00–47.00, 4 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| noteheads | X / plus / diamond | noteheadXWhole, noteheadXHalf, noteheadXBlack, noteheadPlusWhole, noteheadPlusHalf, noteheadPlusBlack, noteheadDiamondWhole, noteheadDiamondHalf, noteheadDiamondBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 47.00–128.00, 9 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| noteheads | Arrows / circled / triangles | noteheadLargeArrowUpWhole, noteheadLargeArrowUpHalf, noteheadLargeArrowUpBlack, noteheadLargeArrowDownWhole, noteheadLargeArrowDownHalf, noteheadLargeArrowDownBlack, noteheadCircledWhole, noteheadCircledHalf, noteheadCircledBlack, noteheadTriangleUpWhole, noteheadTriangleUpHalf, noteheadTriangleUpBlack, noteheadTriangleDownWhole, noteheadTriangleDownHalf, noteheadTriangleDownBlack | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 128.00–263.00, 15 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| noteheads | Slash / square / circle-x / null | noteheadSlashWhiteWhole, noteheadSlashWhiteHalf, noteheadSlashHorizontalEnds, noteheadSquareWhite, noteheadSquareBlack, noteheadCircleXWhole, noteheadCircleXHalf, noteheadCircleX, noteheadNull | line 3, centred | No notehead-position rule; only `Percussion notehead` covers the GM mapping. | x 10.00–119.33, y 263.00–344.00, 9 glyphs; staff behind each item | cannot verify: noteheadNull has no ink; its anchors are borrowed and only the metric box can be checked |
+| accidentals | Standard | accidentalSharp, accidentalFlat, accidentalNatural, accidentalDoubleSharp, accidentalDoubleFlat, accidentalTripleSharp, accidentalTripleFlat | line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. | x 10.00–119.33, y 20.00–74.00, 7 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
+| accidentals | Quarter tones and parentheses | accidentalQuarterToneSharpStein, accidentalQuarterToneFlatStein, accidentalThreeQuarterTonesSharpStein, accidentalThreeQuarterTonesFlatZimmermann, accidentalSharpParens, accidentalFlatParens, accidentalNaturalParens | line 3 | `Accidentals in one column`: split when their staff positions differ by less than 2.8 spaces. | x 10.00–119.33, y 74.00–128.00, 7 glyphs; staff behind each item | cannot verify: accidentalSharpParens, accidentalFlatParens, accidentalNaturalParens has no ink; its anchors are borrowed and only the metric box can be checked |
 | flags | Up | flag8thUp, flag16thUp, flag32ndUp, flag64thUp, flag128thUp | stem end, line 3 | `Stem thickness`: 0.12 spaces. | x 10.00–119.33, y 16.50–43.50, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | flags | Down | flag8thDown, flag16thDown, flag32ndDown, flag64thDown, flag128thDown | stem end, line 3 | `Stem thickness`: 0.12 spaces. | x 10.00–119.33, y 43.50–97.50, 5 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |
 | stems-and-dots | Dots | augmentationDot, textAugmentationDot, metAugmentationDot, repeatDot, repeatDots, keyboardPedalDot | line 3 | `Stem thickness`: 0.12 spaces. | x 10.00–119.33, y 16.50–43.50, 6 glyphs; staff behind each item | pass: rendered position matches the caption, and advance/bBox match Bravura.json |

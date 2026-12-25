@@ -90,6 +90,32 @@ for (const family of report.families) {
   }
 }
 
+const POSITION_FAMILIES = ["clefs", "rests", "noteheads", "accidentals", "ornaments", "percussion"];
+
+function positionRows(family) {
+  const rows = family.entries.filter((entry) => entry.expectedY !== undefined);
+  if (family.id !== "percussion") return rows;
+  const seen = new Set();
+  return rows.filter((entry) => {
+    if (seen.has(entry.glyph)) return false;
+    seen.add(entry.glyph);
+    return true;
+  });
+}
+
+const positionSections = [];
+for (const id of POSITION_FAMILIES) {
+  const family = report.families.find((candidate) => candidate.id === id);
+  const rows = positionRows(family);
+  positionSections.push(`### ${family.title}`, "", "| Glyph | Expected anchor/position | Rendered position | Difference (staff spaces) |", "| --- | --- | --- | ---: |");
+  for (const entry of rows) {
+    const difference = entry.difference ?? 0;
+    const verdict = Math.abs(difference) <= 0.02 ? difference.toFixed(2) : `**${difference.toFixed(2)} (defect)**`;
+    positionSections.push(`| ${entry.glyph} | ${entry.position} | y ${entry.renderedY.toFixed(2)} | ${verdict} |`);
+  }
+  positionSections.push("");
+}
+
 const lines = [
   "# Glyph visual review",
   "",
@@ -112,6 +138,13 @@ const lines = [
   "| --- | --- | ---: | --- |",
   ...report.families.map((family) => `| ${family.title} | \`${family.id}.svg\` | ${family.entries.length} | ${family.kind} |`),
   "",
+  "## Position report",
+  "",
+  "Each glyph in the six anchor families is checked against its expected line.",
+  "Difference is rendered minus expected in staff spaces; a row above 0.02 is a",
+  "defect. The percussion table lists one representative position per glyph.",
+  "",
+  ...positionSections,
   "## Review table",
   "",
   "| Sheet | Row | Glyph(s) | Expected position | `ENGRAVING_RULES.md` rule | Observed | Verdict |",

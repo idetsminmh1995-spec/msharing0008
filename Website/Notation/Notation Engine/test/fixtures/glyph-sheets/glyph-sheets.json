@@ -15,7 +15,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -29,7 +29,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0
         },
         {
           "glyph": "gClef8vb",
@@ -39,7 +42,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, octave below",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.656,
@@ -53,7 +56,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0
         },
         {
           "glyph": "gClef8va",
@@ -63,7 +69,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, octave above",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -77,7 +83,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0
         },
         {
           "glyph": "gClef15mb",
@@ -87,7 +96,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, two octaves below",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -101,7 +110,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 48,
+          "renderedY": 48,
+          "difference": 0
         },
         {
           "glyph": "gClef15ma",
@@ -111,7 +123,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, two octaves above",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -125,7 +137,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 48,
+          "renderedY": 48,
+          "difference": 0
         },
         {
           "glyph": "fClef",
@@ -135,7 +150,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -149,7 +164,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 46,
+          "renderedY": 46,
+          "difference": 0
         },
         {
           "glyph": "fClef8vb",
@@ -159,7 +177,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, octave below",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -173,7 +191,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0
         },
         {
           "glyph": "fClef8va",
@@ -183,7 +204,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, octave above",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -197,7 +218,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0
         },
         {
           "glyph": "fClef15mb",
@@ -207,7 +231,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, two octaves below",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -221,7 +245,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0
         },
         {
           "glyph": "fClef15ma",
@@ -231,7 +258,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, two octaves above",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -245,7 +272,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 100,
+          "renderedY": 100,
+          "difference": 0
         },
         {
           "glyph": "cClef",
@@ -255,7 +285,7 @@
           "source": "direct",
           "rowLabel": "C",
           "internal": "C clef",
-          "position": "line 3",
+          "position": "line 3 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.796,
@@ -269,7 +299,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "cClef8vb",
@@ -279,7 +312,7 @@
           "source": "direct",
           "rowLabel": "C",
           "internal": "C clef, octave below",
-          "position": "line 3",
+          "position": "line 3 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.796,
@@ -293,7 +326,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "unpitchedPercussionClef1",
@@ -303,7 +339,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "percussion clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.528,
@@ -317,7 +353,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "4stringTabClef",
@@ -327,7 +366,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "4-string TAB clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.084,
@@ -341,7 +380,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "6stringTabClef",
@@ -351,7 +393,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "6-string TAB clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.636,
@@ -365,7 +407,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         }
       ],
       "captions": [
@@ -377,7 +422,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -392,6 +437,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0,
           "captionId": "clefs-0"
         },
         {
@@ -402,7 +450,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, octave below",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.656,
@@ -417,6 +465,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0,
           "captionId": "clefs-1"
         },
         {
@@ -427,7 +478,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, octave above",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -442,6 +493,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0,
           "captionId": "clefs-2"
         },
         {
@@ -452,7 +506,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, two octaves below",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -467,6 +521,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 48,
+          "renderedY": 48,
+          "difference": 0,
           "captionId": "clefs-3"
         },
         {
@@ -477,7 +534,7 @@
           "source": "direct",
           "rowLabel": "G",
           "internal": "treble clef, two octaves above",
-          "position": "line 2",
+          "position": "line 2 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.684,
@@ -492,6 +549,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 48,
+          "renderedY": 48,
+          "difference": 0,
           "captionId": "clefs-4"
         },
         {
@@ -502,7 +562,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -517,6 +577,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 46,
+          "renderedY": 46,
+          "difference": 0,
           "captionId": "clefs-5"
         },
         {
@@ -527,7 +590,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, octave below",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -542,6 +605,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0,
           "captionId": "clefs-6"
         },
         {
@@ -552,7 +618,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, octave above",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -567,6 +633,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0,
           "captionId": "clefs-7"
         },
         {
@@ -577,7 +646,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, two octaves below",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -592,6 +661,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 73,
+          "renderedY": 73,
+          "difference": 0,
           "captionId": "clefs-8"
         },
         {
@@ -602,7 +674,7 @@
           "source": "direct",
           "rowLabel": "F",
           "internal": "bass clef, two octaves above",
-          "position": "line 4",
+          "position": "line 4 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.736,
@@ -617,6 +689,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 100,
+          "renderedY": 100,
+          "difference": 0,
           "captionId": "clefs-9"
         },
         {
@@ -627,7 +702,7 @@
           "source": "direct",
           "rowLabel": "C",
           "internal": "C clef",
-          "position": "line 3",
+          "position": "line 3 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.796,
@@ -642,6 +717,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "clefs-10"
         },
         {
@@ -652,7 +730,7 @@
           "source": "direct",
           "rowLabel": "C",
           "internal": "C clef, octave below",
-          "position": "line 3",
+          "position": "line 3 (from bottom)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.796,
@@ -667,6 +745,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "clefs-11"
         },
         {
@@ -677,7 +758,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "percussion clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.528,
@@ -692,6 +773,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
           "captionId": "clefs-12"
         },
         {
@@ -702,7 +786,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "4-string TAB clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.084,
@@ -717,6 +801,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
           "captionId": "clefs-13"
         },
         {
@@ -727,7 +814,7 @@
           "source": "direct",
           "rowLabel": "Percussion / TAB",
           "internal": "6-string TAB clef",
-          "position": "line 3 (percussion/TAB)",
+          "position": "line 3 (from bottom, percussion/TAB)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.636,
@@ -742,6 +829,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
           "captionId": "clefs-14"
         }
       ]
@@ -5649,7 +5739,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0
         },
         {
           "glyph": "restHalf",
@@ -5673,7 +5766,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "restQuarter",
@@ -5697,7 +5793,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "rest8th",
@@ -5721,7 +5820,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "rest16th",
@@ -5745,7 +5847,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "rest32nd",
@@ -5769,7 +5874,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "rest64th",
@@ -5793,7 +5901,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "rest128th",
@@ -5817,7 +5928,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "restHBar",
@@ -5841,7 +5955,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "restHBarLeft",
@@ -5865,7 +5982,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "restHBarRight",
@@ -5889,7 +6009,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "restHBarMiddle",
@@ -5913,7 +6036,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         }
       ],
       "captions": [
@@ -5940,6 +6066,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 21,
+          "renderedY": 21,
+          "difference": 0,
           "captionId": "rests-0"
         },
         {
@@ -5965,6 +6094,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
           "captionId": "rests-1"
         },
         {
@@ -5990,6 +6122,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
           "captionId": "rests-2"
         },
         {
@@ -6015,6 +6150,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "rests-3"
         },
         {
@@ -6040,6 +6178,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "rests-4"
         },
         {
@@ -6065,6 +6206,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "rests-5"
         },
         {
@@ -6090,6 +6234,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "rests-6"
         },
         {
@@ -6115,6 +6262,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "rests-7"
         },
         {
@@ -6140,6 +6290,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "rests-8"
         },
         {
@@ -6165,6 +6318,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "rests-9"
         },
         {
@@ -6190,6 +6346,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "rests-10"
         },
         {
@@ -6215,6 +6374,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "rests-11"
         }
       ]
@@ -6228,1218 +6390,7 @@
         {
           "glyph": "noteheadDoubleWhole",
           "x": 10,
-          "y": 16.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Basic",
-          "internal": "Double whole (breve) notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 2.396,
-            "bBoxNE": [
-              2.396,
-              0.62
-            ],
-            "bBoxSW": [
-              0,
-              -0.62
-            ],
-            "anchors": {
-              "noteheadOrigin": [
-                0.36,
-                0
-              ],
-              "stemDownNW": [
-                0.36,
-                0.004
-              ],
-              "stemUpSE": [
-                2.036,
-                0.004
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadWhole",
-          "x": 64.66666666666666,
-          "y": 16.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Basic",
-          "internal": "whole notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.688,
-            "bBoxNE": [
-              1.688,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "cutOutNW": [
-                0.172,
-                0.332
-              ],
-              "cutOutSE": [
-                1.532,
-                -0.364
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadHalf",
-          "x": 119.33333333333333,
-          "y": 16.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Basic",
-          "internal": "half notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.18,
-            "bBoxNE": [
-              1.18,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "cutOutNW": [
-                0.204,
-                0.296
-              ],
-              "cutOutSE": [
-                0.98,
-                -0.3
-              ],
-              "splitStemDownNE": [
-                0.956,
-                -0.3
-              ],
-              "splitStemDownNW": [
-                0.128,
-                -0.428
-              ],
-              "splitStemUpSE": [
-                1.108,
-                0.372
-              ],
-              "splitStemUpSW": [
-                0.328,
-                0.38
-              ],
-              "stemDownNW": [
-                0,
-                -0.168
-              ],
-              "stemUpSE": [
-                1.18,
-                0.168
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadBlack",
-          "x": 10,
-          "y": 43.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Basic",
-          "internal": "black notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.18,
-            "bBoxNE": [
-              1.18,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "cutOutNW": [
-                0.208,
-                0.3
-              ],
-              "cutOutSE": [
-                0.94,
-                -0.296
-              ],
-              "splitStemDownNE": [
-                0.968,
-                -0.248
-              ],
-              "splitStemDownNW": [
-                0.12,
-                -0.416
-              ],
-              "splitStemUpSE": [
-                1.092,
-                0.392
-              ],
-              "splitStemUpSW": [
-                0.312,
-                0.356
-              ],
-              "stemDownNW": [
-                0,
-                -0.168
-              ],
-              "stemUpSE": [
-                1.18,
-                0.168
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadXWhole",
-          "x": 64.66666666666666,
-          "y": 43.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "X notehead whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.508,
-            "bBoxNE": [
-              1.508,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadXHalf",
-          "x": 119.33333333333333,
-          "y": 43.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "X notehead half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.336,
-            "bBoxNE": [
-              1.336,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.412
-              ],
-              "stemUpSE": [
-                1.336,
-                0.412
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadXBlack",
-          "x": 10,
-          "y": 70.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "X notehead black",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.16,
-            "bBoxNE": [
-              1.16,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.44
-              ],
-              "stemUpSE": [
-                1.16,
-                0.444
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadPlusWhole",
-          "x": 64.66666666666666,
-          "y": 70.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Plus notehead whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.14,
-            "bBoxNE": [
-              1.14,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadPlusHalf",
-          "x": 119.33333333333333,
-          "y": 70.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Plus notehead half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.044,
-            "bBoxNE": [
-              1.044,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.112
-              ],
-              "stemUpSE": [
-                1.044,
-                0.088
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadPlusBlack",
-          "x": 10,
-          "y": 97.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Plus notehead black",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 0.996,
-            "bBoxNE": [
-              0.996,
-              0.5
-            ],
-            "bBoxSW": [
-              -0.004,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                -0.004,
-                0
-              ],
-              "stemUpSE": [
-                0.996,
-                0
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadDiamondWhole",
-          "x": 64.66666666666666,
-          "y": 97.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Diamond whole notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.664,
-            "bBoxNE": [
-              1.666,
-              0.564
-            ],
-            "bBoxSW": [
-              0.001,
-              -0.564
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadDiamondHalf",
-          "x": 119.33333333333333,
-          "y": 97.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Diamond half notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 0.98,
-            "bBoxNE": [
-              0.98,
-              0.564
-            ],
-            "bBoxSW": [
-              0,
-              -0.564
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0
-              ],
-              "stemUpSE": [
-                0.978212,
-                0
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadDiamondBlack",
-          "x": 10,
-          "y": 124.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "X / plus / diamond",
-          "internal": "Diamond black notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 0.98,
-            "bBoxNE": [
-              0.98,
-              0.564
-            ],
-            "bBoxSW": [
-              0,
-              -0.564
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0
-              ],
-              "stemUpSE": [
-                0.978212,
-                0
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowUpWhole",
-          "x": 64.66666666666666,
-          "y": 124.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow up (highest pitch) whole notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.44,
-            "bBoxNE": [
-              1.44,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowUpHalf",
-          "x": 119.33333333333333,
-          "y": 124.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow up (highest pitch) half notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.44,
-            "bBoxNE": [
-              1.44,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.444
-              ],
-              "stemUpSE": [
-                1.44,
-                -0.444
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowUpBlack",
-          "x": 10,
-          "y": 151.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow up (highest pitch) black notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.328,
-            "bBoxNE": [
-              1.328,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.5
-              ],
-              "stemUpSE": [
-                1.328,
-                -0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowDownWhole",
-          "x": 64.66666666666666,
-          "y": 151.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow down (lowest pitch) whole notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.44,
-            "bBoxNE": [
-              1.44,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowDownHalf",
-          "x": 119.33333333333333,
-          "y": 151.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow down (lowest pitch) half notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.44,
-            "bBoxNE": [
-              1.44,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0.444
-              ],
-              "stemUpSE": [
-                1.44,
-                0.444
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadLargeArrowDownBlack",
-          "x": 10,
-          "y": 178.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Large arrow down (lowest pitch) black notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.328,
-            "bBoxNE": [
-              1.328,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0.5
-              ],
-              "stemUpSE": [
-                1.328,
-                0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircledWhole",
-          "x": 64.66666666666666,
-          "y": 178.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Circled whole notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.748,
-            "bBoxNE": [
-              1.748,
-              0.844
-            ],
-            "bBoxSW": [
-              0,
-              -0.9
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircledHalf",
-          "x": 119.33333333333333,
-          "y": 178.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Circled half notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.172,
-            "bBoxNE": [
-              1.244,
-              0.668
-            ],
-            "bBoxSW": [
-              -0.072,
-              -0.648
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.144
-              ],
-              "stemUpSE": [
-                1.172,
-                0.156
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircledBlack",
-          "x": 10,
-          "y": 205.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Circled black notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.18,
-            "bBoxNE": [
-              1.284,
-              0.668
-            ],
-            "bBoxSW": [
-              -0.084,
-              -0.684
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.164
-              ],
-              "stemUpSE": [
-                1.18,
-                0.168
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleUpWhole",
-          "x": 64.66666666666666,
-          "y": 205.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead up whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.276,
-            "bBoxNE": [
-              1.276,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleUpHalf",
-          "x": 119.33333333333333,
-          "y": 205.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead up half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.14,
-            "bBoxNE": [
-              1.14,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.46
-              ],
-              "stemUpSE": [
-                1.14,
-                -0.46
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleUpBlack",
-          "x": 10,
-          "y": 232.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead up black",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.172,
-            "bBoxNE": [
-              1.172,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.5
-              ],
-              "stemUpSE": [
-                1.172,
-                -0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleDownWhole",
-          "x": 64.66666666666666,
-          "y": 232.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead down whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.276,
-            "bBoxNE": [
-              1.276,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleDownHalf",
-          "x": 119.33333333333333,
-          "y": 232.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead down half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.14,
-            "bBoxNE": [
-              1.14,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0.464
-              ],
-              "stemUpSE": [
-                1.14,
-                0.464
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadTriangleDownBlack",
-          "x": 10,
-          "y": 259.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Arrows / circled / triangles",
-          "internal": "Triangle notehead down black",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.168,
-            "bBoxNE": [
-              1.168,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0.5
-              ],
-              "stemUpSE": [
-                1.168,
-                0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadSlashWhiteWhole",
-          "x": 64.66666666666666,
-          "y": 259.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "White slash whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 3.92,
-            "bBoxNE": [
-              3.92,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadSlashWhiteHalf",
-          "x": 119.33333333333333,
-          "y": 259.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "White slash half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 3.12,
-            "bBoxNE": [
-              3.12,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -1
-              ],
-              "stemUpSE": [
-                3.12,
-                1
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadSlashHorizontalEnds",
-          "x": 10,
-          "y": 286.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Slash with horizontal ends",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 2.124,
-            "bBoxNE": [
-              2.12,
-              1
-            ],
-            "bBoxSW": [
-              0,
-              -1
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -1
-              ],
-              "stemUpSE": [
-                2.12,
-                1
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadSquareWhite",
-          "x": 64.66666666666666,
-          "y": 286.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Square notehead white",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.252,
-            "bBoxNE": [
-              1.252,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.5
-              ],
-              "stemUpSE": [
-                1.252,
-                0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadSquareBlack",
-          "x": 119.33333333333333,
-          "y": 286.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Square notehead black",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.252,
-            "bBoxNE": [
-              1.252,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                -0.5
-              ],
-              "stemUpSE": [
-                1.252,
-                0.5
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircleXWhole",
-          "x": 10,
-          "y": 313.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Circle X whole",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 0.996,
-            "bBoxNE": [
-              0.996,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {}
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircleXHalf",
-          "x": 64.66666666666666,
-          "y": 313.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Circle X half",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1,
-            "bBoxNE": [
-              1,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0
-              ],
-              "stemUpSE": [
-                1,
-                0
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadCircleX",
-          "x": 119.33333333333333,
-          "y": 313.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "Circle X notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 0.996,
-            "bBoxNE": [
-              0.996,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "stemDownNW": [
-                0,
-                0
-              ],
-              "stemUpSE": [
-                0.996,
-                0
-              ]
-            }
-          },
-          "zeroInk": false
-        },
-        {
-          "glyph": "noteheadNull",
-          "x": 10,
-          "y": 340.5,
-          "scale": 1,
-          "source": "direct",
-          "rowLabel": "Slash / square / circle-x / null",
-          "internal": "no-ink notehead",
-          "position": "line 3, centred",
-          "reference": {
-            "source": "Bravura.json",
-            "advanceWidth": 1.18,
-            "bBoxNE": [
-              1.18,
-              0.5
-            ],
-            "bBoxSW": [
-              0,
-              -0.5
-            ],
-            "anchors": {
-              "cutOutNW": [
-                0.208,
-                0.3
-              ],
-              "cutOutSE": [
-                0.94,
-                -0.296
-              ],
-              "splitStemDownNE": [
-                0.968,
-                -0.248
-              ],
-              "splitStemDownNW": [
-                0.12,
-                -0.416
-              ],
-              "splitStemUpSE": [
-                1.092,
-                0.392
-              ],
-              "splitStemUpSW": [
-                0.312,
-                0.356
-              ],
-              "stemDownNW": [
-                0,
-                -0.168
-              ],
-              "stemUpSE": [
-                1.18,
-                0.168
-              ]
-            },
-            "borrowedFrom": "noteheadBlack"
-          },
-          "zeroInk": true,
-          "borrowedFrom": "noteheadBlack"
-        }
-      ],
-      "captions": [
-        {
-          "glyph": "noteheadDoubleWhole",
-          "x": 10,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Basic",
@@ -7472,12 +6423,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-0"
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "noteheadWhole",
           "x": 64.66666666666666,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Basic",
@@ -7506,12 +6459,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-1"
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "noteheadHalf",
           "x": 119.33333333333333,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Basic",
@@ -7564,12 +6519,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-2"
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
           "x": 10,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Basic",
@@ -7622,12 +6579,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-3"
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "noteheadXWhole",
           "x": 64.66666666666666,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7647,12 +6606,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-4"
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "noteheadXHalf",
           "x": 119.33333333333333,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7681,12 +6642,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-5"
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
           "x": 10,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7715,12 +6678,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-6"
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusWhole",
           "x": 64.66666666666666,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7740,12 +6705,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-7"
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusHalf",
           "x": 119.33333333333333,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7774,12 +6741,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-8"
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
           "x": 10,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7808,12 +6777,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-9"
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondWhole",
           "x": 64.66666666666666,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7833,12 +6804,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-10"
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondHalf",
           "x": 119.33333333333333,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7867,12 +6840,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-11"
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
           "x": 10,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "X / plus / diamond",
@@ -7901,12 +6876,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-12"
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowUpWhole",
           "x": 64.66666666666666,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -7926,12 +6903,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-13"
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowUpHalf",
           "x": 119.33333333333333,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -7960,12 +6939,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-14"
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowUpBlack",
           "x": 10,
-          "y": 151.5,
+          "y": 155,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -7994,12 +6975,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-15"
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowDownWhole",
           "x": 64.66666666666666,
-          "y": 151.5,
+          "y": 155,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8019,12 +7002,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-16"
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowDownHalf",
           "x": 119.33333333333333,
-          "y": 151.5,
+          "y": 155,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8053,12 +7038,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-17"
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0
         },
         {
           "glyph": "noteheadLargeArrowDownBlack",
           "x": 10,
-          "y": 178.5,
+          "y": 182,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8087,12 +7074,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-18"
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircledWhole",
           "x": 64.66666666666666,
-          "y": 178.5,
+          "y": 182,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8112,12 +7101,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-19"
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircledHalf",
           "x": 119.33333333333333,
-          "y": 178.5,
+          "y": 182,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8146,12 +7137,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-20"
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircledBlack",
           "x": 10,
-          "y": 205.5,
+          "y": 209,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8180,12 +7173,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-21"
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpWhole",
           "x": 64.66666666666666,
-          "y": 205.5,
+          "y": 209,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8205,12 +7200,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-22"
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpHalf",
           "x": 119.33333333333333,
-          "y": 205.5,
+          "y": 209,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8239,12 +7236,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-23"
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
           "x": 10,
-          "y": 232.5,
+          "y": 236,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8273,12 +7272,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-24"
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleDownWhole",
           "x": 64.66666666666666,
-          "y": 232.5,
+          "y": 236,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8298,12 +7299,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-25"
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleDownHalf",
           "x": 119.33333333333333,
-          "y": 232.5,
+          "y": 236,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8332,12 +7335,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-26"
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleDownBlack",
           "x": 10,
-          "y": 259.5,
+          "y": 263,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Arrows / circled / triangles",
@@ -8366,12 +7371,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-27"
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashWhiteWhole",
           "x": 64.66666666666666,
-          "y": 259.5,
+          "y": 263,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8391,12 +7398,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-28"
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashWhiteHalf",
           "x": 119.33333333333333,
-          "y": 259.5,
+          "y": 263,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8425,12 +7434,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-29"
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashHorizontalEnds",
           "x": 10,
-          "y": 286.5,
+          "y": 290,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8459,12 +7470,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-30"
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareWhite",
           "x": 64.66666666666666,
-          "y": 286.5,
+          "y": 290,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8493,12 +7506,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-31"
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareBlack",
           "x": 119.33333333333333,
-          "y": 286.5,
+          "y": 290,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8527,12 +7542,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-32"
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleXWhole",
           "x": 10,
-          "y": 313.5,
+          "y": 317,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8552,12 +7569,14 @@
             "anchors": {}
           },
           "zeroInk": false,
-          "captionId": "noteheads-33"
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleXHalf",
           "x": 64.66666666666666,
-          "y": 313.5,
+          "y": 317,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8586,12 +7605,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-34"
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
           "x": 119.33333333333333,
-          "y": 313.5,
+          "y": 317,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8620,12 +7641,14 @@
             }
           },
           "zeroInk": false,
-          "captionId": "noteheads-35"
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0
         },
         {
           "glyph": "noteheadNull",
           "x": 10,
-          "y": 340.5,
+          "y": 344,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Slash / square / circle-x / null",
@@ -8680,6 +7703,1367 @@
           },
           "zeroInk": true,
           "borrowedFrom": "noteheadBlack",
+          "expectedY": 344,
+          "renderedY": 344,
+          "difference": 0
+        }
+      ],
+      "captions": [
+        {
+          "glyph": "noteheadDoubleWhole",
+          "x": 10,
+          "y": 20,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Basic",
+          "internal": "Double whole (breve) notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 2.396,
+            "bBoxNE": [
+              2.396,
+              0.62
+            ],
+            "bBoxSW": [
+              0,
+              -0.62
+            ],
+            "anchors": {
+              "noteheadOrigin": [
+                0.36,
+                0
+              ],
+              "stemDownNW": [
+                0.36,
+                0.004
+              ],
+              "stemUpSE": [
+                2.036,
+                0.004
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
+          "captionId": "noteheads-0"
+        },
+        {
+          "glyph": "noteheadWhole",
+          "x": 64.66666666666666,
+          "y": 20,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Basic",
+          "internal": "whole notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.688,
+            "bBoxNE": [
+              1.688,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "cutOutNW": [
+                0.172,
+                0.332
+              ],
+              "cutOutSE": [
+                1.532,
+                -0.364
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
+          "captionId": "noteheads-1"
+        },
+        {
+          "glyph": "noteheadHalf",
+          "x": 119.33333333333333,
+          "y": 20,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Basic",
+          "internal": "half notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.18,
+            "bBoxNE": [
+              1.18,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "cutOutNW": [
+                0.204,
+                0.296
+              ],
+              "cutOutSE": [
+                0.98,
+                -0.3
+              ],
+              "splitStemDownNE": [
+                0.956,
+                -0.3
+              ],
+              "splitStemDownNW": [
+                0.128,
+                -0.428
+              ],
+              "splitStemUpSE": [
+                1.108,
+                0.372
+              ],
+              "splitStemUpSW": [
+                0.328,
+                0.38
+              ],
+              "stemDownNW": [
+                0,
+                -0.168
+              ],
+              "stemUpSE": [
+                1.18,
+                0.168
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
+          "captionId": "noteheads-2"
+        },
+        {
+          "glyph": "noteheadBlack",
+          "x": 10,
+          "y": 47,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Basic",
+          "internal": "black notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.18,
+            "bBoxNE": [
+              1.18,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "cutOutNW": [
+                0.208,
+                0.3
+              ],
+              "cutOutSE": [
+                0.94,
+                -0.296
+              ],
+              "splitStemDownNE": [
+                0.968,
+                -0.248
+              ],
+              "splitStemDownNW": [
+                0.12,
+                -0.416
+              ],
+              "splitStemUpSE": [
+                1.092,
+                0.392
+              ],
+              "splitStemUpSW": [
+                0.312,
+                0.356
+              ],
+              "stemDownNW": [
+                0,
+                -0.168
+              ],
+              "stemUpSE": [
+                1.18,
+                0.168
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
+          "captionId": "noteheads-3"
+        },
+        {
+          "glyph": "noteheadXWhole",
+          "x": 64.66666666666666,
+          "y": 47,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "X notehead whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.508,
+            "bBoxNE": [
+              1.508,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
+          "captionId": "noteheads-4"
+        },
+        {
+          "glyph": "noteheadXHalf",
+          "x": 119.33333333333333,
+          "y": 47,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "X notehead half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.336,
+            "bBoxNE": [
+              1.336,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.412
+              ],
+              "stemUpSE": [
+                1.336,
+                0.412
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
+          "captionId": "noteheads-5"
+        },
+        {
+          "glyph": "noteheadXBlack",
+          "x": 10,
+          "y": 74,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "X notehead black",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.16,
+            "bBoxNE": [
+              1.16,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.44
+              ],
+              "stemUpSE": [
+                1.16,
+                0.444
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
+          "captionId": "noteheads-6"
+        },
+        {
+          "glyph": "noteheadPlusWhole",
+          "x": 64.66666666666666,
+          "y": 74,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Plus notehead whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.14,
+            "bBoxNE": [
+              1.14,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
+          "captionId": "noteheads-7"
+        },
+        {
+          "glyph": "noteheadPlusHalf",
+          "x": 119.33333333333333,
+          "y": 74,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Plus notehead half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.044,
+            "bBoxNE": [
+              1.044,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.112
+              ],
+              "stemUpSE": [
+                1.044,
+                0.088
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
+          "captionId": "noteheads-8"
+        },
+        {
+          "glyph": "noteheadPlusBlack",
+          "x": 10,
+          "y": 101,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Plus notehead black",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 0.996,
+            "bBoxNE": [
+              0.996,
+              0.5
+            ],
+            "bBoxSW": [
+              -0.004,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                -0.004,
+                0
+              ],
+              "stemUpSE": [
+                0.996,
+                0
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
+          "captionId": "noteheads-9"
+        },
+        {
+          "glyph": "noteheadDiamondWhole",
+          "x": 64.66666666666666,
+          "y": 101,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Diamond whole notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.664,
+            "bBoxNE": [
+              1.666,
+              0.564
+            ],
+            "bBoxSW": [
+              0.001,
+              -0.564
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
+          "captionId": "noteheads-10"
+        },
+        {
+          "glyph": "noteheadDiamondHalf",
+          "x": 119.33333333333333,
+          "y": 101,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Diamond half notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 0.98,
+            "bBoxNE": [
+              0.98,
+              0.564
+            ],
+            "bBoxSW": [
+              0,
+              -0.564
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0
+              ],
+              "stemUpSE": [
+                0.978212,
+                0
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
+          "captionId": "noteheads-11"
+        },
+        {
+          "glyph": "noteheadDiamondBlack",
+          "x": 10,
+          "y": 128,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "X / plus / diamond",
+          "internal": "Diamond black notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 0.98,
+            "bBoxNE": [
+              0.98,
+              0.564
+            ],
+            "bBoxSW": [
+              0,
+              -0.564
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0
+              ],
+              "stemUpSE": [
+                0.978212,
+                0
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
+          "captionId": "noteheads-12"
+        },
+        {
+          "glyph": "noteheadLargeArrowUpWhole",
+          "x": 64.66666666666666,
+          "y": 128,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow up (highest pitch) whole notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.44,
+            "bBoxNE": [
+              1.44,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
+          "captionId": "noteheads-13"
+        },
+        {
+          "glyph": "noteheadLargeArrowUpHalf",
+          "x": 119.33333333333333,
+          "y": 128,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow up (highest pitch) half notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.44,
+            "bBoxNE": [
+              1.44,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.444
+              ],
+              "stemUpSE": [
+                1.44,
+                -0.444
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
+          "captionId": "noteheads-14"
+        },
+        {
+          "glyph": "noteheadLargeArrowUpBlack",
+          "x": 10,
+          "y": 155,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow up (highest pitch) black notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.328,
+            "bBoxNE": [
+              1.328,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.5
+              ],
+              "stemUpSE": [
+                1.328,
+                -0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0,
+          "captionId": "noteheads-15"
+        },
+        {
+          "glyph": "noteheadLargeArrowDownWhole",
+          "x": 64.66666666666666,
+          "y": 155,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow down (lowest pitch) whole notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.44,
+            "bBoxNE": [
+              1.44,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0,
+          "captionId": "noteheads-16"
+        },
+        {
+          "glyph": "noteheadLargeArrowDownHalf",
+          "x": 119.33333333333333,
+          "y": 155,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow down (lowest pitch) half notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.44,
+            "bBoxNE": [
+              1.44,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0.444
+              ],
+              "stemUpSE": [
+                1.44,
+                0.444
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 155,
+          "renderedY": 155,
+          "difference": 0,
+          "captionId": "noteheads-17"
+        },
+        {
+          "glyph": "noteheadLargeArrowDownBlack",
+          "x": 10,
+          "y": 182,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Large arrow down (lowest pitch) black notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.328,
+            "bBoxNE": [
+              1.328,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0.5
+              ],
+              "stemUpSE": [
+                1.328,
+                0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0,
+          "captionId": "noteheads-18"
+        },
+        {
+          "glyph": "noteheadCircledWhole",
+          "x": 64.66666666666666,
+          "y": 182,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Circled whole notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.748,
+            "bBoxNE": [
+              1.748,
+              0.844
+            ],
+            "bBoxSW": [
+              0,
+              -0.9
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0,
+          "captionId": "noteheads-19"
+        },
+        {
+          "glyph": "noteheadCircledHalf",
+          "x": 119.33333333333333,
+          "y": 182,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Circled half notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.172,
+            "bBoxNE": [
+              1.244,
+              0.668
+            ],
+            "bBoxSW": [
+              -0.072,
+              -0.648
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.144
+              ],
+              "stemUpSE": [
+                1.172,
+                0.156
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 182,
+          "renderedY": 182,
+          "difference": 0,
+          "captionId": "noteheads-20"
+        },
+        {
+          "glyph": "noteheadCircledBlack",
+          "x": 10,
+          "y": 209,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Circled black notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.18,
+            "bBoxNE": [
+              1.284,
+              0.668
+            ],
+            "bBoxSW": [
+              -0.084,
+              -0.684
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.164
+              ],
+              "stemUpSE": [
+                1.18,
+                0.168
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0,
+          "captionId": "noteheads-21"
+        },
+        {
+          "glyph": "noteheadTriangleUpWhole",
+          "x": 64.66666666666666,
+          "y": 209,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead up whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.276,
+            "bBoxNE": [
+              1.276,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0,
+          "captionId": "noteheads-22"
+        },
+        {
+          "glyph": "noteheadTriangleUpHalf",
+          "x": 119.33333333333333,
+          "y": 209,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead up half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.14,
+            "bBoxNE": [
+              1.14,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.46
+              ],
+              "stemUpSE": [
+                1.14,
+                -0.46
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 209,
+          "renderedY": 209,
+          "difference": 0,
+          "captionId": "noteheads-23"
+        },
+        {
+          "glyph": "noteheadTriangleUpBlack",
+          "x": 10,
+          "y": 236,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead up black",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.172,
+            "bBoxNE": [
+              1.172,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.5
+              ],
+              "stemUpSE": [
+                1.172,
+                -0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0,
+          "captionId": "noteheads-24"
+        },
+        {
+          "glyph": "noteheadTriangleDownWhole",
+          "x": 64.66666666666666,
+          "y": 236,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead down whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.276,
+            "bBoxNE": [
+              1.276,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0,
+          "captionId": "noteheads-25"
+        },
+        {
+          "glyph": "noteheadTriangleDownHalf",
+          "x": 119.33333333333333,
+          "y": 236,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead down half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.14,
+            "bBoxNE": [
+              1.14,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0.464
+              ],
+              "stemUpSE": [
+                1.14,
+                0.464
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 236,
+          "renderedY": 236,
+          "difference": 0,
+          "captionId": "noteheads-26"
+        },
+        {
+          "glyph": "noteheadTriangleDownBlack",
+          "x": 10,
+          "y": 263,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Arrows / circled / triangles",
+          "internal": "Triangle notehead down black",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.168,
+            "bBoxNE": [
+              1.168,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0.5
+              ],
+              "stemUpSE": [
+                1.168,
+                0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0,
+          "captionId": "noteheads-27"
+        },
+        {
+          "glyph": "noteheadSlashWhiteWhole",
+          "x": 64.66666666666666,
+          "y": 263,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "White slash whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 3.92,
+            "bBoxNE": [
+              3.92,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0,
+          "captionId": "noteheads-28"
+        },
+        {
+          "glyph": "noteheadSlashWhiteHalf",
+          "x": 119.33333333333333,
+          "y": 263,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "White slash half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 3.12,
+            "bBoxNE": [
+              3.12,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -1
+              ],
+              "stemUpSE": [
+                3.12,
+                1
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 263,
+          "renderedY": 263,
+          "difference": 0,
+          "captionId": "noteheads-29"
+        },
+        {
+          "glyph": "noteheadSlashHorizontalEnds",
+          "x": 10,
+          "y": 290,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Slash with horizontal ends",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 2.124,
+            "bBoxNE": [
+              2.12,
+              1
+            ],
+            "bBoxSW": [
+              0,
+              -1
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -1
+              ],
+              "stemUpSE": [
+                2.12,
+                1
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0,
+          "captionId": "noteheads-30"
+        },
+        {
+          "glyph": "noteheadSquareWhite",
+          "x": 64.66666666666666,
+          "y": 290,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Square notehead white",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.252,
+            "bBoxNE": [
+              1.252,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.5
+              ],
+              "stemUpSE": [
+                1.252,
+                0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0,
+          "captionId": "noteheads-31"
+        },
+        {
+          "glyph": "noteheadSquareBlack",
+          "x": 119.33333333333333,
+          "y": 290,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Square notehead black",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.252,
+            "bBoxNE": [
+              1.252,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                -0.5
+              ],
+              "stemUpSE": [
+                1.252,
+                0.5
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 290,
+          "renderedY": 290,
+          "difference": 0,
+          "captionId": "noteheads-32"
+        },
+        {
+          "glyph": "noteheadCircleXWhole",
+          "x": 10,
+          "y": 317,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Circle X whole",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 0.996,
+            "bBoxNE": [
+              0.996,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {}
+          },
+          "zeroInk": false,
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0,
+          "captionId": "noteheads-33"
+        },
+        {
+          "glyph": "noteheadCircleXHalf",
+          "x": 64.66666666666666,
+          "y": 317,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Circle X half",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1,
+            "bBoxNE": [
+              1,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0
+              ],
+              "stemUpSE": [
+                1,
+                0
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0,
+          "captionId": "noteheads-34"
+        },
+        {
+          "glyph": "noteheadCircleX",
+          "x": 119.33333333333333,
+          "y": 317,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "Circle X notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 0.996,
+            "bBoxNE": [
+              0.996,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "stemDownNW": [
+                0,
+                0
+              ],
+              "stemUpSE": [
+                0.996,
+                0
+              ]
+            }
+          },
+          "zeroInk": false,
+          "expectedY": 317,
+          "renderedY": 317,
+          "difference": 0,
+          "captionId": "noteheads-35"
+        },
+        {
+          "glyph": "noteheadNull",
+          "x": 10,
+          "y": 344,
+          "scale": 1,
+          "source": "direct",
+          "rowLabel": "Slash / square / circle-x / null",
+          "internal": "no-ink notehead",
+          "position": "line 3, centred",
+          "reference": {
+            "source": "Bravura.json",
+            "advanceWidth": 1.18,
+            "bBoxNE": [
+              1.18,
+              0.5
+            ],
+            "bBoxSW": [
+              0,
+              -0.5
+            ],
+            "anchors": {
+              "cutOutNW": [
+                0.208,
+                0.3
+              ],
+              "cutOutSE": [
+                0.94,
+                -0.296
+              ],
+              "splitStemDownNE": [
+                0.968,
+                -0.248
+              ],
+              "splitStemDownNW": [
+                0.12,
+                -0.416
+              ],
+              "splitStemUpSE": [
+                1.092,
+                0.392
+              ],
+              "splitStemUpSW": [
+                0.312,
+                0.356
+              ],
+              "stemDownNW": [
+                0,
+                -0.168
+              ],
+              "stemUpSE": [
+                1.18,
+                0.168
+              ]
+            },
+            "borrowedFrom": "noteheadBlack"
+          },
+          "zeroInk": true,
+          "borrowedFrom": "noteheadBlack",
+          "expectedY": 344,
+          "renderedY": 344,
+          "difference": 0,
           "captionId": "noteheads-36"
         }
       ]
@@ -8693,7 +9077,7 @@
         {
           "glyph": "accidentalSharp",
           "x": 10,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8729,12 +9113,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "accidentalFlat",
           "x": 64.66666666666666,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8762,12 +9149,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "accidentalNatural",
           "x": 119.33333333333333,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8795,12 +9185,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0
         },
         {
           "glyph": "accidentalDoubleSharp",
           "x": 10,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8819,12 +9212,15 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "accidentalDoubleFlat",
           "x": 64.66666666666666,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8852,12 +9248,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "accidentalTripleSharp",
           "x": 119.33333333333333,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8893,12 +9292,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0
         },
         {
           "glyph": "accidentalTripleFlat",
           "x": 10,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -8926,12 +9328,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "accidentalQuarterToneSharpStein",
           "x": 64.66666666666666,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -8967,12 +9372,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "accidentalQuarterToneFlatStein",
           "x": 119.33333333333333,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9000,12 +9408,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0
         },
         {
           "glyph": "accidentalThreeQuarterTonesSharpStein",
           "x": 10,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9041,12 +9452,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "accidentalThreeQuarterTonesFlatZimmermann",
           "x": 64.66666666666666,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9074,12 +9488,15 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "accidentalSharpParens",
           "x": 119.33333333333333,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9098,12 +9515,15 @@
             ],
             "anchors": {}
           },
-          "zeroInk": true
+          "zeroInk": true,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0
         },
         {
           "glyph": "accidentalFlatParens",
           "x": 10,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9122,12 +9542,15 @@
             ],
             "anchors": {}
           },
-          "zeroInk": true
+          "zeroInk": true,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         },
         {
           "glyph": "accidentalNaturalParens",
           "x": 64.66666666666666,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9146,14 +9569,17 @@
             ],
             "anchors": {}
           },
-          "zeroInk": true
+          "zeroInk": true,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0
         }
       ],
       "captions": [
         {
           "glyph": "accidentalSharp",
           "x": 10,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9190,12 +9616,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
           "captionId": "accidentals-0"
         },
         {
           "glyph": "accidentalFlat",
           "x": 64.66666666666666,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9224,12 +9653,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
           "captionId": "accidentals-1"
         },
         {
           "glyph": "accidentalNatural",
           "x": 119.33333333333333,
-          "y": 16.5,
+          "y": 20,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9258,12 +9690,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 20,
+          "renderedY": 20,
+          "difference": 0,
           "captionId": "accidentals-2"
         },
         {
           "glyph": "accidentalDoubleSharp",
           "x": 10,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9283,12 +9718,15 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "accidentals-3"
         },
         {
           "glyph": "accidentalDoubleFlat",
           "x": 64.66666666666666,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9317,12 +9755,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "accidentals-4"
         },
         {
           "glyph": "accidentalTripleSharp",
           "x": 119.33333333333333,
-          "y": 43.5,
+          "y": 47,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9359,12 +9800,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 47,
+          "renderedY": 47,
+          "difference": 0,
           "captionId": "accidentals-5"
         },
         {
           "glyph": "accidentalTripleFlat",
           "x": 10,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Standard",
@@ -9393,12 +9837,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "accidentals-6"
         },
         {
           "glyph": "accidentalQuarterToneSharpStein",
           "x": 64.66666666666666,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9435,12 +9882,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "accidentals-7"
         },
         {
           "glyph": "accidentalQuarterToneFlatStein",
           "x": 119.33333333333333,
-          "y": 70.5,
+          "y": 74,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9469,12 +9919,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 74,
+          "renderedY": 74,
+          "difference": 0,
           "captionId": "accidentals-8"
         },
         {
           "glyph": "accidentalThreeQuarterTonesSharpStein",
           "x": 10,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9511,12 +9964,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "accidentals-9"
         },
         {
           "glyph": "accidentalThreeQuarterTonesFlatZimmermann",
           "x": 64.66666666666666,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9545,12 +10001,15 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "accidentals-10"
         },
         {
           "glyph": "accidentalSharpParens",
           "x": 119.33333333333333,
-          "y": 97.5,
+          "y": 101,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9570,12 +10029,15 @@
             "anchors": {}
           },
           "zeroInk": true,
+          "expectedY": 101,
+          "renderedY": 101,
+          "difference": 0,
           "captionId": "accidentals-11"
         },
         {
           "glyph": "accidentalFlatParens",
           "x": 10,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9595,12 +10057,15 @@
             "anchors": {}
           },
           "zeroInk": true,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
           "captionId": "accidentals-12"
         },
         {
           "glyph": "accidentalNaturalParens",
           "x": 64.66666666666666,
-          "y": 124.5,
+          "y": 128,
           "scale": 1,
           "source": "direct",
           "rowLabel": "Quarter tones and parentheses",
@@ -9620,6 +10085,9 @@
             "anchors": {}
           },
           "zeroInk": true,
+          "expectedY": 128,
+          "renderedY": 128,
+          "difference": 0,
           "captionId": "accidentals-13"
         }
       ]
@@ -12166,7 +12634,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTurn",
@@ -12190,7 +12661,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTurnSlash",
@@ -12214,7 +12688,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTurnInverted",
@@ -12238,7 +12715,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTurnUp",
@@ -12262,7 +12742,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTurnUpS",
@@ -12286,7 +12769,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentMordent",
@@ -12310,7 +12796,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentShortTrill",
@@ -12334,7 +12823,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentSchleifer",
@@ -12358,7 +12850,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTremblement",
@@ -12382,7 +12877,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentHaydn",
@@ -12406,7 +12904,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentShake3",
@@ -12430,7 +12931,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0
         },
         {
           "glyph": "ornamentTrill",
@@ -12454,7 +12958,10 @@
             ],
             "anchors": {}
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 124.5,
+          "renderedY": 124.5,
+          "difference": 0
         }
       ],
       "captions": [
@@ -12481,6 +12988,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0,
           "captionId": "ornaments-0"
         },
         {
@@ -12506,6 +13016,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0,
           "captionId": "ornaments-1"
         },
         {
@@ -12531,6 +13044,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 16.5,
+          "renderedY": 16.5,
+          "difference": 0,
           "captionId": "ornaments-2"
         },
         {
@@ -12556,6 +13072,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0,
           "captionId": "ornaments-3"
         },
         {
@@ -12581,6 +13100,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0,
           "captionId": "ornaments-4"
         },
         {
@@ -12606,6 +13128,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 43.5,
+          "renderedY": 43.5,
+          "difference": 0,
           "captionId": "ornaments-5"
         },
         {
@@ -12631,6 +13156,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0,
           "captionId": "ornaments-6"
         },
         {
@@ -12656,6 +13184,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0,
           "captionId": "ornaments-7"
         },
         {
@@ -12681,6 +13212,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 70.5,
+          "renderedY": 70.5,
+          "difference": 0,
           "captionId": "ornaments-8"
         },
         {
@@ -12706,6 +13240,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0,
           "captionId": "ornaments-9"
         },
         {
@@ -12731,6 +13268,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0,
           "captionId": "ornaments-10"
         },
         {
@@ -12756,6 +13296,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 97.5,
+          "renderedY": 97.5,
+          "difference": 0,
           "captionId": "ornaments-11"
         },
         {
@@ -12781,6 +13324,9 @@
             "anchors": {}
           },
           "zeroInk": false,
+          "expectedY": 124.5,
+          "renderedY": 124.5,
+          "difference": 0,
           "captionId": "ornaments-12"
         }
       ]
@@ -94057,7 +94603,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -94080,7 +94626,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -94091,7 +94640,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -94114,7 +94663,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -94125,7 +94677,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -94148,7 +94700,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -94159,7 +94714,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -94182,7 +94737,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -94193,7 +94751,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -94216,7 +94774,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -94227,7 +94788,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -94250,7 +94811,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -94261,7 +94825,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -94284,7 +94848,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -94295,7 +94862,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -94318,7 +94885,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94329,7 +94899,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "F4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94376,7 +94946,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 15.5,
+          "renderedY": 15.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94387,7 +94960,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "F4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94434,7 +95007,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 15.5,
+          "renderedY": 15.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -94445,7 +95021,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -94468,7 +95044,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 13.5,
+          "renderedY": 13.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94479,7 +95058,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94526,7 +95105,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 13.5,
+          "renderedY": 13.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -94537,7 +95119,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -94560,7 +95142,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 24.5,
+          "renderedY": 24.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94571,7 +95156,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94618,7 +95203,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 27.5,
+          "renderedY": 27.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94629,7 +95217,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "E4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94676,7 +95264,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 30,
+          "renderedY": 30,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -94687,7 +95278,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "G5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -94710,7 +95301,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 25.5,
+          "renderedY": 25.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94721,7 +95315,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "G4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94768,7 +95362,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 29,
+          "renderedY": 29,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -94779,7 +95376,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "D4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -94802,7 +95399,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 30.5,
+          "renderedY": 30.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94813,7 +95413,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "A4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94860,7 +95460,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 28.5,
+          "renderedY": 28.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXHalf",
@@ -94871,7 +95474,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead half",
-          "position": "score position (see score)",
+          "position": "G5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.336,
@@ -94894,7 +95497,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 25.5,
+          "renderedY": 25.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94905,7 +95511,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "B4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -94952,7 +95558,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 28,
+          "renderedY": 28,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -94963,7 +95572,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "D5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -95010,7 +95619,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 27,
+          "renderedY": 27,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95021,7 +95633,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95044,7 +95656,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 25,
+          "renderedY": 25,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -95055,7 +95670,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "E5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -95102,7 +95717,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 26.5,
+          "renderedY": 26.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95113,7 +95731,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95136,7 +95754,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -95147,7 +95768,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -95170,7 +95791,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
@@ -95181,7 +95805,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -95204,7 +95828,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95215,7 +95842,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95238,7 +95865,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -95249,7 +95879,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -95272,7 +95902,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
@@ -95283,7 +95916,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -95306,7 +95939,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95317,7 +95953,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95340,7 +95976,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 39,
+          "renderedY": 39,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -95351,7 +95990,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -95374,7 +96013,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95385,7 +96027,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95408,7 +96050,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -95419,7 +96064,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -95466,7 +96111,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -95477,7 +96125,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -95524,7 +96172,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -95535,7 +96186,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -95582,7 +96233,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 37.5,
+          "renderedY": 37.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -95593,7 +96247,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -95616,7 +96270,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -95627,7 +96284,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -95650,7 +96307,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
@@ -95661,7 +96321,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -95684,7 +96344,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -95695,7 +96358,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -95718,7 +96381,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -95729,7 +96395,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -95752,7 +96418,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -95763,7 +96432,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -95786,7 +96455,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4.5,
+          "renderedY": 4.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -95797,7 +96469,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -95820,7 +96492,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4,
+          "renderedY": 4,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareBlack",
@@ -95831,7 +96506,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Square notehead black",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.252,
@@ -95854,7 +96529,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 3.5,
+          "renderedY": 3.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
@@ -95865,7 +96543,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -95888,7 +96566,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4,
+          "renderedY": 4,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareBlack",
@@ -95899,7 +96580,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Square notehead black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.252,
@@ -95922,7 +96603,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4,
+          "renderedY": 4,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashHorizontalEnds",
@@ -95933,7 +96617,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Slash with horizontal ends",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.124,
@@ -95956,7 +96640,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4,
+          "renderedY": 4,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashHorizontalEnds",
@@ -95967,7 +96654,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Slash with horizontal ends",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.124,
@@ -95990,7 +96677,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 4.5,
+          "renderedY": 4.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareBlack",
@@ -96001,7 +96691,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Square notehead black",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.252,
@@ -96024,7 +96714,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -96035,7 +96728,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -96058,7 +96751,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadTriangleUpBlack",
@@ -96069,7 +96765,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -96092,7 +96788,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadDiamondBlack",
@@ -96103,7 +96802,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -96126,7 +96825,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadCircleX",
@@ -96137,7 +96839,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96160,7 +96862,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadPlusBlack",
@@ -96171,7 +96876,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96194,7 +96899,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadSquareBlack",
@@ -96205,7 +96913,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Square notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.252,
@@ -96228,7 +96936,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashHorizontalEnds",
@@ -96239,7 +96950,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Slash with horizontal ends",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.124,
@@ -96262,7 +96973,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadSlashHorizontalEnds",
@@ -96273,7 +96987,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "Slash with horizontal ends",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 2.124,
@@ -96296,7 +97010,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 17.5,
+          "renderedY": 17.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -96307,7 +97024,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -96330,7 +97047,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19,
+          "renderedY": 19,
+          "difference": 0
         },
         {
           "glyph": "noteheadXBlack",
@@ -96341,7 +97061,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "G5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -96364,7 +97084,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 19.5,
+          "renderedY": 19.5,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -96375,7 +97098,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -96422,7 +97145,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 26,
+          "renderedY": 26,
+          "difference": 0
         },
         {
           "glyph": "noteheadBlack",
@@ -96433,7 +97159,7 @@
           "pageIndex": 1,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -96480,7 +97206,10 @@
               ]
             }
           },
-          "zeroInk": false
+          "zeroInk": false,
+          "expectedY": 40.5,
+          "renderedY": 40.5,
+          "difference": 0
         }
       ],
       "captions": [
@@ -96675,7 +97404,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -96699,6 +97428,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0,
           "captionId": "percussion-7"
         },
         {
@@ -96710,7 +97442,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -96734,6 +97466,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0,
           "captionId": "percussion-8"
         },
         {
@@ -96745,7 +97480,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96769,6 +97504,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0,
           "captionId": "percussion-9"
         },
         {
@@ -96780,7 +97518,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "A3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96804,6 +97542,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18,
+          "renderedY": 18,
+          "difference": 0,
           "captionId": "percussion-10"
         },
         {
@@ -96815,7 +97556,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -96839,6 +97580,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0,
           "captionId": "percussion-11"
         },
         {
@@ -96850,7 +97594,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -96874,6 +97618,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0,
           "captionId": "percussion-12"
         },
         {
@@ -96885,7 +97632,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Plus notehead black",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96909,6 +97656,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0,
           "captionId": "percussion-13"
         },
         {
@@ -96920,7 +97670,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "G3 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -96944,6 +97694,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 18.5,
+          "renderedY": 18.5,
+          "difference": 0,
           "captionId": "percussion-14"
         },
         {
@@ -96955,7 +97708,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "F4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97003,6 +97756,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 15.5,
+          "renderedY": 15.5,
+          "difference": 0,
           "captionId": "percussion-15"
         },
         {
@@ -97014,7 +97770,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "F4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97062,6 +97818,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 15.5,
+          "renderedY": 15.5,
+          "difference": 0,
           "captionId": "percussion-16"
         },
         {
@@ -97073,7 +97832,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97097,6 +97856,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 13.5,
+          "renderedY": 13.5,
+          "difference": 0,
           "captionId": "percussion-17"
         },
         {
@@ -97108,7 +97870,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97156,6 +97918,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 13.5,
+          "renderedY": 13.5,
+          "difference": 0,
           "captionId": "percussion-18"
         },
         {
@@ -97167,7 +97932,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -97191,6 +97956,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 24.5,
+          "renderedY": 24.5,
+          "difference": 0,
           "captionId": "percussion-19"
         },
         {
@@ -97202,7 +97970,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97250,6 +98018,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 27.5,
+          "renderedY": 27.5,
+          "difference": 0,
           "captionId": "percussion-20"
         },
         {
@@ -97261,7 +98032,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "E4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97309,6 +98080,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 30,
+          "renderedY": 30,
+          "difference": 0,
           "captionId": "percussion-21"
         },
         {
@@ -97320,7 +98094,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "G5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97344,6 +98118,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 25.5,
+          "renderedY": 25.5,
+          "difference": 0,
           "captionId": "percussion-22"
         },
         {
@@ -97355,7 +98132,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "G4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97403,6 +98180,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 29,
+          "renderedY": 29,
+          "difference": 0,
           "captionId": "percussion-23"
         },
         {
@@ -97414,7 +98194,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "D4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97438,6 +98218,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 30.5,
+          "renderedY": 30.5,
+          "difference": 0,
           "captionId": "percussion-24"
         },
         {
@@ -97449,7 +98232,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "A4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97497,6 +98280,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 28.5,
+          "renderedY": 28.5,
+          "difference": 0,
           "captionId": "percussion-25"
         },
         {
@@ -97508,7 +98294,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead half",
-          "position": "score position (see score)",
+          "position": "G5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.336,
@@ -97532,6 +98318,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 25.5,
+          "renderedY": 25.5,
+          "difference": 0,
           "captionId": "percussion-26"
         },
         {
@@ -97543,7 +98332,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "B4 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97591,6 +98380,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 28,
+          "renderedY": 28,
+          "difference": 0,
           "captionId": "percussion-27"
         },
         {
@@ -97602,7 +98394,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "D5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97650,6 +98442,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 27,
+          "renderedY": 27,
+          "difference": 0,
           "captionId": "percussion-28"
         },
         {
@@ -97661,7 +98456,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97685,6 +98480,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 25,
+          "renderedY": 25,
+          "difference": 0,
           "captionId": "percussion-29"
         },
         {
@@ -97696,7 +98494,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "E5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -97744,6 +98542,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 26.5,
+          "renderedY": 26.5,
+          "difference": 0,
           "captionId": "percussion-30"
         },
         {
@@ -97755,7 +98556,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97779,6 +98580,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0,
           "captionId": "percussion-31"
         },
         {
@@ -97790,7 +98594,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -97814,6 +98618,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0,
           "captionId": "percussion-32"
         },
         {
@@ -97825,7 +98632,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -97849,6 +98656,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0,
           "captionId": "percussion-33"
         },
         {
@@ -97860,7 +98670,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97884,6 +98694,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0,
           "captionId": "percussion-34"
         },
         {
@@ -97895,7 +98708,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Triangle notehead up black",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.172,
@@ -97919,6 +98732,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0,
           "captionId": "percussion-35"
         },
         {
@@ -97930,7 +98746,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Diamond black notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.98,
@@ -97954,6 +98770,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0,
           "captionId": "percussion-36"
         },
         {
@@ -97965,7 +98784,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "A5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -97989,6 +98808,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 39,
+          "renderedY": 39,
+          "difference": 0,
           "captionId": "percussion-37"
         },
         {
@@ -98000,7 +98822,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "Circle X notehead",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 0.996,
@@ -98024,6 +98846,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0,
           "captionId": "percussion-38"
         },
         {
@@ -98035,7 +98860,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "X notehead black",
-          "position": "score position (see score)",
+          "position": "F5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.16,
@@ -98059,6 +98884,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 40,
+          "renderedY": 40,
+          "difference": 0,
           "captionId": "percussion-39"
         },
         {
@@ -98070,7 +98898,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "B5 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -98118,6 +98946,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38.5,
+          "renderedY": 38.5,
+          "difference": 0,
           "captionId": "percussion-40"
         },
         {
@@ -98129,7 +98960,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "C6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -98177,6 +99008,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 38,
+          "renderedY": 38,
+          "difference": 0,
           "captionId": "percussion-41"
         },
         {
@@ -98188,7 +99022,7 @@
           "pageIndex": 0,
           "rowLabel": "Percussion",
           "internal": "black notehead",
-          "position": "score position (see score)",
+          "position": "D6 (written pitch)",
           "reference": {
             "source": "Bravura.json",
             "advanceWidth": 1.18,
@@ -98236,6 +99070,9 @@
             }
           },
           "zeroInk": false,
+          "expectedY": 37.5,
+          "renderedY": 37.5,
+          "difference": 0,
           "captionId": "percussion-42"
         }
       ],
