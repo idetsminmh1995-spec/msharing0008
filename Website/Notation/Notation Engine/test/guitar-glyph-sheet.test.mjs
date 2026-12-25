@@ -10,3 +10,12 @@ test("the guitar glyph sheet carries every guitar-specific mark for human review
   }
   assert.match(sheet, /^<svg[^>]+viewBox="0 0 \d+ \d+"/);
 });
+
+test("the guitar glyph sheet has a captioned index for every drawn glyph", () => {
+  const captions = [...sheet.matchAll(/<g data-caption="([^"]*)" data-glyph="([^"]*)" data-x="([^"]*)" data-y="([^"]*)" data-scale="([^"]*)" data-internal="([^"]*)" data-position="([^"]*)"/g)];
+  assert.ok(captions.length >= 2, "guitar glyph sheet has no glyph captions");
+  for (const caption of captions) {
+    assert.ok(caption[6].length > 0, `${caption[2]} has no internal name`);
+    assert.match(caption[7], /TAB|score position/);
+  }
+});
