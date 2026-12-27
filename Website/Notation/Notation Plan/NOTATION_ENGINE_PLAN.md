@@ -8,8 +8,8 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 957/957 tests at this update. The current built-engine coverage baseline
-is 94.84% lines, 88.37% branches and 94.66% functions; the performance baseline
+passed 959/959 tests at this update. The current built-engine coverage baseline
+is 94.93% lines, 88.43% branches and 94.82% functions; the performance baseline
 is layout 79-87 ms, render 69-72 ms, playback 5.7-6.0 ms and simple MusicXML
 read 11.8-12.3 ms on the local runner.
 
@@ -193,6 +193,8 @@ engraving, playback, export and host-boundary decisions above are unchanged.
    benchmark suite independently of browser-bundle generation. Existing budgets
    remain intentionally generous; future tightening requires three stable local
    runs and a documented before/after measurement.
+   The serialization, malformed-deserialization and JSON export failure paths
+   now have behavior-level regression tests; the suite covers 959 tests.
 4. **Keep measurements reviewable.** Release documentation records the latest
    baseline and test count, while benchmark assertions continue to use bounded
    budgets rather than machine-specific absolute rankings.

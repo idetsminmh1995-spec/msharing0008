@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PUBLIC_API_VERSION,
+  ScoreSerializationError,
   addFractions,
   fraction,
   fractionEquals,
@@ -104,6 +105,25 @@ test("invalid IDs, pitches, overlaps, and overflow are reported", () => {
   assert.ok(codes.includes("INVALID_PITCH"));
   assert.ok(codes.includes("VOICE_OVERLAP"));
   assert.ok(codes.includes("MEASURE_OVERFLOW"));
+});
+
+test("serialization rejects invalid scores with structured diagnostics", () => {
+  const score = simpleScore();
+  const invalid = { ...score, parts: [] };
+  assert.throws(() => serializeScore(invalid), (error) => {
+    assert.equal(error instanceof ScoreSerializationError, true);
+    assert.ok(error.diagnostics.some((diagnostic) => diagnostic.severity === "error"));
+    return true;
+  });
+});
+
+test("deserialization reports malformed JSON and non-object scores", () => {
+  assert.deepEqual(deserializeScore("{").diagnostics, [{
+    code: "INVALID_JSON", severity: "error", message: "Score text is not valid JSON",
+  }]);
+  assert.deepEqual(deserializeScore("[]").diagnostics, [{
+    code: "INVALID_SCORE", severity: "error", message: "Score must be an object",
+  }]);
 });
 
 test("makeChord keeps reduced-note and TAB fields", () => {

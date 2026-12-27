@@ -238,4 +238,7 @@ test("an invalid score is reported instead of written", () => {
   const midi = exportMidi(invalid);
   assert.equal(midi.bytes, undefined);
   assert.ok(midi.diagnostics.some((diagnostic) => diagnostic.severity === "error"));
+  const json = exportScore(invalid, "json");
+  assert.equal(json.data, undefined);
+  assert.ok(json.diagnostics.some((diagnostic) => diagnostic.severity === "error"));
 });

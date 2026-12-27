@@ -59,6 +59,6 @@ test("Plan and DOC do not carry stale test or corpus counts", async () => {
     for (const stale of ["465/465", "618/618", "452/452", "457/457", "459/459", "461/461", "462/462", "31-file", "26 corpus"]) {
       assert.equal(text.includes(stale), false, `stale count ${stale} should be gone`);
     }
-    assert.match(text, /957\/957/);
+    assert.match(text, /959\/959/);
   }
 });

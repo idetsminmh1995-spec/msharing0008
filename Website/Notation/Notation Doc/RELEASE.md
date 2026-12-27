@@ -45,8 +45,8 @@ real-time performance on every host.
 
 `npm run coverage` uses Node's built-in test coverage instrumentation against
 the built `dist/**/*.js` surface and enforces minimums of 90% lines, 80%
-branches and 90% functions. The 2026-12-27 full-suite baseline is 94.84% lines,
-88.37% branches and 94.66% functions across 957 passing tests. The floors are
+branches and 90% functions. The 2026-12-27 full-suite baseline is 94.93% lines,
+88.43% branches and 94.82% functions across 959 passing tests. The floors are
 guardrails rather than a target for line-only test inflation; new coverage work
 must exercise observable reader, model, engraving, playback or export behavior.
 
