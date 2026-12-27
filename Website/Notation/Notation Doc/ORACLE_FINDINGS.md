@@ -93,6 +93,98 @@ The engine keeps the forward as time, not as an event, so the G4 is one attack
 at its written position. That is why the engine's 740 is the honest count and
 the old 742 is not.
 
+### Wolf piano duration ledger (source `score.xml`, part P2)
+
+The `.mxl` is a zip. The inner `score.xml` declares `<divisions>12</divisions>`
+and `3/4` in every measure of the piano part, so one measure is
+`3 * 12 * 4 / 4 = 36` divisions. The table walks each `<measure>` in order and
+adds every non-chord `<note>`/`<rest>` duration, every `<forward>`, and
+subtracts every `<backup>`. Chord tones share their onset, so they are counted
+in the notehead column but not added to the cursor a second time.
+
+| Bar | Time | Expected divisions | Observed divisions | Noteheads | Chord tones | Rests | Forward | Backup | Tie stops | Tie starts |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3/4 | 36 | 36 | 20 | 5 | 1 | 1 | 2 | 0 | 0 |
+| 2 | 3/4 | 36 | 36 | 20 | 5 | 1 | 1 | 2 | 0 | 0 |
+| 3 | 3/4 | 36 | 36 | 12 | 6 | 1 | 0 | 1 | 0 | 2 |
+| 4 | 3/4 | 36 | 36 | 14 | 7 | 0 | 0 | 1 | 2 | 2 |
+| 5 | 3/4 | 36 | 36 | 4 | 2 | 0 | 0 | 1 | 2 | 0 |
+| 6 | 3/4 | 36 | 36 | 8 | 6 | 6 | 0 | 1 | 0 | 0 |
+| 7 | 3/4 | 36 | 36 | 11 | 3 | 3 | 0 | 1 | 0 | 0 |
+| 8 | 3/4 | 36 | 36 | 11 | 3 | 3 | 0 | 1 | 0 | 0 |
+| 9 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 10 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 11 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 12 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 13 | 3/4 | 36 | 36 | 12 | 0 | 2 | 0 | 2 | 0 | 1 |
+| 14 | 3/4 | 36 | 36 | 8 | 0 | 1 | 0 | 1 | 1 | 0 |
+| 15 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 16 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 17 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 18 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 19 | 3/4 | 36 | 36 | 12 | 0 | 2 | 0 | 2 | 0 | 1 |
+| 20 | 3/4 | 36 | 36 | 8 | 0 | 1 | 0 | 1 | 1 | 0 |
+| 21 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 22 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 23 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 0 | 1 |
+| 24 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 1 | 1 |
+| 25 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 1 | 0 |
+| 26 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 27 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 28 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 29 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 0 | 1 |
+| 30 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 1 | 0 |
+| 31 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 32 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 33 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 34 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 35 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 0 | 1 |
+| 36 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 1 | 1 |
+| 37 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 1 | 0 |
+| 38 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 39 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 40 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 41 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 0 | 1 |
+| 42 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 1 | 1 |
+| 43 | 3/4 | 36 | 36 | 12 | 0 | 0 | 0 | 1 | 1 | 0 |
+| 44 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 45 | 3/4 | 36 | 36 | 11 | 3 | 3 | 0 | 1 | 0 | 0 |
+| 46 | 3/4 | 36 | 36 | 11 | 3 | 3 | 0 | 1 | 0 | 0 |
+| 47 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 48 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 49 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 50 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 51 | 3/4 | 36 | 36 | 12 | 0 | 2 | 0 | 2 | 0 | 1 |
+| 52 | 3/4 | 36 | 36 | 8 | 0 | 1 | 0 | 1 | 1 | 0 |
+| 53 | 3/4 | 36 | 36 | 10 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 54 | 3/4 | 36 | 36 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 55 | 3/4 | 36 | 36 | 13 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 56 | 3/4 | 36 | 36 | 11 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 57 | 3/4 | 36 | 36 | 12 | 0 | 2 | 0 | 2 | 0 | 1 |
+| 58 | 3/4 | 36 | 36 | 8 | 0 | 1 | 0 | 1 | 1 | 0 |
+| 59 | 3/4 | 36 | 36 | 12 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 60 | 3/4 | 36 | 36 | 23 | 7 | 0 | 0 | 1 | 0 | 0 |
+| 61 | 3/4 | 36 | 36 | 16 | 1 | 0 | 0 | 1 | 0 | 0 |
+| 62 | 3/4 | 36 | 36 | 27 | 5 | 2 | 0 | 2 | 0 | 0 |
+| 63 | 3/4 | 36 | 36 | 11 | 5 | 3 | 0 | 1 | 0 | 0 |
+| 64 | 3/4 | 36 | 36 | 13 | 7 | 3 | 0 | 1 | 0 | 0 |
+| 65 | 3/4 | 36 | 36 | 4 | 1 | 0 | 0 | 2 | 0 | 4 |
+| 66 | 3/4 | 36 | 36 | 6 | 3 | 3 | 0 | 2 | 4 | 4 |
+| 67 | 3/4 | 36 | 36 | 6 | 3 | 3 | 0 | 2 | 4 | 0 |
+| **Total** | **3/4** | **2412** | **2412** | **762** | **75** | **56** | **2** | **77** | **23** | **23** |
+
+Every one of the 67 measures matches its time signature exactly: the observed
+sum is 2412 divisions and the expected sum is 2412 divisions. No measure is
+short or long, so the attack difference cannot come from a missing or extra
+duration.
+
+The attack arithmetic is the same source data: **762** pitched noteheads
+(687 non-chord plus 75 chord tones) minus **23** tie stops is **739**
+non-tie-stop attacks. The engine keeps one orphan tie stop,
+`P2-s2-m66-v5-e2`, and diagnoses it, giving **740**. The old scratch count of
+**742** counted three tie continuations instead of one; that is the two-note
+difference, not a source duration error.
+
 ## Visual comparison
 
 The visual half was run on 2026-12-06 with a scratch alphaTab renderer that
