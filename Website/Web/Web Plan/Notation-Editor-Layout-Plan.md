@@ -433,3 +433,87 @@ be replaced only after the owner supplies the Side Bar contents.
 - Writer workspace parity test passed **23/23**.
 - `node --check` passed for the new Side Bar module and contract test, plus the
   existing `notation-editor.js`.
+
+## 14. Owner requirement — MuseScore-like notation palettes
+
+The Side Bar contents will follow the provided MuseScore-like palette pattern.
+This is a product requirement for the `notation-editor` page only; it is not a
+request to add the same panel to `notation-lab` or to the shared Writer
+workspace. The palette controls must behave as real notation tools, not as
+decorative buttons.
+
+### 14.1 Initial palette groups from the reference image
+
+The Side Bar is expected to provide the following top-level areas and groups,
+with the exact labels/icons and final ordering to be confirmed during the
+content step:
+
+- top tabs/areas: **Instruments**, **Properties**, **Palettes**;
+- palette actions: **Add Palettes** and palette search;
+- notation groups: **Clefs**, **Key signatures**, **Time signatures**;
+- musical/performance groups: **Tempo**, **Pitch**, **Accidentals**, **Dynamics**;
+- expression/authoring groups: **Articulations**, **Text**, **Keyboard**;
+- navigation/performance group: **Repeats & jumps**;
+- expandable groups and palette tiles, including a **More** affordance where a
+  group has additional items.
+
+This list captures the reference image’s information architecture only. It does
+not invent the final item inventory inside each group. The owner will provide
+the exact contents, symbols, labels, grouping, and behavior before those
+controls are implemented.
+
+### 14.2 Required command boundary for every palette item
+
+Every palette item must work through the canonical notation path:
+
+```text
+Palette item selection
+        ↓
+Editor/Writer interaction intent + selected target IDs
+        ↓
+typed ScoreCommand or atomic transaction
+        ↓
+Canonical Notation Engine applyCommand/applyTransaction
+        ↓
+{ applied, score, diagnostics }
+        ↓
+WriterHistory → draft persistence → canonical render/playback/export
+```
+
+The Side Bar must not directly mutate `ScoreDocument`, write legacy event
+fields, calculate independent timing, or create a second notation model. For
+example, a Time signature tile must produce a typed Notation Engine command;
+an Articulation tile must produce a typed event update; a Clef or Key signature
+tile must update the selected structural target through the Engine contract.
+Rejected or unsupported palette actions must preserve the previous score and
+surface diagnostics rather than silently losing the action.
+
+### 14.3 MuseScore-like interaction expectations
+
+The eventual palette implementation should support the MuseScore-style
+interaction model where applicable: open/close or expand/collapse groups,
+search/filter palette items, select a palette item, apply it to the selected
+score target or insertion cursor, provide a clear unavailable-target state, and
+show the resulting notation through the canonical Engine render. Mutating
+actions must have explicit WriterHistory labels and predictable Undo/Redo.
+
+The Side Bar itself owns palette navigation and UI state. Writer owns selection,
+cursor context and history orchestration. Notation Engine owns the musical
+meaning, validation, exact timing, stable IDs, diagnostics and resulting
+canonical score. Sound and Video may later consume the updated canonical score;
+they are not called by palette UI to perform independent notation edits.
+
+### 14.4 New implementation gates — all NOT STARTED
+
+1. **NOT STARTED — Palette inventory capture.** Owner supplies the exact items,
+   labels, icons, grouping, search behavior, target rules and expected result for
+   each group. Do not implement from the reference image beyond its structure.
+2. **NOT STARTED — Palette command mapping.** For every approved item, document
+   the corresponding canonical command/transaction, target IDs, diagnostics and
+   WriterHistory label. Add a test that fails before each mapping is implemented.
+3. **NOT STARTED — Palette UI behavior.** Implement only approved tabs, groups,
+   tiles, search and More behavior inside the existing Editor-only shell.
+4. **NOT STARTED — Palette integration and regression.** Verify canonical score
+   changes, render output, diagnostics, persistence, Undo/Redo, keyboard/focus,
+   phone drawer behavior, RTL/Burmese labels, Writer parity and no Side Bar on
+   `notation-lab`.
