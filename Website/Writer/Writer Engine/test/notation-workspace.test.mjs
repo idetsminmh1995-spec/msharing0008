@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createNotationWorkspaceMarkup } from "../notation-workspace.js";
 import { toCanonicalScore, toWriterDocument, transposeWriterDocument } from "../score-adapter.js";
-import * as legacyEngine from "../../../Web/Web/notation-engine.js";
 import * as notationEngine from "../../../Notation/Notation Engine/dist/index.js";
 
 const writerRoot = new URL("../", import.meta.url);
@@ -198,15 +197,19 @@ test("Editor Open renders through the standalone Engine renderScore and source m
 });
 
 test("legacy Writer documents convert to canonical scores and render with source IDs", async () => {
-  let score = legacyEngine.createScore({ id: "adapter-score", title: "Adapter", partName: "Piano", meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" } });
-  let history = legacyEngine.createHistory(score);
+  const score = notationEngine.createScore({ id: "adapter-score", title: "Adapter", partName: "Piano", meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" } });
   const measure = score.parts[0].staves[0].measures[0];
-  const inserted = legacyEngine.applyHistoryCommand(history, {
+  const inserted = notationEngine.applyCommand(score, {
     type: "insert-event", partId: score.parts[0].id, staffId: score.parts[0].staves[0].id, measureId: measure.id, voiceId: measure.voices[0].id,
-    event: { kind: "note", id: "source-note", onsetPosition: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 } },
+    event: notationEngine.makeNote({
+      id: "source-note",
+      position: notationEngine.fraction(0, 1),
+      writtenDuration: notationEngine.makeWrittenDuration(4),
+      pitch: notationEngine.makePitch("C", 0, 4),
+    }),
   });
   assert.equal(inserted.applied, true);
-  const canonical = toCanonicalScore(inserted.history.present, notationEngine);
+  const canonical = inserted.score;
   const font = await readFile(new URL("../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url));
   const glyphs = notationEngine.createGlyphLibrary(font);
   const rendered = notationEngine.renderScore(canonical, { glyphs });
