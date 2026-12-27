@@ -73,3 +73,25 @@ html[dir="rtl"] .notation-sidebar__header { padding-inline: 8px 12px; }
   html[dir="rtl"] .notation-sidebar { box-shadow: -8px 0 24px rgb(32 42 39 / 22%); }
   html[dir="rtl"] .notation-sidebar[data-state="collapsed"] { transform: translateX(105%); }
 }
+
+.notation-editor-bottom-tools { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 10px; }
+.notation-editor-bottom-tools button { min-height: 27px; padding: 3px 9px; border: 1px solid var(--header-border); border-radius: 5px; color: var(--ink); background: var(--surface); font: inherit; font-size: 11px; cursor: pointer; }
+.notation-editor-bottom-tools button:hover { background: var(--surface-muted); }
+.notation-editor-bottom-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notation-editor-play-time { min-width: 78px; margin-inline: 8px; color: var(--muted-ink); font-variant-numeric: tabular-nums; font-size: 11px; text-align: center; }
+.notation-editor-mixer { width: min(420px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--header-border); border-radius: 9px; color: var(--ink); background: var(--surface); box-shadow: 0 16px 50px rgb(0 0 0 / 22%); }
+.notation-editor-mixer::backdrop { background: rgb(0 0 0 / 35%); }
+.notation-editor-mixer form { padding: 16px; }
+.notation-editor-mixer__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notation-editor-mixer h2 { margin: 0 0 12px; font-size: 16px; }
+.notation-editor-mixer__close { border: 0; color: var(--ink); background: transparent; font-size: 22px; cursor: pointer; }
+.notation-editor-mixer__parts { display: grid; gap: 8px; }
+.notation-editor-mixer__part { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; border: 1px solid var(--header-border); border-radius: 6px; font-size: 12px; }
+.notation-editor-mixer__actions { display: inline-flex; gap: 5px; }
+.notation-editor-mixer__actions button { padding: 4px 7px; border: 1px solid var(--header-border); border-radius: 4px; color: var(--ink); background: var(--surface); font: inherit; font-size: 11px; cursor: pointer; }
+.notation-editor-mixer__empty { margin: 0; color: var(--muted-ink); font-size: 12px; }
+@media (max-width: 680px) {
+  .notation-editor-bottom-tools { margin-inline-start: 4px; }
+  .notation-editor-bottom-tools button { padding-inline: 6px; }
+  .notation-editor-play-time { min-width: 66px; margin-inline: 3px; }
+}

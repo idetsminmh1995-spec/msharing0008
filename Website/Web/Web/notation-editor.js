@@ -530,6 +530,8 @@ function renderNotation() {
 
 function updateWorkspace() {
   selectedLocations();
+  const playbackPosition = Math.max(0, Number(soundEngine?.positionSeconds ?? 0));
+  const playbackDuration = Math.max(0, ...playbackEvents.map((item) => Number(item.timeSeconds) || 0));
   editor.setState({
     editorMode,
     chordMode,
@@ -553,9 +555,26 @@ function updateWorkspace() {
     redoLabel: history?.redoLabel ?? "",
   });
   editor.setNotation(renderNotation());
+  window.dispatchEvent(new CustomEvent("notation-editor-state", {
+    detail: {
+      positionLabel: formatPlaybackTime(playbackPosition),
+      durationLabel: formatPlaybackTime(playbackDuration),
+      mixerParts: (documentModel?.parts ?? []).map((part) => ({
+        id: part.id,
+        name: part.name || part.id || "Part",
+        muted: soundEngine?.isMuted?.(part.id) === true,
+        soloed: soundEngine?.isSoloed?.(part.id) === true,
+      })),
+    },
+  }));
   if (isPlaying || isPaused) setPlaybackCursorAtTime(soundEngine?.positionSeconds ?? 0);
   else if (selectedSourceId !== null) setEditCursor(selectedSourceId);
   else setPlaybackCursor(null);
+}
+
+function formatPlaybackTime(seconds) {
+  const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
 }
 
 function persistDraft() {
@@ -566,6 +585,54 @@ function persistDraft() {
     status = "Score is open, but this browser could not save the local draft (storage may be full or blocked).";
   }
 }
+
+window.addEventListener("notation-editor-save", () => {
+  persistDraft();
+  status = "Score saved to this browser's local draft.";
+  updateWorkspace();
+});
+
+window.addEventListener("notation-editor-export", () => {
+  document.querySelector('[data-editor-control="export"]')?.click();
+});
+
+window.addEventListener("notation-editor-mixer-change", (event) => {
+  const { kind, partId, value } = event.detail ?? {};
+  if (!soundEngine || !partId) return;
+  if (kind === "mute" && typeof soundEngine.setMuted === "function") soundEngine.setMuted(partId, value === true);
+  if (kind === "solo" && typeof soundEngine.setSoloed === "function") soundEngine.setSoloed(partId, value === true);
+  updateWorkspace();
+});
+
+function moveSelectedEvent(direction) {
+  const target = selectedEditorTarget();
+  const events = target?.voice.events ?? [];
+  if (!target || events.length === 0) {
+    status = "Select or add a note before moving the selection.";
+    updateWorkspace();
+    return;
+  }
+  const currentIndex = selectedSourceId === null ? (direction > 0 ? -1 : events.length) : events.findIndex((event) => event.id === selectedSourceId);
+  const nextIndex = Math.min(events.length - 1, Math.max(0, currentIndex + direction));
+  const next = events[nextIndex];
+  selectedSourceId = next.id;
+  selectedMeasureId = target.measure.id;
+  selectedVoiceId = target.voice.id;
+  selectedVoiceNumber = target.voice.number;
+  status = `Selected ${next.kind === "rest" ? "rest" : "note"} ${nextIndex + 1} of ${events.length}.`;
+  updateWorkspace();
+}
+
+window.addEventListener("notation-editor-selection", (event) => {
+  const action = event.detail?.action;
+  if (action === "mode") {
+    editorMode = "select";
+    chordMode = false;
+    status = "Select mode is active; use the arrows to move between notes.";
+    updateWorkspace();
+  } else if (action === "previous") moveSelectedEvent(-1);
+  else if (action === "next") moveSelectedEvent(1);
+});
 
 let historyDiagnostics = [];
 
@@ -1367,6 +1434,8 @@ function startCursorLoop() {
   const tick = () => {
     if (!isPlaying || !soundEngine) return;
     const position = soundEngine.positionSeconds;
+    const timeNode = document.querySelector("[data-editor-play-time]");
+    if (timeNode) timeNode.textContent = `${formatPlaybackTime(position)} / ${formatPlaybackTime(Math.max(0, ...playbackEvents.map((item) => Number(item.timeSeconds) || 0)))}`;
     if (!isPlaying) return;
     while (cursorIndex + 1 < cursorEvents.length && cursorEvents[cursorIndex + 1].timeSeconds <= position) cursorIndex += 1;
     setPlaybackCursorAtTime(position, cursorEvents[cursorIndex]);

@@ -517,3 +517,39 @@ they are not called by palette UI to perform independent notation edits.
    changes, render output, diagnostics, persistence, Undo/Redo, keyboard/focus,
    phone drawer behavior, RTL/Burmese labels, Writer parity and no Side Bar on
    `notation-lab`.
+
+
+## 14. Bottom Bar implementation slice (2026-12-28)
+
+The owner-approved Bottom Bar requirements are now recorded as an Editor-only enhancement: keep the shared Play/Pause/Stop transport, add elapsed/total playback time, Save, Export, Mixer, and MuseScore-like selection controls while preserving the existing score geometry. The shared `writer-notation-workspace.js/.css` files were not changed; `notation-editor-bottom-bar.js` injects the Editor-only controls after the shared workspace has mounted.
+
+Implemented controls:
+
+| Control | Behavior and boundary | Evidence |
+|---|---|---|
+| Play / Pause / Stop | Existing shared transport remains the source of transport events. Editor still calls the Sound Engine through `handleTransport()`, `playScore()`, `stopPlayback()`, and pause/resume paths. | `writer-notation-workspace.js:115-130`; `notation-editor.js:1294-1550` |
+| Playback time | Shows `positionSeconds / max(playbackEvents.timeSeconds)` as `m:ss / m:ss`; the cursor animation updates elapsed time on each animation frame. | `notation-editor.js:531-575`, `:1380-1388`; `notation-editor-bottom-bar.js:18-25` |
+| Save | Calls the existing `persistDraft()` local-draft path and updates the Editor status; it does not create a second persistence format. | `notation-editor.js:581-595`; `notation-editor-bottom-bar.js:48` |
+| Export | Opens the existing shared Export dialog, preserving the existing MusicXML/MIDI/PDF/PNG handlers and Engine export/render paths. | `notation-editor.js:596-598`, `:668-809` |
+| Mixer | Opens an Editor-only native dialog. Part mute/solo actions call existing Sound Engine `setMuted()` / `setSoloed()` APIs; no new mixer model or unsupported volume contract was invented. | `sound-engine.js:23706-23763`; `notation-editor.js:600-609`; `notation-editor-bottom-bar.js:27-72` |
+| Select / Previous / Next | Select switches to Editor select mode. Previous/Next moves `selectedSourceId` within the selected voice and uses the existing `updateWorkspace()`/cursor rendering path. It is intentionally limited to single-voice adjacent-event navigation until the owner supplies range/Ctrl-click/Shift-click behavior. | `notation-editor.js:611-650`; `notation-editor-bottom-bar.js:13-20` |
+
+### MuseScore study adapted, not copied
+
+The implementation was guided by the official MuseScore Handbook pages:
+
+- https://handbook.musescore.org/basics/editing-notes-and-rests
+- https://handbook.musescore.org/basics/entering-notes-and-rests
+- https://handbook.musescore.org/basics/selecting-elements.md
+
+The adapted baseline is: explicit Select versus Note Entry mode, adjacent selection navigation, duration/pitch/rest entry already present in the Header, and edits routed through the current Editor command/history boundary. The final palette inventory and advanced selection semantics (range selection, Ctrl-click, Shift-click, multi-voice selection, delete-to-rest, replacement/overwrite, ties and palette-specific transactions) remain owner-approved follow-up work; no final palette item labels were invented.
+
+### Verification added
+
+`Website/Web/test-notation-bottom-bar-browser.mjs` is the failing-before-fix contract for this slice. It asserts Editor-only Select/Previous/Next, Save, Export, Mixer, Play, Stop, and initial time display; it verifies Save writes the existing local draft and Mixer opens a native dialog. The existing Side Bar browser contract and Writer parity suite remain required regression gates.
+
+### Remaining gates
+
+1. **NOT STARTED — palette inventory.** Wait for the owner’s exact item list, labels/icons, grouping, and state expectations for Instruments, Properties, Palettes, Add Palettes/search, Clefs, Key signatures, Time signatures, Tempo, Pitch, Accidentals, Dynamics, Articulations, Text, Keyboard, and Repeats & jumps.
+2. **NOT STARTED — full MuseScore selection semantics.** Extend selection only after the owner approves range/multi-select and mutation behavior; each mutation must use typed command/transaction → canonical apply path → diagnostics → WriterHistory → persistence/render/playback/export.
+3. **IMPLEMENTED — Bottom Bar foundation.** Keep shared Writer workspace parity unchanged and verify with the dedicated browser contract, Side Bar browser contract, Writer 23/23 parity suite, `node --check`, and `git diff --check`.
