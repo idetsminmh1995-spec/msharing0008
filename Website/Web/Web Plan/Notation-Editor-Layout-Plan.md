@@ -203,22 +203,25 @@ The owner has not specified the Side Bar contents. The following are requirement
 20. Is implementation allowed to add an Editor-only stylesheet/file, or must all layout changes stay inside the currently scoped files?
 21. Does the owner want a separate named implementation step for shell attachment, Side Bar structure, controls, responsive behavior, accessibility, and regression verification?
 
-## 10. Independently verifiable implementation steps — all NOT STARTED
+## 10. Independently verifiable implementation steps
 
-No step below is authorized. Each requires the owner’s exact **“ready”** reply for its named step before implementation begins.
+The owner authorized the simple Editor-only Side Bar shell. The shell is
+implemented and verified; its contents remain owner-empty. Any later content or
+behavior change still requires the owner’s exact **“ready”** reply for its named
+step before implementation begins.
 
 1. **NOT STARTED — Owner contract capture.** Record approved Header, Bottom Bar, Side Bar inventory, attachment, responsive, accessibility, RTL, and Burmese decisions. Verify every owner question in §9 has an answer.
-2. **NOT STARTED — Editor-only shell attachment.** Add only the approved Editor-side structural attachment without changing the score surface markup/geometry or Writer mirror. Verify with DOM snapshot/static assertions and the Writer byte-parity test.
+2. **IMPLEMENTED — Editor-only shell attachment.** Added the empty shell only to `notation-editor.html`, with Editor-only `notation-editor-sidebar.js` and `notation-editor-sidebar.css`. It is not mounted on `notation-lab`, does not change the shared workspace source/mirror, and does not resize or reparent the score surface. Verified with `test-notation-sidebar-browser.mjs` and the Writer byte-parity test.
 3. **NOT STARTED — Side Bar structure and owner-approved controls.** Implement only the supplied inventory and labels. Verify control IDs, accessible names, focus order, open/close state, and no invented controls with a dedicated static/browser assertion.
-4. **NOT STARTED — Desktop layout.** Implement the approved side/width/overlay-or-reflow behavior. Verify score page width/position, fixed workspace Header, Bottom Bar clearance, and a desktop screenshot or measured DOM geometry.
-5. **NOT STARTED — Phone layout.** Implement the approved narrow behavior. Verify at the agreed phone viewport that the Side Bar and score remain reachable without unintended page overflow, and that Header/Bottom Bar controls remain accessible.
-6. **NOT STARTED — Keyboard/focus/ARIA.** Implement the approved keyboard and ARIA contract. Verify keyboard-only open, navigation, Escape/close, focus return, `aria-expanded`/`aria-controls` or dialog semantics, and visible focus styling.
-7. **NOT STARTED — RTL/Burmese.** Implement only the approved localization/direction contract. Verify `dir="rtl"`, mirrored placement/order where approved, Burmese wrapping/line height, accessible names, and no clipped labels.
+4. **IMPLEMENTED — Empty-shell desktop/phone geometry.** The shell is a fixed overlay below the workspace Header and above the Bottom Bar; desktop uses an expanded panel/collapsed rail, phone uses a drawer/backdrop, and the score page geometry remains unchanged. Owner-approved contents and final layout policy remain open.
+5. **IMPLEMENTED — Empty-shell keyboard/focus/ARIA.** The shell has an `aside` landmark, title, `aria-controls`, `aria-expanded`, Escape handling, focus return, and backdrop close. This is only the shell contract; future controls still need owner requirements.
+6. **IMPLEMENTED — Empty-shell RTL baseline.** The shell mirrors to the right in `dir="rtl"`. Burmese labels, translations and final localization policy remain owner-empty.
+7. **NOT STARTED — Side Bar structure and owner-approved controls.** Implement only the supplied inventory and labels. Verify control IDs, accessible names, focus order, open/close state, and no invented controls with a dedicated static/browser assertion.
 8. **NOT STARTED — State/history/API integration.** Connect only approved controls through existing Editor state, Engine APIs, Writer adapter, and WriterHistory boundaries. Verify document mutations, diagnostics, persistence, and Undo/Redo semantics against named controls.
 9. **NOT STARTED — Regression verification.** Run the relevant Web browser tests, Writer workspace parity/contract tests, Notation Engine verification after an empty `dist`, static syntax checks, and desktop/phone/RTL/Burmese visual checks. Confirm only approved files changed.
 10. **NOT STARTED — Documentation and release audit.** Update the approved documentation with changed files, evidence, remaining limits, and the owner-approved scope. Verify `git diff --check`, `git status --short`, and no Engine source/public bundle/Writer behavior changes.
 
-## 11. Read-only audit report for this step
+## 11. Audit and implementation report
 
 ### Files read
 
@@ -240,13 +243,20 @@ No step below is authorized. Each requires the owner’s exact **“ready”** r
 - `Website/Web/Web Plan/plan.md`
 - `Website/Web/Web Doc/DOC.md`
 
-### Files created
+### Files created or changed
 
-- `Website/Web/Web Plan/Notation-Editor-Layout-Plan.md` — this audit/plan document only.
+- `Website/Web/Web Plan/Notation-Editor-Layout-Plan.md` — audit, implementation plan and shell evidence.
+- `Website/Web/Web/notation-editor-sidebar.js` — Editor-only empty-shell behavior.
+- `Website/Web/Web/notation-editor-sidebar.css` — Editor-only shell geometry and responsive styles.
+- `Website/Web/Web/notation-editor.html` — Editor-only Side Bar markup and asset references.
+- `Website/Web/test-notation-sidebar-browser.mjs` — failing-before-fix browser contract and regression coverage.
 
-### Nothing else changed
+### Scope boundary
 
-This step must not change implementation code, Writer behavior, Notation Engine source, the public Engine bundle, or unrelated documentation. Final verification must confirm that this file is the only changed path.
+This step changes only the Editor page, its Editor-only shell assets, the new
+browser contract test and this Plan. It does not change `notation-lab`, the
+shared Writer workspace source/mirror, Writer behavior, Notation Engine source,
+or the public Engine bundle.
 
 ## 12. Verification record
 
@@ -256,7 +266,7 @@ The checks were run after creating this plan and did not modify implementation s
 - **Focused Writer regression:** `node --test test/notation-workspace.test.mjs` passed **23/23**, including JS/CSS byte parity, the 36-control Header contract, fixed Bottom Bar contract, Engine render contract, local handoff, history, transpose, and transport checks.
 - **Notation Engine:** after `rm -rf Website/Notation/Notation Engine/dist`, `npm run verify` passed **961/961**, 0 failed. The verification script itself performs clean/typecheck/build/dist checks/test execution as defined in `Website/Notation/Notation Engine/package.json:20-27`.
 - **Before/after change count:** implementation/test files changed by this step: **0 before, 0 after**; test definitions and test totals were unchanged. The only new path is this plan document.
-- **Final status:** `git status --short` reports only `?? Website/Web/Web Plan/Notation-Editor-Layout-Plan.md`; `git diff --name-only` is empty because the only change is a new untracked plan. No code, Writer behavior, Engine source, or public Engine bundle changed.
+- **Final status at audit time:** the earlier audit-only status is retained as historical evidence; the current shell implementation status is recorded in §13.9.
 
 ## 13. Study update — Notation Lab → Notation Editor live flow (2026-12-27)
 
@@ -264,8 +274,8 @@ The checks were run after creating this plan and did not modify implementation s
 `https://msharing0008.idetsminmh1995.workers.dev/notation-lab` (Writer Engine
 entry) to
 `https://msharing0008.idetsminmh1995.workers.dev/notation-editor` before adding
-the Side Bar. This section is still **study only**; the Side Bar steps in §10
-remain **NOT STARTED**.
+the Side Bar. The study is complete and the simple empty shell is now
+implemented; the contents remain owner-empty.
 
 ### 13.1 Deployment and route resolution
 
@@ -403,3 +413,23 @@ step after the Side Bar shell exists.
 2. Left or right? Collapsible, always visible, or overlay?
 3. Should sound-while-writing start together with the Side Bar (13.7 step 4) or
    before it?
+
+### 13.9 Completed simple shell evidence
+
+The first implementation is intentionally simple: an empty, Editor-only Side
+Bar shell exists only on `notation-editor.html`. It is not added to
+`notation-lab.html`, not added to `writer-notation-workspace.js/.css`, and has
+no owner-provided tools or document actions yet. The shell currently provides
+only its landmark/title, collapse/expand control, desktop rail state, phone
+drawer/backdrop state, RTL baseline and placeholder text. The placeholder must
+be replaced only after the owner supplies the Side Bar contents.
+
+- Pre-implementation browser contract failed at the missing-shell assertion:
+  **“the Editor must render an Editor-only side bar.”**
+- Post-implementation `test-notation-sidebar-browser.mjs` passed the
+  Editor-only route guard, desktop geometry, collapse persistence, phone
+  drawer/backdrop, Escape/focus return, RTL placement, unchanged A4 page
+  geometry and no-console-exception checks.
+- Writer workspace parity test passed **23/23**.
+- `node --check` passed for the new Side Bar module and contract test, plus the
+  existing `notation-editor.js`.
