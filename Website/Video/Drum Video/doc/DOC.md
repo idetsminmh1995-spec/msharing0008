@@ -70,6 +70,13 @@ The public `r2.dev` URL serves individual objects but does not list folders.
 Common hand names (`38L`, `38R`, `42L`, `42R`) were not found in the current
 bucket, so a complete inventory needs the R2 API or the full file list.
 
+**Planned asset migration:** the current per-highlight PNG files remain the
+fallback. The owner plans one `highlights.svg` per ratio with hidden named
+`hl-<key><L|R>` groups, shared `<use>` path data, Worker-only delivery and a
+versioned `image/svg+xml` manifest entry. This is planned, not done; acceptance
+requires a two-drum pixel diff against the owner's PNG, exact file-size and
+per-frame render-time measurements.
+
 ### Verification
 
 - `npm run release:check` in the Notation Engine: pass

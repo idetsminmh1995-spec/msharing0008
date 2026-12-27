@@ -9,7 +9,6 @@ import {
 
 const bravura = JSON.parse(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.json", import.meta.url)), "utf8"));
 const EPSILON = 1e-6;
-const DIGIT_HEIGHT = 2;
 const DIGIT_HEIGHT_TOLERANCE = 0.05;
 const MIN_GAP = 0.15;
 
@@ -37,9 +36,10 @@ for (const lines of [4, 5, 6, 7]) {
       const times = layout.symbols.filter((symbol) => symbol.kind === "time");
       assert.ok(times.length >= 2, `only ${times.length} time glyphs`);
       const boxes = times.map(visualBox);
+      const expectedDigitHeight = (staff.lines - 1) * staff.lineSpacing / 2 - MIN_GAP * staff.lineSpacing / 2;
       for (const box of boxes) {
         const height = box.bottom - box.top;
-        assert.ok(Math.abs(height - DIGIT_HEIGHT) <= DIGIT_HEIGHT_TOLERANCE, `digit height ${height} is not ${DIGIT_HEIGHT} ± ${DIGIT_HEIGHT_TOLERANCE}`);
+        assert.ok(Math.abs(height - expectedDigitHeight) <= DIGIT_HEIGHT_TOLERANCE, `digit height ${height} is not ${expectedDigitHeight} ± ${DIGIT_HEIGHT_TOLERANCE}`);
       }
       const rows = [...new Set(boxes.map((box) => Math.round((box.top + box.bottom) / 2 * 1e6) / 1e6))].sort((a, b) => a - b);
       assert.ok(rows.length >= 2, "time signature has no separate numerator/denominator rows");
@@ -51,6 +51,12 @@ for (const lines of [4, 5, 6, 7]) {
       const pairTop = Math.min(...boxes.map((box) => box.top));
       const pairBottom = Math.max(...boxes.map((box) => box.bottom));
       assert.ok(Math.abs((pairTop + pairBottom) / 2 - center) <= EPSILON, `time pair is not centred on the staff (${(pairTop + pairBottom) / 2} vs ${center})`);
+      if ([4, 5, 6].includes(lines)) {
+        const staffTop = staff.y;
+        const staffBottom = staff.y + (staff.lines - 1) * staff.lineSpacing;
+        assert.ok(Math.abs(pairTop - staffTop) <= DIGIT_HEIGHT_TOLERANCE, `top digit does not start at the TAB top line (${pairTop} vs ${staffTop})`);
+        assert.ok(Math.abs(pairBottom - staffBottom) <= DIGIT_HEIGHT_TOLERANCE, `bottom digit does not end at the TAB bottom line (${pairBottom} vs ${staffBottom})`);
+      }
     });
   }
 }

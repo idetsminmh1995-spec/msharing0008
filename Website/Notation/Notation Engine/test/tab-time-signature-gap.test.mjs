@@ -50,20 +50,21 @@ function rows(layout) {
 
 for (const lines of [4, 5, 6, 7]) {
   for (const [beats, beatUnit] of [[4, 4], [12, 8], [3, 4]]) {
-    test(`${beats}/${beatUnit} on ${lines}-string TAB has two-space digits and a clear row gap`, () => {
+    test(`${beats}/${beatUnit} on ${lines}-string TAB has bounded digits and a clear row gap`, () => {
       const layout = layoutScore(score(lines, beats, beatUnit));
       const grouped = rows(layout);
       assert.equal(grouped.length, 2);
+      const staff = layout.staves[0];
+      const expectedHeight = (staff.height - 0.15 * staff.lineSpacing) / 2;
       for (const row of grouped) {
         for (const box of row.boxes) {
-          assert.ok(Math.abs(box.height - 2) <= 0.05, `${box.glyphName} height ${box.height} is not 2 ± 0.05`);
+          assert.ok(Math.abs(box.height - expectedHeight) <= 0.05, `${box.glyphName} height ${box.height} is not ${expectedHeight} ± 0.05`);
           assert.ok(Math.abs(box.top - row.boxes[0].top) <= 0.01, `${box.glyphName} row top is not shared`);
           assert.ok(Math.abs(box.bottom - row.boxes[0].bottom) <= 0.01, `${box.glyphName} row bottom is not shared`);
         }
       }
       const gap = grouped[1].boxes[0].top - grouped[0].boxes[0].bottom;
-      assert.ok(gap > 0.15, `row gap ${gap} is not a clear gap above 0.15`);
-      const staff = layout.staves[0];
+      assert.ok(gap >= 0.15 - 1e-6, `row gap ${gap} is not a clear gap above 0.15`);
       const staffCenter = staff.y + staff.height / 2;
       const pairCenter = (grouped[0].center + grouped[1].center) / 2;
       assert.ok(Math.abs(pairCenter - staffCenter) <= 0.05, `pair centre ${pairCenter} is not staff centre ${staffCenter}`);

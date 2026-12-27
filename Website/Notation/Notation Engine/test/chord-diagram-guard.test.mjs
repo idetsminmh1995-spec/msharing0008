@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { layoutScore, readMusicFile } from "../dist/index.js";
+import { createGlyphLibrary, layoutScore, readMusicFile, renderSvg } from "../dist/index.js";
 import {
   CHORD_FRAME_SPACING, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT,
   chordFrameHeight, chordFrameTop, chordFrameWidth, chordSymbolTextWidth,
 } from "../dist/chord-frame.js";
 import { corpusFiles } from "./corpus-metrics.mjs";
+import { guitarChordDiagramScore } from "./fixtures/guitar-review-scores.mjs";
 
 const root = fileURLToPath(new URL("./corpus", import.meta.url));
+const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
 const NAME_SIZE = 1.5;
 
 function box(left, right, top, bottom) {
@@ -109,4 +111,36 @@ test("every corpus chord diagram shares a grid top and keeps name, marker, base-
     assert.ok(read.score, `${entry.key} produced no score`);
     check(entry.key, layoutScore(read.score));
   }
+});
+
+test("muted chord strings expose one layout marker and one SVG marker", () => {
+  const score = guitarChordDiagramScore();
+  const layout = layoutScore(score);
+  const svg = renderSvg(score, { glyphs });
+  for (const [value, expected] of [["D", 1], ["Bm", 1], ["C", 0], ["G", 0], ["F", 0]]) {
+    const chord = layout.chordSymbols.find((candidate) => candidate.value === value);
+    assert.ok(chord?.frame !== undefined, `${value} has no frame`);
+    const layoutCount = layout.symbols.filter((symbol) => symbol.kind === "chordMarker" && symbol.chordMarker === "muted" && symbol.sourceId === chord.sourceId).length;
+    assert.equal(layoutCount, expected, `${value} layout muted-marker count`);
+    const frameMatch = svg.match(new RegExp(`<g class="chord-frame"[^>]*data-source-id="${chord.sourceId}"[^>]*>([\\s\\S]*?)</g>`));
+    assert.ok(frameMatch, `${value} SVG frame is missing`);
+    assert.equal((frameMatch[1].match(/class="chord-muted"/g) ?? []).length, expected, `${value} SVG muted-marker count`);
+  }
+});
+
+test("F barre spans the first and last string centres with a butt cap", () => {
+  const layout = layoutScore(guitarChordDiagramScore());
+  const chord = layout.chordSymbols.find((candidate) => candidate.value === "F");
+  assert.ok(chord?.frame !== undefined && chord.frameX !== undefined);
+  const svg = renderSvg(guitarChordDiagramScore(), { glyphs });
+  const match = svg.match(/class="chord-barre"[^>]*x1="([\d.-]+)"[^>]*x2="([\d.-]+)"[^>]*stroke-width="([\d.-]+)"[^>]*stroke-linecap="([^"]+)"/);
+  assert.ok(match, "F barre SVG line is missing");
+  const [, x1, x2, width, cap] = match;
+  const first = chord.frameX;
+  const last = chord.frameX + (chord.frame.strings - 1) * CHORD_FRAME_SPACING;
+  assert.ok(Math.abs(Number(x1) - first) <= 0.01);
+  assert.ok(Math.abs(Number(x2) - last) <= 0.01);
+  assert.equal(cap, "butt");
+  assert.ok(Number(x1) >= first - 0.01);
+  assert.ok(Number(x2) <= last + 0.01);
 });

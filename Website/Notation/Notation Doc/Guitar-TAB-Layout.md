@@ -37,12 +37,12 @@ Tests: `test/chord-diagram-corpus.test.mjs`,
   `bBoxNE`/`bBoxSW`, then centred on the staff. A 4-string staff uses the
   4-string clef; 5/6/7-string staves use the 6-string clef at their own
   height. The time signature keeps at least one staff space from the clef.
-- Time-signature digits on TAB are two staff spaces high on every string
-  count, including 4-string staves. The two rows are centred on the staff and
-  keep a 0.15-space gap (`target = 2`, `rowOffset = 1 + 0.075`). The earlier
-  staff-height shrink made a 4-string pair 1.4 spaces high and left only a
-  0.1-space gap, so it did not match a normal time signature. Non-TAB time
-  signatures keep their previous geometry byte for byte.
+- Time-signature digits on TAB are centred as a pair and span exactly from the
+  top line to the bottom line for 4-, 5- and 6-string staves. The fixed gap is
+  0.15 staff spaces; each row scales deterministically from the available staff
+  height, rather than clipping or extending past a line. The 7-string rule
+  remains centred and unchanged. Non-TAB time signatures keep their previous
+  geometry byte for byte.
 - B3: TAB stems run 3.5 staff spaces down from the staff's bottom line. The
   system now reserves that stem extension, so a stem no longer leaves its
   system. Eighth/16th flags, dotted durations, tuplets, tied frets and rests

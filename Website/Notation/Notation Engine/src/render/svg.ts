@@ -423,6 +423,7 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   const parts: string[] = [];
   for (const symbol of layout.symbols) {
     if (symbol.pageIndex !== pageIndex) continue;
+    if (symbol.kind === "chordMarker") continue;
     if (symbol.glyphName !== undefined) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink, symbol.scale));
     if (symbol.text !== undefined) {
       const size = symbol.kind === "title" ? 2.2 : symbol.kind === "subtitle" ? 1.55 : symbol.kind === "composer" || symbol.kind === "lyricist" ? 1.15 : symbol.kind === "copyright" ? 1 : symbol.kind === "pageNumber" ? 0.9 : symbol.kind === "tempo" ? 1.9 : 1.5;
@@ -458,7 +459,7 @@ function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["
     const y = top + (row - 0.5) * spacing;
     const left = x + (Math.min(...strings) - 1) * spacing;
     const right = x + (Math.max(...strings) - 1) * spacing;
-    parts.push(`<line class="chord-barre" data-chord-barre="${barre}" x1="${number(left)}" y1="${number(y)}" x2="${number(right)}" y2="${number(y)}" stroke-width="0.35" stroke-linecap="round"/>`);
+    parts.push(`<line class="chord-barre" data-chord-barre="${barre}" x1="${number(left)}" y1="${number(y)}" x2="${number(right)}" y2="${number(y)}" stroke-width="0.35" stroke-linecap="butt"/>`);
   }
   for (const note of frame.notes) {
     const noteX = x + (note.string - 1) * spacing;

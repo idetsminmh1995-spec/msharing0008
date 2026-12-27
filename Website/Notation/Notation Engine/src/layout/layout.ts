@@ -24,7 +24,7 @@ const TAB_CLEF_TIME_GAP = 1.05;
 const SETUP_TEXT_SIZE = 1.1;
 const SETUP_TEXT_LINE_HEIGHT = 1.35;
 const SETUP_TEXT_CLEARANCE = 0.8;
-const TAB_TIME_ROW_GAP = 0.25;
+const TAB_TIME_ROW_GAP = 0.15;
 // House style: SMuFL states no header clearance; 0.75 keeps a natural off a 4/4 digit.
 const HEADER_ACCIDENTAL_GAP = 0.75;
 const HEADER_NOTE_GAP = 0.5;
@@ -1329,7 +1329,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const denominator = timeSignatureDigits(time.beatUnit);
             const staffHeight = Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
             const tablatureTime = entry.display === "tab";
-            const targetHeight = 2 * lineSpacing;
+            const targetHeight = tablatureTime
+              ? Math.max(lineSpacing, (staffHeight - TAB_TIME_ROW_GAP * lineSpacing) / 2)
+              : 2 * lineSpacing;
             const columnWidth = Math.max(timeSignatureRowWidth(numerator, targetHeight), timeSignatureRowWidth(denominator, targetHeight));
             const rowOffset = tablatureTime ? targetHeight / 2 + (TAB_TIME_ROW_GAP / 2) * lineSpacing : lineSpacing;
             const pushRow = (names: readonly string[], centerY: number): void => {
@@ -2990,6 +2992,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         measureIndex: chord.measureIndex,
         systemIndex: chord.systemIndex,
         pageIndex: chord.pageIndex,
+        sourceId: chord.sourceId,
         x: chord.frameX + (note.string - 1) * CHORD_FRAME_SPACING,
         y: top - 0.15,
         text: "x",

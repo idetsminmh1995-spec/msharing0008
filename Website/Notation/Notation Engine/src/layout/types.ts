@@ -247,6 +247,7 @@ export interface SymbolLayout {
   readonly measureIndex: number;
   readonly systemIndex: number;
   readonly pageIndex: number;
+  readonly sourceId?: string;
   readonly x: number;
   readonly y: number;
   readonly glyphName?: string;

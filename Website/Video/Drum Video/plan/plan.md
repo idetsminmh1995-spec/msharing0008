@@ -93,31 +93,29 @@ manifest instead of re-listing R2.
 
 ```text
 drums/{brand}/{model}/{ratio}/
-  Drum Bg.png
-  36.png
-  38L.png
-  38R.png
-  42L.png
-  42R.png
+  Drum Bg.webp (or .jpg, selected by size test)
+  highlights.svg
 ```
 
 Example:
 
 ```text
-drums/msdrums/ms1/16x9/Drum Bg.png
-drums/msdrums/ms1/16x9/36.png
-drums/msdrums/ms1/16x9/38L.png
-drums/msdrums/ms1/16x9/38R.png
+drums/msdrums/ms1/16x9/Drum Bg.webp
+drums/msdrums/ms1/16x9/highlights.svg
 ```
 
 - `msdrums` is the drum **brand**.
 - `ms1` is the drum **model**.
 - `16x9`, `1x1` and `9x16` are the video **ratios**.
 - `Drum Bg` is the drum body image. `bg` is accepted as a shorter alias.
-- Every other photo is a highlight layer drawn above the body.
-- A hand photo is named `{midi}L` or `{midi}R`; the suffix is the hand.
-- A foot photo is named `{midi}` only; there is no hand suffix.
-- Extensions may be `png`, `jpg`/`jpeg`, `webp`, `avif` or `svg`.
+- `highlights.svg` is the planned single vector highlight asset for the ratio.
+- Its `viewBox` equals the ratio canvas (`0 0 1920 1080` for 16:9).
+- It has one hidden-by-default `<g id="hl-<key><L|R>">` per existing drum key
+  and hand, uses no external href, DOCTYPE, metadata or Illustrator `st0`–`st6`
+  classes, and reuses shared path data with `<use>`. Text is converted to paths.
+- The PNG highlight path remains the documented fallback until SVG acceptance
+  passes; this SVG work is **planned**, not implemented.
+- Extensions may be `webp`, `jpg`/`jpeg`, `avif` or `svg`.
 - Photos are used at their stored pixel dimensions. Drum Animation positions
   the body and highlight layers; it does not scale, crop or stretch them.
 
@@ -163,6 +161,37 @@ The Worker returns one manifest per brand/model/ratio:
 
 The manifest is the only drum-kit contract the Web host and the animation
 engines need. They do not guess filenames from a MIDI note at runtime.
+
+For the planned SVG path, the manifest also carries:
+
+```json
+"highlightsSvg": {
+  "name": "highlights.v3.svg",
+  "url": "/api/drums/msdrums/ms1/16x9/asset/highlights.v3.svg",
+  "ids": ["hl-35L", "hl-35R", "hl-36", "hl-38L", "hl-38R"]
+}
+```
+
+The Worker remains the only route; the browser never calls R2 directly. It
+serves the SVG as `image/svg+xml` with a versioned filename for long caching.
+Drum Animation fetches the SVG text once from the owner's bucket, injects only
+that owner-supplied asset, and toggles each group's `style.display` from the
+Human Drumstick result. User-uploaded SVG is never injected.
+
+#### Open questions for the owner
+
+- Do keys 35, 37 and 38 mean GM MIDI keys or custom drum identifiers?
+- Which hit layers intentionally share one colour?
+- Do 1:1 and 9:16 require separate SVG geometry rather than a scaled 16:9 file?
+- Is the source background photo resolution 822×548 in the PSD sufficient for
+  video above 1080p?
+
+#### Planned acceptance test
+
+For two drums, render the planned SVG and compare it pixel-for-pixel with the
+owner's PNG reference. Record the exact differing-pixel count without widening
+the tolerance, plus file sizes and per-frame render time. Keep the PNG fallback
+documented until this test passes.
 
 ### 5.3 Worker cache behaviour
 

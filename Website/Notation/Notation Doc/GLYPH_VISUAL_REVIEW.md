@@ -465,8 +465,8 @@ Checked 5 item(s) in `beams.svg`.
 | Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
 | --- | --- | ---: | ---: | ---: | --- |
 | Beams | 6stringTabClef | 2.53 | 2.53 | 0.00 | pass |
-| Beams | timeSig3 | 1.37 | 1.37 | 0.00 | pass |
-| Beams | timeSig4 | 3.63 | 3.63 | 0.00 | pass |
+| Beams | timeSig3 | 1.21 | 1.21 | 0.00 | pass |
+| Beams | timeSig4 | 3.79 | 3.79 | 0.00 | pass |
 | Beams | flag16thDown | 8.63 | 8.63 | 0.00 | pass |
 | Beams | flag8thDown | 8.63 | 8.63 | 0.00 | pass |
 
@@ -551,7 +551,7 @@ Checked 4 item(s) in `tab-techniques.svg`.
 | Item | Glyph | Expected offset | Observed offset | Difference (staff spaces) | Verdict |
 | --- | --- | ---: | ---: | ---: | --- |
 | TAB techniques | 6stringTabClef | 2.53 | 2.53 | 0.00 | pass |
-| TAB techniques | timeSig4 | 1.38 | 1.38 | 0.00 | pass |
+| TAB techniques | timeSig4 | 1.21 | 1.21 | 0.00 | pass |
 | TAB techniques | guitarVibratoStroke | -2.40 | -2.40 | 0.00 | pass |
 | TAB techniques | guitarRightHandTapping | -2.40 | -2.40 | 0.00 | pass |
 
@@ -889,8 +889,8 @@ test still check every rendered instance.
 | ties-and-slurs | Ties and slurs | noteheadBlack | 5.00 | 5.00 | pass |
 | ties-and-slurs | Ties and slurs | noteheadHalf | 4.50 | 4.50 | pass |
 | beams | Beams | 6stringTabClef | 2.53 | 2.53 | pass |
-| beams | Beams | timeSig3 | 1.37 | 1.37 | pass |
-| beams | Beams | timeSig4 | 3.63 | 3.63 | pass |
+| beams | Beams | timeSig3 | 1.21 | 1.21 | pass |
+| beams | Beams | timeSig4 | 3.79 | 3.79 | pass |
 | beams | Beams | flag16thDown | 8.63 | 8.63 | pass |
 | beams | Beams | flag8thDown | 8.63 | 8.63 | pass |
 | hairpins | Hairpins | gClef | 3.00 | 3.00 | pass |
@@ -940,7 +940,7 @@ test still check every rendered instance.
 | percussion | Percussion — GM 35–87, durations and open hi-hat | noteheadXHalf | -0.50 | -0.50 | pass |
 | percussion | Percussion — GM 35–87, durations and open hi-hat | flag8thUp | -4.48 | -4.48 | pass |
 | tab-techniques | TAB techniques | 6stringTabClef | 2.53 | 2.53 | pass |
-| tab-techniques | TAB techniques | timeSig4 | 1.38 | 1.38 | pass |
+| tab-techniques | TAB techniques | timeSig4 | 1.21 | 1.21 | pass |
 | tab-techniques | TAB techniques | guitarVibratoStroke | -2.40 | -2.40 | pass |
 | tab-techniques | TAB techniques | guitarRightHandTapping | -2.40 | -2.40 | pass |
 | guitar-techniques | TAB technique | guitarVibratoStroke | -2.40 | -2.40 | pass |

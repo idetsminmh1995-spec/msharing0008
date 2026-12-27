@@ -65,9 +65,11 @@ for (const [staffName, lines, display, clef] of staves) {
       assert.equal(rows.length, 2, `${label} should have two rows`);
       assert.equal(rows[0].length, topDigits, `${label} top row digit count`);
       assert.equal(rows[1].length, bottomDigits, `${label} bottom row digit count`);
+      const staff = layout.staves[0];
+      const expectedHeight = display === "tab" ? (staff.height - 0.15 * staff.lineSpacing) / 2 : 2;
       for (const symbol of symbols) {
         const box = visualBox(symbol);
-        assert.ok(Math.abs((box.y2 - box.y1) - 2) <= 0.05, `${label} ${symbol.glyphName} height ${box.y2 - box.y1}`);
+        assert.ok(Math.abs((box.y2 - box.y1) - expectedHeight) <= 0.05, `${label} ${symbol.glyphName} height ${box.y2 - box.y1}`);
         assert.ok(box.x2 > box.x1, `${label} ${symbol.glyphName} has no width`);
       }
       const topBottom = Math.max(...rows[0].map((symbol) => visualBox(symbol).y2));
