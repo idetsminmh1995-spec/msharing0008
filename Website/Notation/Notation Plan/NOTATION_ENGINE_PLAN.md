@@ -29,6 +29,88 @@ not the current verification result.
 - SMuFL/Bravura remains the only notation glyph source. Unsupported or lossy
   paths emit diagnostics; output must be deterministic.
 
+## 1.1 Product architecture: Web app and installable app
+
+The product will be used in two forms: as a browser-based Web app and later as
+an installable application. Both forms must use the same Notation Engine
+contract. The app shell, browser host and other engines may have different
+platform adapters, but they must not fork score semantics, timing rules,
+validation, layout rules or file-format behavior.
+
+The intended runtime relationship is:
+
+```text
+                         Web app host / App shell
+                         routing, windows, files,
+                         permissions, persistence
+                                  │
+                 ┌────────────────┴────────────────┐
+                 │                                 │
+          Writer Engine                         Other engines
+     authoring UI and intent              Sound, Video, analysis,
+     selection and cursor                 collaboration, export UI
+                 │                                 │
+                 └───────────────┬─────────────────┘
+                                 ▼
+                         Canonical Notation Engine
+                 ScoreDocument, timing, validation,
+                 commands, layout, SVG, readers,
+                 playback data and notation exports
+```
+
+Notation Engine is the semantic service behind writing notes. When a user enters
+a note, Writer Engine owns the interaction intent—tool, selection, cursor,
+voice, duration and authoring mode—but sends a typed command to Notation Engine.
+Notation Engine validates the command, applies it immutably, preserves stable
+IDs, returns diagnostics and produces the canonical score used by rendering,
+playback and export. Writer then updates its UI and host-owned history from that
+result. Writer must not silently edit a second score object behind the Engine.
+
+The same protocol applies to the installable app. The app shell may provide
+native file dialogs, local storage, background workers, notifications or OS
+integration, but those are adapters around the Engine and are not permission to
+create an app-only score model. A future native bridge must expose the same
+versioned command/result/diagnostic contract as the Web bundle.
+
+Other engines are consumers or collaborators, not alternate notation engines:
+
+- Sound Engine consumes canonical playback timeline, instrument data and
+  performance events. It does not recalculate note timing from UI state.
+- Video Engine consumes canonical layout, SVG, source IDs and timing. It does
+  not re-engrave a score independently.
+- Analysis or collaboration engines consume canonical documents, commands or
+  diagnostics and return explicit results. They do not mutate the document
+  invisibly or become a second score authority.
+- Export and print UI belongs to the host; MusicXML/MIDI data generation stays
+  in Notation Engine.
+
+The Web and App adapters must therefore be tested against the same fixtures and
+command scripts. A feature is not complete when it works only in the browser;
+it is complete when the shared Engine contract works through both host adapters.
+
+### 1.2 Writer-to-Notation interaction contract
+
+Writer-to-Notation communication is command-based rather than field-based. The
+minimum request/result shape is:
+
+```text
+Writer intent → ScoreCommand + stable target IDs
+             → Notation Engine applyCommand/applyTransaction
+             → { score, applied, diagnostics }
+             → WriterHistory and UI state
+```
+
+Writer may keep selection, cursor, undo labels and draft metadata. It must pass
+the selected source IDs and authoring context explicitly. Notation Engine must
+not read DOM nodes, browser events, React/native view state, localStorage or
+WriterHistory. Rejected edits must return the original score and diagnostics;
+accepted edits must be the only source for the next Writer document state.
+
+This contract is also the integration boundary for future app clients. A Web
+client and a native client may render different controls, but the same command
+against the same `ScoreDocument` must produce equivalent score structure,
+diagnostics, stable IDs, layout inputs and playback timing.
+
 ### Owner decision on export/transpose boundary
 
 The current boundary remains Option A: `exportScore` is an Engine data dispatcher,
@@ -46,13 +128,13 @@ Video ── composition consumer ───────────────�
 
 There is one intended canonical implementation, but the repository is not yet
 single-engine-clean: `Website/Web/Web/notation-engine.js` remains an active
-legacy migration module for blank-score/edit compatibility, and
-`notation-engine-public.js` is a generated/stale release artifact. Stage 4
-consumer migration and Stage 5 legacy removal are therefore planned, not done.
+legacy migration module for Editor blank-score/edit compatibility. The published
+`notation-engine-public.js` has now been rebuilt from canonical TypeScript, but
+legacy consumer removal and the no-reference retirement gate are still open.
 
 ## 3. Curated public API
 
-The generated surface currently contains 359 exports. The evidence table and
+The generated surface currently contains 361 exports. The evidence table and
 full export classification are in `Engine-Code-Inventory.md`; `PUBLIC_SURFACE.md`
 is generated from `dist/**/*.d.ts` and must stay synchronized.
 
@@ -60,7 +142,7 @@ is generated from `dist/**/*.d.ts` and must stay synchronized.
 |---|---|
 | Score/model | `ScoreDocument`, builders, `Fraction`, `WrittenDuration`, `validateScore`, serialization, diagnostics |
 | Read/import | `readMusicFile`/`readScore` and the documented format readers |
-| Create/edit | `createScore` **planned compatibility/blank-score surface**; `ScoreCommand`, `EditResult`, `applyCommand`, `applyTransaction` implemented in Stage 3 |
+| Create/edit | `createScore`, `ScoreCommand`, `EditResult`, `applyCommand`, `applyTransaction` implemented; host consumer migration remains open |
 | Timing | `duration`, `timingPosition`, `addTimingPositions`, `effectiveTimingDuration` implemented in Stage 3 |
 | Layout/render | `layoutScore`, `renderScore`, page/system SVG, cursor map and hit-test APIs |
 | Playback/export | `buildPlaybackTimeline`, `exportMusicXml`, `exportMidi`, `exportScore` |
