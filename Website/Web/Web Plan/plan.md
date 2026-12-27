@@ -29,11 +29,18 @@ writing workflow  audio adapter     video composition      orchestration
 
 ### 0.1 Engine responsibilities
 
-- **Notation Engine:** Read and understand MusicXML, own the semantic score, exact timing, notation layout/rendering, and the public score/notation contracts. It is not a page editor, audio player UI, or video renderer.
-- **Writer Engine:** Own the Notation Lab writing experience, editor workflow, note-entry UI, selection/cursor behavior, and authoring commands. It calls Notation Engine to create, validate, transform, and render the score; it does not replace the Notation Engine model.
+- **Notation Engine:** Read and understand MusicXML, own the canonical `ScoreDocument`, exact timing, pure score-edit operations, notation layout/rendering, export data services, and the public score/notation contracts. It is not a page editor, audio player UI, or video renderer.
+- **Writer Engine:** Own the Notation Lab writing experience, editor workflow,
+  note-entry UI, selection/cursor behavior, and authoring intent. It calls the
+  Notation Engine public score/edit API for model creation, validation,
+  transformation, and mutation; it does not replace the Engine model.
 - **Sound Engine:** Stay behind Notation Engine as an audio consumer. It converts the Notation Engine score/timing or host-provided notation playback plan into backend audio events and SoundFont output. It does **not** need its own Play/Pause buttons or standalone playback UI; the Web/Writer/Video host owns user controls and calls the Sound Engine API when needed.
 - **Video Engine / Create Video:** Own video composition, frame timing, export, and download. For Drum Video, the MusicXML file is read through Notation Engine; the resulting notation view is displayed inside the reserved Video Area, and audio is produced from the same Notation Engine notation/timing through Sound Engine. Video Engine must not implement a second MusicXML/notation interpreter.
-- **Web:** Own routes, forms, workflow orchestration, and user-facing controls. Web may connect the engines through their documented public APIs but must not move engine implementations into the Web folder.
+- **Web:** Own routing, file open, local persistence handoff, Worker/R2 calls,
+  forms, and host-level status/control wiring. Web is a thin host only; the
+  authoring logic currently in `notation-editor.js` is planned to move to
+  Writer Engine. Web must not own a parallel score model, command semantics,
+  timing policy, or notation renderer.
 
 ### 0.2 Drum Video contract
 
@@ -58,7 +65,11 @@ When an engine needs a new capability, first extend or consume the appropriate N
 
 This is the single living plan for the M Sharing Web product. It will be expanded one approved feature at a time while implementation proceeds. Each completed change must be recorded in `Website/Web/Web Doc/DOC.md`, including the changed files, verification result, completed work, and remaining work.
 
-The plan describes the Web product and its user-facing boundaries. Notation Engine, Sound Engine, Video Engine, and Writer Engine remain separate components. Web may consume their documented public contracts, but it must not silently move their implementation into the Web folder.
+The plan describes the Web host product and its user-facing boundaries. The
+current repository still contains three score representations at the boundary:
+canonical Engine `ScoreDocument`, the legacy Web Engine model, and the Writer
+host document view. The migration target is one canonical Engine model; Web
+must not add another representation or command implementation.
 
 ## 2. Current product boundary
 
@@ -978,14 +989,19 @@ Continue `notation-editor.html` beneath the existing fixed Header Bar. The Heade
 
 - Writer Engine owns the workspace UI/component and its user interactions. The browser copy under the Web static root must match Writer Engine source exactly and have a focused parity test.
 - The Web host owns route mounting, local file selection, score setup handoff, and a small adapter that calls only public engine entry points.
-- Notation Engine owns score creation/import, semantics, commands/history, engraving, Page/Horizontal layout, SVG rendering, and diagnostics. Basic pitch/duration note entry and rest insertion must apply public Engine commands; Undo/Redo must use Engine history.
+- Notation Engine owns score creation/import, semantics, pure commands/transactions,
+  timing, engraving, Page/Horizontal layout, SVG rendering, export data
+  services, and diagnostics. Writer owns authoring intent and WriterHistory;
+  Web only hosts routing/persistence/runtime calls.
 - Sound Engine owns the declared SoundFont model loader, playback event mapping, browser synthesizer backend, and playback diagnostics. The Web host initializes it only on an explicit user gesture and uses the existing public R2 URL/model registry; no credentials or SoundFont bytes are added to the repository.
 
 ### First-slice behavior
 
 - Create a blank score from the existing Notation Lab setup, or open a local `.xml`, `.musicxml`, or `.mxl` MusicXML score through the standalone Notation Engine; no upload is introduced.
 - Render supported `score-partwise` MusicXML through Notation Engine; MIDI (performance events), `score-timewise`, malformed, or unsupported content must be reported and never silently presented as rendered.
-- Provide basic pitch/duration note and rest entry, selectable target measure/voice where supported by the document, and Undo/Redo through Notation Engine public commands/history.
+- Provide basic pitch/duration note and rest entry through Writer-owned authoring
+  intent and the canonical Notation Engine public commands/transactions.
+  Undo/Redo remains WriterHistory-owned.
 - Provide Page and Horizontal/continuous view choices backed by actual Engine layout/render calls, not CSS-only switching.
 - Provide Sound Model selection, explicit SoundFont load, Play, and Stop through Sound Engine; loading status, backend failure, and unsupported playback diagnostics remain visible. Do not download any SoundFont automatically; MuseScore General SF2 is over 215 MB.
 - Preserve the Header Bar and omit a new Bottom Bar/footer on the focused Editor workspace.
@@ -995,7 +1011,9 @@ Continue `notation-editor.html` beneath the existing fixed Header Bar. The Heade
 - The current Header Bar DOM remains unchanged, and the new workspace begins immediately below it.
 - Writer Engine supplies the responsive workspace UI; published browser assets are byte-identical to their Writer Engine source.
 - A blank score is created using the Notation Engine public API from setup metadata; a supported raw MusicXML score can be opened locally and rendered through Engine output.
-- Note/rest edits alter the semantic document through Notation Engine commands; Undo/Redo restores the expected states.
+- Note/rest edits are planned to alter the canonical semantic document through
+  Writer-owned intent and Notation Engine commands/transactions; WriterHistory
+  restores the expected states for Undo/Redo.
 - Page and Horizontal/continuous choices invoke the actual corresponding Engine layout/render behavior.
 - Sound loading is user-initiated; sound playback calls Sound Engine and communicates asset/backend/unsupported-feature diagnostics without secrets or silent fallbacks.
 - Existing Notation Lab, Drum Studio, and shared Header Bar behavior remain intact.
@@ -1018,7 +1036,9 @@ Outstanding known boundaries: only the declared `score-partwise` MusicXML subset
 
 - Connected the existing Editor host to the public Notation Engine `engraveScore` → `layoutScore` → `renderScoreLayoutSvg` pipeline.
 - Added an Engine-rendered SVG score surface below the unchanged fixed Editor Header, including a title, render status, page containers, and an accessible empty state.
-- Re-rendered the visible notation after setup creation, MusicXML import, note/rest edits, and Engine history undo/redo updates.
+- Re-rendered the visible notation after setup creation, MusicXML import, and
+  note/rest edits; WriterHistory undo/redo remains the host-owned history path
+  pending canonical command consumer migration.
 - Kept the Writer Engine workspace source and deployed Web mirror byte-identical.
 
 ### Still open
@@ -1043,7 +1063,7 @@ Outstanding known boundaries: only the declared `score-partwise` MusicXML subset
 
 ### Scope and remaining boundary
 
-This completes only the requested Open/display connection. Imported files are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter, so full host-bundle retirement is not claimed. `score-timewise`, unsupported/malformed content, scan/OCR, cloud persistence, and export remain outside this integration.
+This completes only the requested Open/display connection. Imported files are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter. Consumer migration and full host-bundle retirement are not claimed. `score-timewise`, unsupported/malformed content, scan/OCR, cloud persistence, and export remain outside this integration.
 
 ### Verification and deployment boundary
 
@@ -1218,3 +1238,14 @@ through Notation Lab's IndexedDB handoff and asserts that the Editor renders
 156 and 3 note groups respectively. `test-create-video-browser.mjs` loads both
 files into Drum Studio and asserts that each reaches `Notation preview
 rendered`.
+
+
+## Single Engine host boundary — planned migration (2026-12-27)
+
+The Web layer is a thin host: routing, file open, local persistence, and
+Worker/R2 calls only. Writer Engine owns the authoring logic currently in
+`Website/Web/Web/notation-editor.js`, including selection and command intent.
+The canonical Notation Engine owns the `ScoreDocument` model and pure
+`applyCommand`/`applyTransaction` semantics. The legacy model and Writer document
+view are temporary boundary representations to be reduced during migration; no
+new parallel score model may be added.

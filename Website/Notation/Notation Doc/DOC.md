@@ -11,8 +11,10 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-27 — `npm run build`, `npm run coverage`, and `npm test` pass **959/959**
-Engine tests (the browser bundle was not rebuilt in this pass).
+**Last verified:** 2026-12-27 — clean verification reports **964/964** tests
+passed, 0 failures (the browser bundle was not rebuilt).
+The release-test contract’s **959/959** value is retained as historical baseline
+evidence only, not as the current result.
 
 ## Responsibilities and boundary
 

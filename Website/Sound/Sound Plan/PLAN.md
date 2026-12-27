@@ -320,3 +320,5 @@ MusicXML segno/coda/D.C./D.S./Fine/To Coda controls now come from the
 Notation Engine's parsed navigation model. Sound Engine receives the expanded
 timeline, including D.S. al Coda and D.C. al Fine. Sound Engine tests remain
 31/31; Notation Engine tests are 132/132.
+
+**Single public notation boundary (2026-12-27):** The canonical Notation Engine is the single public Notation Engine; no legacy notation engine is a supported dependency.

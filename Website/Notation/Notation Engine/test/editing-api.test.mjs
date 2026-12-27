@@ -6,7 +6,8 @@ import * as engineApi from "../dist/index.js";
 import {
   chordFrameFromFrets, createGlyphLibrary, fraction, hitTest, hitTestChordSymbol, hitTestEvent, hitTestMeasure, layoutScore,
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart,
-  makePitch, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration, renderSvg, transposeScore,
+  addTimingPositions, applyCommand, applyTransaction, duration, effectiveTimingDuration, makePitch, makeScore, makeStaff,
+  makeTime, makeVoice, makeWrittenDuration, renderSvg, timingPosition, transposeScore,
 } from "../dist/index.js";
 
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
@@ -161,4 +162,63 @@ test("a chord frame built from frets reaches the SVG as a diagram", () => {
   const svg = renderSvg(withFrame, { glyphs });
   assert.match(svg, /data-chord-frame="6x4"/);
   assert.match(svg, /data-chord-symbol-id="h1"/);
+});
+
+test("timing compatibility helpers normalize exact values and apply tuplets", () => {
+  assert.deepEqual(duration(2, 4), fraction(1, 2));
+  assert.deepEqual(timingPosition(3, 6), fraction(1, 2));
+  assert.deepEqual(addTimingPositions(fraction(1, 3), fraction(1, 6)), fraction(1, 2));
+  assert.deepEqual(effectiveTimingDuration(fraction(1, 4), { actual: 3, normal: 2 }), fraction(1, 6));
+  assert.throws(() => duration(0), /positive/);
+  assert.throws(() => timingPosition(-1), /non-negative/);
+  assert.throws(() => effectiveTimingDuration(fraction(1, 4), { actual: 0, normal: 2 }), /positive/);
+});
+
+test("typed commands apply immutably with stable IDs across insert, replace, measure, and voice", () => {
+  const score = oneNoteScore();
+  const before = structuredClone(score);
+  const emptyVoice = makeVoice({ id: "v2", number: 2, events: [] });
+  const addedVoice = applyCommand(score, { type: "add-voice", measureId: "m1", index: 1, voice: emptyVoice });
+  assert.equal(addedVoice.applied, true);
+  assert.equal(addedVoice.score.parts[0].staves[0].measures[0].voices[1].id, "v2");
+  assert.deepEqual(score, before);
+
+  const inserted = applyCommand(addedVoice.score, {
+    type: "insert-event", partId: "part-1", staffId: "staff-1", measureId: "m1", voiceId: "v2",
+    event: makeNote({ id: "n5", position: at(0), writtenDuration: d(4), pitch: p("D") }),
+  });
+  assert.equal(inserted.applied, true);
+  assert.equal(inserted.score.parts[0].staves[0].measures[0].voices[1].events[0].id, "n5");
+
+  const replacement = makeNote({ id: "n1", position: at(0), writtenDuration: d(4), pitch: p("D") });
+  const replaced = applyCommand(score, { type: "replace-event", eventId: "n1", event: replacement });
+  assert.equal(replaced.applied, true);
+  assert.equal(replaced.score.parts[0].staves[0].measures[0].voices[0].events[0].id, "n1");
+  assert.equal(replaced.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "D");
+
+  const measure = makeMeasure({ id: "m2", number: "2", length: fraction(4, 4), voices: [makeVoice({ id: "v3", number: 1, events: [] })] });
+  const measured = applyCommand(score, { type: "add-measure", staffId: "staff-1", index: 1, measure });
+  assert.equal(measured.applied, true);
+  assert.deepEqual(measured.score.parts[0].staves[0].measures.map((item) => item.id), ["m1", "m2"]);
+});
+
+test("typed edit failures are diagnosed and transactions are atomic", () => {
+  const score = oneNoteScore();
+  const missing = applyCommand(score, { type: "replace-event", eventId: "missing", event: makeNote({ id: "missing", position: at(0), writtenDuration: d(4), pitch: p("D") }) });
+  assert.equal(missing.applied, false);
+  assert.equal(missing.score, score);
+  assert.equal(missing.diagnostics[0].code, "EDIT_TARGET_NOT_FOUND");
+
+  const mismatch = applyCommand(score, { type: "replace-event", eventId: "n1", event: makeNote({ id: "other", position: at(0), writtenDuration: d(4), pitch: p("D") }) });
+  assert.equal(mismatch.applied, false);
+  assert.equal(mismatch.diagnostics[0].code, "EDIT_EVENT_ID_MISMATCH");
+
+  const transaction = applyTransaction(score, [
+    { type: "replace-event", eventId: "n1", event: makeNote({ id: "n1", position: at(0), writtenDuration: d(4), pitch: p("D") }) },
+    { type: "replace-event", eventId: "missing", event: makeNote({ id: "missing", position: at(0), writtenDuration: d(4), pitch: p("E") }) },
+  ]);
+  assert.equal(transaction.applied, false);
+  assert.equal(transaction.score, score);
+  assert.equal(transaction.diagnostics.at(-1)?.code, "EDIT_TRANSACTION_ABORTED");
+  assert.equal(score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
 });

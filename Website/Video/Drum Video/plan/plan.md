@@ -376,3 +376,5 @@ sound model. A final render uses one selected model; it does not mix models.
 - Which Thank You clip is selected for each ratio, instrument and colour?
 - What count recording should be used for metres above 7?
 - Which 3D model format and renderer will the 3D phase use?
+
+**Single public notation boundary (2026-12-27):** The canonical Notation Engine is the single public Notation Engine; no legacy notation engine is a supported dependency.

@@ -27,6 +27,8 @@ export * from "./write/index.js";
 
 export * from "./hit-test.js";
 export * from "./edit/transpose.js";
+export * from "./edit/commands.js";
+export * from "./timing.js";
 
 export * from "./playback/index.js";
 

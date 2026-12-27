@@ -129,7 +129,7 @@ inside the staff.
 ## Verification
 
 - `npm run typecheck` and `npm run build` are clean.
-- `npm test`: **959/959** tests pass.
+- clean verification reports **964/964** tests passed, 0 failures.
 - `npm run corpus:update` wrote 32 expectations; `npm run corpus:geometry`
   wrote 32 geometry baselines.
 - `npm run diagnostics:update` wrote 149 codes, including

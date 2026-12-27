@@ -113,3 +113,5 @@ Device QA တွင် အနည်းဆုံး target Android/Chrome နှ�
 [10]: https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API/Video_processing_concepts "MDN WebCodecs video processing concepts"
 [11]: https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime "MDN BaseAudioContext currentTime"
 [12]: https://www.w3.org/TR/webaudio-1.1/ "W3C Web Audio API 1.1"
+
+**Single public notation boundary (2026-12-27):** The canonical Notation Engine is the single public Notation Engine; no legacy notation engine is a supported dependency.

@@ -46,7 +46,9 @@ Also run `node --check` on the Engine and host scripts, compare source and publi
 
 ## Not in scope
 
-- Score document model or editing commands.
+- Implementing the canonical score document model or pure editing-command
+  semantics. Writer calls those Notation Engine APIs; it owns the UI intent,
+  selection, interaction, and history workflow.
 - MusicXML/MIDI parsing, persistence, camera input, or notation recognition.
 - Editor canvas or tools; the initial Editor route intentionally remains Header-only.
 
@@ -58,9 +60,16 @@ Also run `node --check` on the Engine and host scripts, compare source and publi
 ### Ownership and behavior
 
 - Writer Engine owns the editor workspace UI and interaction surface: compact workspace toolbar, notation-stage shell, note/rest entry controls, score location controls, undo/redo, view selection, and transport controls. Its component remains independent of Notation/Sound internals and accepts host-supplied actions/state.
-- The Web page is the thin host adapter: it restores the score setup, reads a user-selected local file without upload, calls the public Notation Engine API to create/import, engrave, lay out, and render the score, applies Writer edits through public Notation Engine commands/history, and calls the public Sound Engine API for SoundFont loading/play/stop. The Notation Lab Open → Editor display path now uses the standalone browser API.
+- The Web page is a temporary host adapter for routing, local file/persistence
+  handoff, and runtime calls. Writer Engine owns the authoring logic currently
+  located in `Website/Web/Web/notation-editor.js`; it calls the public Notation
+  Engine score/edit API and the public Sound Engine API for SoundFont
+  loading/play/stop. The Notation Lab Open → Editor display path now uses the standalone browser API.
 - The user may create a blank score using the existing Notation Lab setup or open `.xml`, `.musicxml`, or `.mxl` MusicXML through the current Engine reader. The declared `score-partwise` subset remains the notation limit; MIDI is a performance-event format, not notation input, and unsupported XML roots must be reported rather than silently accepted.
-- The workspace provides basic pitch/duration note entry and rest insertion, with edits applied through Notation Engine commands and Undo/Redo through Engine history. It offers actual Engine-rendered Page and Horizontal/continuous layouts.
+- The workspace provides basic pitch/duration note entry and rest insertion.
+  Planned migration: Writer constructs edit intent and calls the canonical
+  Notation Engine commands/transactions; WriterHistory remains the owner of
+  Undo/Redo rather than an Engine history stack. It offers actual Engine-rendered Page and Horizontal/continuous layouts.
 - SoundFont loading is user-initiated, uses the Sound Engine's configured R2 loader and browser backend, and exposes loading/error state. No large SoundFont is fetched automatically on page entry.
 
 ### First-slice exclusions
@@ -72,7 +81,7 @@ No Header Bar redesign, scan/OCR, MIDI editor/import, account or cloud persisten
 
 **Implemented and verified for the first slice.** Writer workspace source is `notation-workspace.js` and `notation-workspace.css`, published as byte-identical Web-root mirrors. The workspace suite passes 5/5 plus the existing Entry Chooser test. Chromium verified workspace mounting, score rendering, basic note/rest/history controls, actual Page/Continuous Engine layout calls, local score restore/import host state, and Sound UI's no-auto-load disclosure before the final flat-bundle path adaptation. The final paths passed post-rebase Node tests and parity checks but were not re-smoked in Chromium. Detailed evidence and explicit limits are in `Website/Writer/Writer Engine Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
 
-Writer ownership remains UI/actions/state presentation only. The Web host owns routing, file/metadata handoff and local browser persistence; Notation Engine owns document/commands/render; Sound Engine owns sample loading, playback scheduling and audio backend. Multi-staff setup templates, advanced editing and cloud persistence remain out of scope.
+Writer owns UI/actions/state presentation and authoring intent. The Web host is a thin adapter for routing, file/metadata handoff, local browser persistence, and runtime calls; Notation Engine owns the canonical document and pure commands/transactions/rendering; WriterHistory owns undo/redo; Sound Engine owns sample loading, playback scheduling and audio backend. Multi-staff setup templates, advanced editing and cloud persistence remain out of scope.
 
 
 ### Phase 2 final verification addendum — 2026-12-06
@@ -86,7 +95,9 @@ The updated workspace suite passes **5/5**, including static contract checks for
 
 The user's latest direction explicitly removes **all existing content below the Editor Header, including the score canvas**. Do not retain or restore the score canvas, old workspace toolbar, inspector, Sound controls, diagnostics panel, or other below-Header UI unless separately requested. Keep the site Main Header unchanged. The Writer Editor Header remains fixed at `top: var(--header-height)`, uses the Main Header's theme variables, and its controls remain enabled.
 
-The 28 toolbar icons use the conventional Notation Engine-backed mapping selected after the user asked to proceed without further clarification: note durations immediately insert notes at the active voice cursor; rest inserts the selected duration; an accidental is held for the next inserted note; tie joins the last two adjacent matching notes; beam/slur use the latest two eligible note/chord events; articulation marks the latest note/chord; 3:2 tuplet modifies the latest three eligible events; voice 1/2 selects the voice (creating voice 2 across measures if necessary); plus adds aligned measures; gear opens default pitch/octave settings; Back returns to Notation Lab. The score itself is intentionally not drawn or selectable on this route. Header status and pressed states provide feedback. All model edits use existing Engine commands/history and persist in the browser-local draft.
+The 28 toolbar icons use the conventional Notation Engine-backed mapping selected after the user asked to proceed without further clarification: note durations immediately insert notes at the active voice cursor; rest inserts the selected duration; an accidental is held for the next inserted note; tie joins the last two adjacent matching notes; beam/slur use the latest two eligible note/chord events; articulation marks the latest note/chord; 3:2 tuplet modifies the latest three eligible events; voice 1/2 selects the voice (creating voice 2 across measures if necessary); plus adds aligned measures; gear opens default pitch/octave settings; Back returns to Notation Lab. The score itself is intentionally not drawn or selectable on this route. Header status and pressed states provide feedback. Model-edit migration to the canonical typed Engine command/transaction API is
+planned; WriterHistory remains host-owned and browser-local draft persistence
+remains Writer/Web workflow.
 
 
 **အသုံးပြုသူ၏ UI/UX ဦးတည်ချက်။** Main Header ကို လုံးဝမပြောင်းရ။ ယခင် full-page screenshot သည် အသုံးပြုသူမလိုချင်သော လက်ရှိပုံစံကိုသာ ပြထားသည်။ နောက်ဆုံးပေးထားသော အလျားလိုက် toolbar screenshot သည် Editor Header အတွက် ပထမ reference ဖြစ်သည်။ အသုံးပြုသူက screenshot ထဲရှိ လက်ရှိ icon အစဉ်ကို Back နောက်တွင် ထားရန် အတည်ပြုထားပြီး၊ နောက်ထပ် controls များကို နောက်ပိုင်း ထပ်ထည့်မည်ဟု ပြောထားသောကြောင့် ဒီစာရင်းသည် မပြီးဆုံးသေးပါ။
@@ -109,7 +120,7 @@ The 28 toolbar icons use the conventional Notation Engine-backed mapping selecte
 
 ### Ownership and boundary
 
-This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Editor Header, collapsible sidebar, Editor Bottom Bar, and their UI interactions. The Web page remains the host adapter to Notation Engine and Sound Engine; their APIs and ownership do not change as a consequence of this visual redesign. The Main Header, its markup, and shared styling are explicitly outside scope.
+This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Editor Header, collapsible sidebar, Editor Bottom Bar, and their UI interactions. The Web page remains a thin host for routing, file open/persistence, and runtime calls to Notation and Sound; authoring logic is planned to move from `notation-editor.js` into Writer Engine. The Main Header, its markup, and shared styling are explicitly outside scope.
 
 ### Planning gate / acceptance notes
 
@@ -120,8 +131,21 @@ This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Edi
 
 **Status:** Implemented for local file display. The existing Notation Lab IndexedDB handoff remains unchanged and still stores the selected `File` locally without uploading it. The Editor now reads the handed-off bytes with `MSharingNotationEngine.readMusicFile`, validates the `ScoreDocument`, renders SVG through `renderSvg`, checks display/sound source-ID consistency, and passes the SVG to the Writer-owned score canvas with an accessible imported-score label.
 
-The standalone Engine browser bundle is generated and copied into the Cloudflare asset root by `npm run web:sync`; a parity test requires the published `Website/Web/Web/notation-engine-public.js` to match the canonical `dist/browser/notation-engine.js` byte-for-byte. The current reader supports its declared MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) subsets. MIDI files are identified and rejected as performance data rather than notation.
+The standalone Engine browser bundle is generated and copied into the Cloudflare asset root by `npm run web:sync`; the published `Website/Web/Web/notation-engine-public.js` is currently stale relative to the canonical browser build (see `Website/Notation/Notation Doc/STALE_PUBLIC_BUNDLE.md`) and must not be rebuilt before owner approval. The current reader supports its declared MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) subsets. MIDI files are identified and rejected as performance data rather than notation.
 
-This is deliberately an Open/display integration only. Imported scores are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter. Full migration of those operations and retirement of the legacy Web notation bundle remain separate work.
+This is deliberately an Open/display integration only. Imported scores are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter. Full migration of those operations into Writer-owned authoring logic and retirement of the legacy Web notation bundle remain planned work.
 
 Verification: Engine `npm run verify` passed **105/105**; Writer Engine tests passed **10/10**. Chromium completed local Open → IndexedDB handoff → Editor Canvas for MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz`; all rendered source-addressed notes with accessible imported-file labels, consumed the pending handoff, and made no upload requests. There were no page exceptions or non-favicon HTTP failures.
+
+
+## Phase 4 — Writer-owned authoring orchestration and canonical edit API (planned, 2026-12-27)
+
+Writer Engine will take ownership of the authoring logic currently in
+`Website/Web/Web/notation-editor.js`: intent construction, selection/cursor
+coordination, toolbar/Header/Side Bar/Bottom Bar actions, and calls to the
+canonical Notation Engine `applyCommand`/`applyTransaction` APIs. WriterHistory
+continues to own past/present/future snapshots and undo/redo labels. Web becomes
+a thin host for routing, file open, local persistence, and Worker/R2 calls.
+
+The published browser bundle is stale today; parity and bundle refresh are
+release gates, not evidence that this phase is complete.

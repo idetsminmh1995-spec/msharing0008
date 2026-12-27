@@ -120,7 +120,7 @@ Tests: `test/guitar-specific-marks.test.mjs`,
 ## Verification
 
 - `npm run build` is clean.
-- `npm test`: **959/959** tests pass.
+- clean verification reports **964/964** tests passed, 0 failures.
 - `npm run corpus:update` regenerated 32 expectations; `npm run
   corpus:geometry` regenerated 32 geometry baselines.
 - `npm run api:surface` and `npm run diagnostics:update` were regenerated.
