@@ -72,17 +72,51 @@ integration, but those are adapters around the Engine and are not permission to
 create an app-only score model. A future native bridge must expose the same
 versioned command/result/diagnostic contract as the Web bundle.
 
-Other engines are consumers or collaborators, not alternate notation engines:
+### 1.3 Confirmed engine responsibilities and execution model
 
-- Sound Engine consumes canonical playback timeline, instrument data and
-  performance events. It does not recalculate note timing from UI state.
-- Video Engine consumes canonical layout, SVG, source IDs and timing. It does
-  not re-engrave a score independently.
-- Analysis or collaboration engines consume canonical documents, commands or
-  diagnostics and return explicit results. They do not mutate the document
-  invisibly or become a second score authority.
-- Export and print UI belongs to the host; MusicXML/MIDI data generation stays
-  in Notation Engine.
+The following product behavior is confirmed and is part of the Plan:
+
+- Video is an output pipeline, not a second live notation editor. While a
+  final-video render is running, the source score is not editable. A render job
+  must use a fixed score revision and produce a final video from that revision.
+- Video output includes the full notation-video scope: rendered notation,
+  scrolling or page presentation, cursor/highlight behavior, notation timing,
+  audio synchronization, optional camera/background composition and final video
+  export. Video Engine owns composition and video encoding; it calls Notation
+  Engine for canonical score/layout/timing data rather than re-engraving the
+  score.
+- Sound Engine supports the complete audio scope: MIDI playback, virtual
+  instrument sound, realistic audio rendering and final audio-file export.
+  Sound Engine owns synthesis/rendering and audio encoding; it calls Notation
+  Engine for the canonical score and performance timeline.
+- Tempo changes, rubato, swing, fermata, repeat, loop and count-in are notation
+  performance semantics known to Notation Engine. Sound and Video must consume
+  the resulting timing/performance contract instead of independently deriving
+  conflicting musical timing from UI state.
+- Notation Engine does not directly control Sound Engine or Video Engine.
+  Each Engine owns its own implementation and lifecycle. The host or an
+  orchestration layer invokes each Engine through its public contract, while
+  Notation Engine exposes the canonical score, layout, timing and diagnostics
+  required by those calls.
+- Both Web and installable App clients use online Engine services. Client
+  adapters may differ in transport, authentication, job polling and download,
+  but they must preserve the same versioned request/result/diagnostic contract.
+
+The resulting relationship is deliberately cooperative rather than a hierarchy
+in which Notation Engine commands every other Engine:
+
+```text
+Client / Web app / App shell
+          │ invokes versioned contracts
+          ├──────────────► Writer Engine ──commands──► Notation Engine
+          ├──────────────► Sound Engine  ◄─score/timeline─┘
+          └──────────────► Video Engine  ◄─layout/timing/score revision─┘
+```
+
+Sound and Video are therefore active engines with their own responsibilities,
+not passive Notation Engine submodules. Their shared dependency is the
+canonical Notation Engine output, while the host owns orchestration, job
+lifecycle, revision locking, online transport and final delivery.
 
 The Web and App adapters must therefore be tested against the same fixtures and
 command scripts. A feature is not complete when it works only in the browser;
@@ -120,10 +154,10 @@ host-owned. There is no `ScoreHistory` in the Notation Engine public contract.
 ## 2. Boundary and current truth
 
 ```text
-Web host ── routing/file/persistence/Worker/R2 ──┐
-Writer ── UI/selection/authoring/WriterHistory ──┼─> Notation Engine
-Sound ── playback consumer ──────────────────────┘    ScoreDocument + pure APIs
-Video ── composition consumer ────────────────────    layout/SVG/timeline/export data
+Web/App host ── routing/files/online jobs/revision lock ──┐
+Writer ── UI/selection/authoring/WriterHistory ───────────┼─> Notation Engine
+Sound ── MIDI/instruments/audio render/export ────────────┤   canonical score,
+Video ── composition/animation/video export ──────────────┘   timing and layout
 ```
 
 There is one intended canonical implementation, but the repository is not yet
