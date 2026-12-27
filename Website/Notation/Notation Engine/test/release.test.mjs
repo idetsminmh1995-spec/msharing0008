@@ -31,11 +31,13 @@ test("dependency provenance is pinned and limited", async () => {
 
 test("release check and measured budgets are documented", async () => {
   const release = await readFile(new URL("RELEASE.md", docRoot), "utf8");
-  for (const text of ["npm run release:check", "layout200MeasuresMs", "render100MeasuresMs", "playback200MeasuresMs", "readMusicXmlMs", "Bravura", "OFL"]) {
+  for (const text of ["npm run release:check", "npm run coverage", "npm run perf", "layout200MeasuresMs", "render100MeasuresMs", "playback200MeasuresMs", "readMusicXmlMs", "Bravura", "OFL"]) {
     assert.ok(release.includes(text), `RELEASE.md should name ${text}`);
   }
   const packageJson = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
   assert.equal(packageJson.scripts["release:check"], "node scripts/release-check.mjs");
+  assert.match(packageJson.scripts.coverage, /experimental-test-coverage/);
+  assert.match(packageJson.scripts.perf, /test\/performance\.test\.mjs/);
 });
 
 test("release check keeps Notation mandatory and host contracts optional", async () => {
@@ -57,6 +59,6 @@ test("Plan and DOC do not carry stale test or corpus counts", async () => {
     for (const stale of ["465/465", "618/618", "452/452", "457/457", "459/459", "461/461", "462/462", "31-file", "26 corpus"]) {
       assert.equal(text.includes(stale), false, `stale count ${stale} should be gone`);
     }
-    assert.match(text, /658\/658/);
+    assert.match(text, /957\/957/);
   }
 });

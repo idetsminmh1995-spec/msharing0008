@@ -8,6 +8,8 @@ Run from `Website/Notation/Notation Engine/`:
 
 ```sh
 npm run verify
+npm run coverage
+npm run perf
 npm run release:check
 ```
 
@@ -24,20 +26,33 @@ therefore cannot block a Notation release.
 ## Measured performance budgets
 
 Budgets are assertions in `test/performance.test.mjs`; the measured values
-below are from the 2026-12-07 local run.
+below are from three 2026-12-27 local runs.
 
 | Operation | Budget | Measured |
 |---|---:|---:|
-| `layoutScore`, 200 measures / 800 notes | 1500 ms | 7.3 ms |
-| `renderScore`, 100 measures / 400 notes | 2500 ms | 22.2 ms |
-| `buildPlaybackTimeline`, 200 measures / 800 notes | 1000 ms | 2.7 ms |
-| `readMusicFile`, simple MusicXML fixture | 500 ms | 3.6 ms |
+| `layoutScore`, 200 measures / 800 notes | 1500 ms | 79–87 ms |
+| `renderScore`, 100 measures / 400 notes | 2500 ms | 69–72 ms |
+| `buildPlaybackTimeline`, 200 measures / 800 notes | 1000 ms | 5.7–6.0 ms |
+| `readMusicFile`, simple MusicXML fixture | 500 ms | 11.8–12.3 ms |
 
 Budget keys: `layout200MeasuresMs`, `render100MeasuresMs`, `playback200MeasuresMs`, `readMusicXmlMs`.
 
 Budgets are deliberately generous so they catch a regression in order of
 magnitude without making CI timing-sensitive. They are not a claim of
 real-time performance on every host.
+
+## Coverage gate
+
+`npm run coverage` uses Node's built-in test coverage instrumentation against
+the built `dist/**/*.js` surface and enforces minimums of 90% lines, 80%
+branches and 90% functions. The 2026-12-27 full-suite baseline is 94.84% lines,
+88.37% branches and 94.66% functions across 957 passing tests. The floors are
+guardrails rather than a target for line-only test inflation; new coverage work
+must exercise observable reader, model, engraving, playback or export behavior.
+
+`npm run perf` runs the performance suite independently of browser-bundle
+generation. Any future budget tightening requires three stable local runs and a
+documented before/after comparison.
 
 ## Release checks
 

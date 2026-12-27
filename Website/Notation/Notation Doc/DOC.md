@@ -11,7 +11,7 @@ are host integrations and live in their own Plans. The declared scope is
 implemented and tested but not gap-free: Plan §6.2 lists the open or
 approximated work, and Plan §8 is the open accuracy roadmap.
 
-**Last verified:** 2026-12-06 — `npm run build` and `npm test` pass **885/885**
+**Last verified:** 2026-12-27 — `npm run build`, `npm run coverage`, and `npm test` pass **957/957**
 Engine tests (the browser bundle was not rebuilt in this pass).
 
 ## Responsibilities and boundary
@@ -62,7 +62,9 @@ code. Writer integration and Video integration are host work.
 Run from `Website/Notation/Notation Engine/`:
 
 ```sh
-npm run verify        # typecheck + build + browser bundle + 885 tests
+ npm run verify        # typecheck + build + browser bundle + 957 tests
+ npm run coverage      # full-suite line/branch/function coverage floors
+ npm run perf          # standalone performance budgets
 npm run release:check # Notation-only gate; does not write the browser bundle
 ```
 

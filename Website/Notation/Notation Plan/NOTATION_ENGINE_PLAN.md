@@ -8,7 +8,10 @@ Phase 7 (Writer) and Phase 8 (Video) are host integrations owned by their own
 Plans, not Notation phases. The declared scope is implemented but not gap-free:
 section 6 lists the verified coverage and the remaining open or approximated
 work, and section 8 is the post-scope accuracy roadmap. Engine verification
-passed 658/658 tests at this update.
+passed 957/957 tests at this update. The current built-engine coverage baseline
+is 94.84% lines, 88.37% branches and 94.66% functions; the performance baseline
+is layout 79-87 ms, render 69-72 ms, playback 5.7-6.0 ms and simple MusicXML
+read 11.8-12.3 ms on the local runner.
 
 ## 1. Decisions
 
@@ -169,6 +172,35 @@ performance tests; format support matrix; dependency provenance; release check.
 `npm run release:check`; `test/performance.test.mjs` asserts the published
 budgets; golden, property, fuzz, resource, accessibility, provenance, and
 format-matrix checks are in the suite.
+
+### Phase 9A — Coverage and performance guardrails (2026-12-27)
+
+This is an additive quality phase, not a new product scope. The current
+Notation Engine implementation remains the source of truth; completed reader,
+engraving, playback, export and host-boundary decisions above are unchanged.
+
+1. **Make coverage reproducible.** `npm run coverage` runs the full test suite
+   with Node's built-in coverage instrumentation against `dist/**/*.js` and
+   enforces floors of 90% lines, 80% branches and 90% functions. The floors are
+   deliberately below the measured baseline so small runner differences do not
+   make the gate flaky, while still preventing silent regression.
+2. **Raise targeted coverage.** Prioritize the currently weakest meaningful
+   modules—string/fret setup, score serialization, export dispatch and validator
+   recovery paths—using behavior tests, not line-filling tests. Format readers
+   remain covered through real fixtures and loss diagnostics; no synthetic
+   replacement is accepted where a corpus fixture is available.
+3. **Separate performance verification.** `npm run perf` runs the published
+   benchmark suite independently of browser-bundle generation. Existing budgets
+   remain intentionally generous; future tightening requires three stable local
+   runs and a documented before/after measurement.
+4. **Keep measurements reviewable.** Release documentation records the latest
+   baseline and test count, while benchmark assertions continue to use bounded
+   budgets rather than machine-specific absolute rankings.
+
+**Phase 9A gate:** `npm run coverage`, `npm run perf`, `npm run release:check`,
+and the full Notation test suite pass; coverage stays above all three floors;
+no source, host bundle, or public API changes are required merely to enable the
+guardrails.
 
 ## 5. 2026-12-07 hardening decision log
 
