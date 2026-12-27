@@ -1734,7 +1734,7 @@
       "pages": 1,
       "systems": 1,
       "sourceMap": 8,
-      "symbols": 5,
+      "symbols": 17,
       "marks": 0,
       "lyrics": 0,
       "chordSymbols": 8,
@@ -1751,9 +1751,9 @@
           "attacks": 36
         }
       ],
-      "svgSha256": "223a464857c0e107085a3d8655d7fd16f78b1c89691c2256770b3499c93903dc",
+      "svgSha256": "716c6a7baf0e590cf755846a7ab188488f53a2f326fd84bf2c3f651d82a15c10",
       "pageSha256": [
-        "25e7f8659bc5a15dd14ace3537e5d2175035d90b9bd07bd54ebd3437eb565b88"
+        "e11e59f7a63c96b0b89e906f12324e25357263123df1102d4b75b70af83be6e8"
       ],
       "diagnostics": {
         "read": [],
@@ -1781,7 +1781,7 @@
       "pages": 1,
       "systems": 2,
       "sourceMap": 11,
-      "symbols": 6,
+      "symbols": 18,
       "marks": 0,
       "lyrics": 0,
       "chordSymbols": 8,
@@ -1798,9 +1798,9 @@
           "attacks": 36
         }
       ],
-      "svgSha256": "05656ea8e7d9566ae15febc07a6280ce06a04ed5d2133a64cd926cd60bf1bf0f",
+      "svgSha256": "0e8040f5d4f0771202f091cb4a03ee7c1a2437b102adb3e1ce40b9886e09fcf6",
       "pageSha256": [
-        "120494ff99bcb08b4d5d180f644671b6becda95ff0e9bde8ac461b696c0b543f"
+        "4d3c41731706f98c70a089161a1c67e09c6eb98b81f1ee4c3be90b226b4bcff8"
       ],
       "diagnostics": {
         "read": [

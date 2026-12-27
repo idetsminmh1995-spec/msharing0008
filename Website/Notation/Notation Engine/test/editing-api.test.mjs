@@ -105,14 +105,14 @@ test("chordFrameFromFrets builds a diagram and handles muted/open strings", () =
   const frame = chordFrameFromFrets([null, 0, 2, 2, 1, 0]);
   assert.deepEqual(frame, {
     strings: 6, frets: 4, firstFret: 1,
-    notes: [{ string: 2, fret: 0 }, { string: 3, fret: 2 }, { string: 4, fret: 2 }, { string: 5, fret: 1 }, { string: 6, fret: 0 }],
+    notes: [{ string: 1, fret: null }, { string: 2, fret: 0 }, { string: 3, fret: 2 }, { string: 4, fret: 2 }, { string: 5, fret: 1 }, { string: 6, fret: 0 }],
   });
   const high = chordFrameFromFrets([8, 10, 10, 9, 8, 8]);
   assert.equal(high?.firstFret, 8);
   assert.equal(high?.frets, 4);
-  assert.equal(chordFrameFromFrets([null, null]), undefined);
+  assert.deepEqual(chordFrameFromFrets([null, null])?.notes, [{ string: 1, fret: null }, { string: 2, fret: null }]);
   const fingered = chordFrameFromFrets([null, 1, 2, 2, 0, null], { fingerings: [undefined, "1", "2", "3", undefined] });
-  assert.equal(fingered?.notes[0].fingering, "1");
+  assert.equal(fingered?.notes[1].fingering, "1");
 });
 
 test("hitTest returns a chord symbol and its diagram with the measure", () => {

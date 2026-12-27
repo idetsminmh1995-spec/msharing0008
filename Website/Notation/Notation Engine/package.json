@@ -17,12 +17,14 @@
     "schema"
   ],
   "scripts": {
+    "clean": "node scripts/clean-dist.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
+    "check:dist": "node scripts/check-dist-artifacts.mjs",
     "test": "node --test test/*.test.mjs",
     "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=dist/**/*.js --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=90 test/*.test.mjs",
     "perf": "npm run build && node --test test/performance.test.mjs",
-    "verify": "npm run typecheck && npm run build && npm run build:browser && npm run test",
+    "verify": "npm run clean && npm run typecheck && npm run build && npm run check:dist && npm run test",
     "bravura:metadata": "node scripts/generate-bravura-metadata.mjs",
     "build:browser": "node scripts/build-browser.mjs",
     "corpus:update": "node --test test/corpus-semantics.test.mjs && node test/update-real-score-corpus.mjs",

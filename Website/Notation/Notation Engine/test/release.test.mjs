@@ -35,6 +35,11 @@ test("release check and measured budgets are documented", async () => {
     assert.ok(release.includes(text), `RELEASE.md should name ${text}`);
   }
   const packageJson = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+  assert.match(packageJson.scripts.clean, /clean-dist\.mjs/);
+  assert.match(packageJson.scripts["check:dist"], /check-dist-artifacts\.mjs/);
+  assert.match(packageJson.scripts.verify, /npm run clean/);
+  assert.match(packageJson.scripts.verify, /npm run check:dist/);
+  assert.doesNotMatch(packageJson.scripts.verify, /build:browser/);
   assert.equal(packageJson.scripts["release:check"], "node scripts/release-check.mjs");
   assert.match(packageJson.scripts.coverage, /experimental-test-coverage/);
   assert.match(packageJson.scripts.perf, /test\/performance\.test\.mjs/);

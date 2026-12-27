@@ -161265,6 +161265,10 @@
             "firstFret": 1,
             "notes": [
               {
+                "string": 1,
+                "fret": null
+              },
+              {
                 "string": 2,
                 "fret": 0
               },
@@ -161425,6 +161429,10 @@
             "frets": 4,
             "firstFret": 2,
             "notes": [
+              {
+                "string": 1,
+                "fret": null
+              },
               {
                 "string": 2,
                 "fret": 2
@@ -161671,6 +161679,10 @@
             "firstFret": 1,
             "notes": [
               {
+                "string": 1,
+                "fret": null
+              },
+              {
                 "string": 2,
                 "fret": 0
               },
@@ -161835,6 +161847,10 @@
             "frets": 4,
             "firstFret": 2,
             "notes": [
+              {
+                "string": 1,
+                "fret": null
+              },
               {
                 "string": 2,
                 "fret": 2

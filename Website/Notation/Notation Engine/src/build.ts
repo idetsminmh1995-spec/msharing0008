@@ -30,7 +30,7 @@ export function makeChordFrame(input: {
     ...(input.firstFret === undefined ? {} : { firstFret: Math.max(1, Math.trunc(input.firstFret)) }),
     ...(input.barres === undefined ? {} : { barres: input.barres.map((fret) => Math.max(0, Math.trunc(fret))).filter((fret) => fret > 0) }),
     notes: input.notes
-      .map((note) => ({ ...note, string: Math.max(1, Math.min(12, Math.trunc(note.string))), fret: Math.max(0, Math.trunc(note.fret)) }))
+      .map((note) => ({ ...note, string: Math.max(1, Math.min(12, Math.trunc(note.string))), fret: note.fret === null ? null : Math.max(0, Math.trunc(note.fret)) }))
       .filter((note) => note.string <= Math.max(1, Math.min(12, Math.trunc(input.strings)))),
   };
 }
@@ -44,16 +44,16 @@ export function chordFrameFromFrets(
   options: { readonly strings?: number; readonly frets?: number; readonly firstFret?: number; readonly barres?: readonly number[]; readonly fingerings?: readonly (string | undefined)[] } = {},
 ): ChordFrame | undefined {
   const strings = Math.max(1, Math.min(12, Math.trunc(options.strings ?? frets.length)));
-  const notes = frets.slice(0, strings).flatMap((fret, index) => {
-    if (fret === null || fret === undefined || fret < 0) return [];
+  const notes: ChordFrameNote[] = frets.slice(0, strings).map((fret, index) => {
+    if (fret === null || fret < 0) return { string: index + 1, fret: null };
     const fingering = options.fingerings?.[index];
-    return [{ string: index + 1, fret: Math.trunc(fret), ...(fingering === undefined ? {} : { fingering }) }];
+    return { string: index + 1, fret: Math.trunc(fret), ...(fingering === undefined ? {} : { fingering }) };
   });
   if (notes.length === 0) return undefined;
-  const positive = notes.map((note) => note.fret).filter((fret) => fret > 0);
+  const positive = notes.map((note) => note.fret).filter((fret): fret is number => fret !== null && fret > 0);
   const minimum = positive.length === 0 ? 1 : Math.min(...positive);
   const firstFret = options.firstFret ?? (minimum > 4 ? minimum : 1);
-  const maximum = Math.max(1, ...notes.map((note) => note.fret));
+  const maximum = Math.max(1, ...notes.map((note) => note.fret ?? 0));
   const window = options.frets ?? (firstFret === 1 ? Math.max(4, Math.min(7, maximum)) : Math.max(4, Math.min(7, maximum - firstFret + 1)));
   return makeChordFrame({ strings, frets: window, firstFret, ...(options.barres === undefined ? {} : { barres: options.barres }), notes });
 }

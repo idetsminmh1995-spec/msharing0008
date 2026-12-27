@@ -53,6 +53,26 @@ Tests: `test/chord-diagram-corpus.test.mjs`,
 
 Tests: `test/tab-staff-geometry.test.mjs`.
 
+### B5. Rhythm-stem evidence
+
+The intended default for a TAB-only staff is stems and beams below the TAB
+staff when rhythm notation is enabled. alphaTab documents this as an explicit
+tablature rhythm mode rather than copying standard notation above the staff:
+
+- https://alphatab.net/docs/features/render/guitar-tablature
+- https://alphatab.net/docs/reference/settings
+- https://alphatab.net/docs/reference/types/tabrhythmmode/
+
+MuseScore documents the same below-staff convention for tablature stems and
+beams when that display option is selected:
+
+- https://musescore.org/en/node/278564
+
+This engine therefore keeps stems below the TAB staff, with a deterministic
+3.5-staff-space stem length from the bottom line. The geometry test locks the
+downward direction and the 3–3.5 staff-space range, including flags, dots,
+ties and rests; no source code was copied from those references.
+
 ## C. Guitar-specific marks
 
 Fingering, bend/release, hammer-on/pull-off, slide/shift/legato, harmonics,
@@ -100,7 +120,7 @@ Tests: `test/guitar-specific-marks.test.mjs`,
 ## Verification
 
 - `npm run build` is clean.
-- `npm test`: **836/836** tests pass.
+- `npm test`: **959/959** tests pass.
 - `npm run corpus:update` regenerated 32 expectations; `npm run
   corpus:geometry` regenerated 32 geometry baselines.
 - `npm run api:surface` and `npm run diagnostics:update` were regenerated.

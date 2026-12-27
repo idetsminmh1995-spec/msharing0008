@@ -139,8 +139,8 @@ class Validator {
       if (!Number.isInteger(note.string) || (note.string as number) < 1 || (note.string as number) > (strings as number)) {
         this.add("INVALID_CHORD_FRAME", "Chord frame note string is outside the frame", `${notePath}.string`);
       }
-      if (!Number.isInteger(note.fret) || (note.fret as number) < 0) {
-        this.add("INVALID_CHORD_FRAME", "Chord frame note fret must be a non-negative integer", `${notePath}.fret`);
+      if (note.fret !== null && (!Number.isInteger(note.fret) || (note.fret as number) < 0)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame note fret must be null or a non-negative integer", `${notePath}.fret`);
       }
       if (note.fingering !== undefined && !isNonEmptyString(note.fingering)) {
         this.add("INVALID_CHORD_FRAME", "Chord frame note fingering must be a non-empty string", `${notePath}.fingering`);

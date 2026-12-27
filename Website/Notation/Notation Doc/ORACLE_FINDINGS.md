@@ -46,7 +46,7 @@ and the three `tuplets` files agree on attacks, tie origins and tuplets.
 | `beach-fairy-lullaby.mxl` | attacks / ties | 182 / 17 | 184 / 23 | engine is right: the source has cue notes inside chords that alphaTab drops with "`<chord />` cannot be set on the first note" |
 | `beach-o-mistress-mine.musicxml` | attacks | 232 | 234 | engine is right: same cue-note chord case |
 | `wolf-der-schreckenberger.mxl` | tuplets | 48 | 68 | engine is right: the source has 90 `<time-modification>` notes, including 36 `2:1` duplets that alphaTab does not count |
-| `wolf-das-staendchen.mxl` | attacks | 739 | 740 | engine is right: alphaTab drops the orphan tie stop at bar 66, and the old scratch run reported 742 by also counting three tie continuations; the engine keeps the source's 739 attacks plus that one diagnosed orphan |
+| `wolf-das-staendchen.mxl` | attacks | 739 (current run); 742 (old scratch) | 740 | unresolved: the ledger identifies the bar-66 orphan retained by the engine, but no bar explains the remaining two-note gap to the old 742 |
 | MuseScore corpus | all | unreadable | read | alphaTab has no MuseScore importer |
 
 The 4 `.mxl` files were unzipped in the scratch directory and the inner
@@ -90,8 +90,77 @@ explicit forward before it, so it is not an attack at the barline:
 | 2 | 3566–3572 | 2 | G4 eighth | starts after the forward, not at the barline |
 
 The engine keeps the forward as time, not as an event, so the G4 is one attack
-at its written position. That is why the engine's 740 is the honest count and
-the old 742 is not.
+at its written position. This supports the engine's 740 accounting, but the
+bar-level evidence does not explain the remaining two-note difference from the
+old 742; the comparison remains unresolved rather than declaring the engine
+right.
+
+
+### Wolf attacked-note ledger, bars 21–67
+
+The following derived ledger makes the comparison explicit. `Source attacks` is
+`noteheads − tie stops`; `Engine attacks` adds the one diagnosed orphan at bar 66.
+The old scratch alphaTab total of 742 is not reproducible from the current
+source run: the current source arithmetic is 739 and the engine total is 740.
+Because no bar-level evidence identifies two additional legitimate attacks, the
+remaining gap to the old 742 is unresolved rather than evidence that either
+implementation is right.
+
+| Bar | Source attacks | Engine attacks | Old alphaTab attribution |
+| ---: | ---: | ---: | --- |
+| 21 | 10 | 10 | same source attack count |
+| 22 | 10 | 10 | same source attack count |
+| 23 | 12 | 12 | same source attack count |
+| 24 | 9 | 9 | same source attack count |
+| 25 | 10 | 10 | same source attack count |
+| 26 | 13 | 13 | same source attack count |
+| 27 | 10 | 10 | same source attack count |
+| 28 | 10 | 10 | same source attack count |
+| 29 | 12 | 12 | same source attack count |
+| 30 | 9 | 9 | same source attack count |
+| 31 | 12 | 12 | same source attack count |
+| 32 | 13 | 13 | same source attack count |
+| 33 | 10 | 10 | same source attack count |
+| 34 | 10 | 10 | same source attack count |
+| 35 | 12 | 12 | same source attack count |
+| 36 | 9 | 9 | same source attack count |
+| 37 | 10 | 10 | same source attack count |
+| 38 | 13 | 13 | same source attack count |
+| 39 | 10 | 10 | same source attack count |
+| 40 | 10 | 10 | same source attack count |
+| 41 | 12 | 12 | same source attack count |
+| 42 | 9 | 9 | same source attack count |
+| 43 | 11 | 11 | same source attack count |
+| 44 | 13 | 13 | same source attack count |
+| 45 | 11 | 11 | same source attack count |
+| 46 | 11 | 11 | same source attack count |
+| 47 | 10 | 10 | same source attack count |
+| 48 | 10 | 10 | same source attack count |
+| 49 | 13 | 13 | same source attack count |
+| 50 | 11 | 11 | same source attack count |
+| 51 | 12 | 12 | same source attack count |
+| 52 | 7 | 7 | same source attack count |
+| 53 | 10 | 10 | same source attack count |
+| 54 | 10 | 10 | same source attack count |
+| 55 | 13 | 13 | same source attack count |
+| 56 | 11 | 11 | same source attack count |
+| 57 | 12 | 12 | same source attack count |
+| 58 | 7 | 7 | same source attack count |
+| 59 | 12 | 12 | same source attack count |
+| 60 | 23 | 23 | same source attack count |
+| 61 | 16 | 16 | same source attack count |
+| 62 | 27 | 27 | same source attack count |
+| 63 | 11 | 11 | same source attack count |
+| 64 | 13 | 13 | same source attack count |
+| 65 | 4 | 4 | same source attack count |
+| 66 | 2 | 3 | one diagnosed orphan |
+| 67 | 2 | 2 | same source attack count |
+
+Across bars 21–67, the engine differs from the source-derived attack count
+only at bar 66 (+1 orphan), while the old alphaTab total remains +2 above the
+engine total. This names the only engine/source difference seen in the ledger;
+no bar explains the old alphaTab 742 count, so no “engine is right” verdict is
+claimed for that unresolved comparison.
 
 ### Wolf piano duration ledger (source `score.xml`, part P2)
 

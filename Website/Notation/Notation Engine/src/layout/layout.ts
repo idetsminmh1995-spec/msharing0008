@@ -5,7 +5,7 @@ import { pitchName, type Pitch } from "../pitch.js";
 import { singleLineText } from "../text.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
-import { CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
+import { CHORD_FRAME_SPACING, CHORD_MARKER_ROW, CHORD_NAME_ASCENT, CHORD_NAME_DESCENT, CHORD_NAME_GAP, chordFrameHeight, chordFrameWidth, chordFrameTop, chordSymbolNameY, chordSymbolTextWidth } from "../chord-frame.js";
 import { GUITAR_MARK_BASE, GUITAR_MARK_LANE_GAP, GUITAR_MARK_MAX_LANES, GUITAR_TEXT_SIZE, bendHeight, bendLabel, guitarGlyphScale, guitarMarkLane, guitarMarkLaneY, guitarTechniqueText, guitarTextWidth } from "./guitar-marks.js";
 import { drumDisplayFor, drumDisplayForPitch, percussionKeyForNote } from "../mapping/drums.js";
 import { STEM_THICKNESS, flagAttachmentFor, stemAttachmentFor, stemHeadFor } from "./stem-anchor.js";
@@ -2978,6 +2978,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const keptLetRingMarks = marks.filter((mark, index) => mark.value !== "let ring" || !marks.slice(0, index).some((other) => other.value === "let ring" && other.pageIndex === mark.pageIndex && mark.x < other.x + guitarTextWidth(other.value) + 0.3));
   marks.splice(0, marks.length, ...keptLetRingMarks);
   alignChordGrids(chordSymbols);
+  for (const chord of chordSymbols) {
+    if (chord.frame === undefined || chord.frameX === undefined) continue;
+    const top = chordFrameTop(chord.y, chord.frame, chord.placement);
+    for (const note of chord.frame.notes) {
+      if (note.fret !== null) continue;
+      symbols.push({
+        kind: "chordMarker",
+        partId: chord.partId,
+        staffNumber: chord.staffNumber,
+        measureIndex: chord.measureIndex,
+        systemIndex: chord.systemIndex,
+        pageIndex: chord.pageIndex,
+        x: chord.frameX + (note.string - 1) * CHORD_FRAME_SPACING,
+        y: top - 0.15,
+        text: "x",
+        chordMarker: "muted",
+        ...(chord.placement === undefined ? {} : { placement: chord.placement }),
+      });
+    }
+  }
   const firstSystemByStaff = new Map<string, number>();
   for (const staff of staves) {
     const key = `${staff.partId}:${staff.staffNumber}`;

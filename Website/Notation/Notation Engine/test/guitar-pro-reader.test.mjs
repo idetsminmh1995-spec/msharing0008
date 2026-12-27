@@ -197,7 +197,7 @@ test("GP5 and GPX chord diagrams become chord symbols with a frame", () => {
     const chord = result.score.parts[0].staves[0].measures[0].chordSymbols?.[0];
     assert.equal(chord?.value, "C", `${label} chord name`);
     assert.deepEqual(chord?.frame?.notes, [
-      { string: 1, fret: 0 }, { string: 2, fret: 1 }, { string: 3, fret: 0 }, { string: 4, fret: 2 }, { string: 5, fret: 3 },
+      { string: 1, fret: 0 }, { string: 2, fret: 1 }, { string: 3, fret: 0 }, { string: 4, fret: 2 }, { string: 5, fret: 3 }, { string: 6, fret: null },
     ], `${label} chord frame`);
   }
 });

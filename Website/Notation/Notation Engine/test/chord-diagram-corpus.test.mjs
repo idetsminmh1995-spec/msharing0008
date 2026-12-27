@@ -70,6 +70,7 @@ test("every corpus diagram dot, open marker and barre stays inside its grid", ()
       const firstFret = frame.firstFret ?? 1;
       for (const note of frame.notes) {
         checked += 1;
+        if (note.fret === null) continue;
         if (note.fret === 0) {
           assert.ok(boxes.frame.top - 0.5 <= boxes.frame.top, `${path}: open marker is below the nut`);
           continue;

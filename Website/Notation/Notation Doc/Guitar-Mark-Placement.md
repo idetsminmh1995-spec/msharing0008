@@ -66,6 +66,29 @@ or span touching its own endpoint anchor, and each allowance names that
 reason in `ALLOWED`. The guard found the bend label overlapping the next
 note's text; the label moved to the left of the arrowhead.
 
+### B6 — symbol-kind contract
+
+The engine deliberately uses the following representation contract. Text is
+used where the technique is a readable instruction or has no dedicated SMuFL
+shape; Bravura glyphs are used where the notation has a stable symbol; bends
+and whammy bars remain paths because their height and release shape carry
+source-specific data.
+
+| Technique | Layout kind | Value / glyph | Reason |
+| --- | --- | --- | --- |
+| bend, whammy bar | shape mark | bend / whammy path | Variable pitch travel cannot be represented by one fixed glyph. |
+| vibrato | glyph mark | `guitarVibratoStroke` | Bravura provides the conventional wavy stroke. |
+| tap | glyph mark | `guitarLeftHandTapping` or `guitarRightHandTapping` | Handed tapping has dedicated SMuFL symbols. |
+| hammer-on, pull-off, slide | text/span | `H`, `P`, `sl.` | The label belongs to a span and remains readable at small TAB sizes. |
+| palm mute, let ring, harmonic | text | `P.M.`, `let ring`, `harm.` | These are technique instructions rather than fixed notehead symbols. |
+| dead note, ghost note | text | `x`, `( )` | The source semantics are carried as readable TAB text in this layout layer. |
+| pick up/down, rasgueado | text | `∨`, `∧`, `Rasg.` | Direction and Spanish technique labels are clearest as compact text. |
+
+`test/guitar-mark-placement.test.mjs` and `test/guitar-specific-marks.test.mjs`
+lock these kinds: paths for bend/whammy, glyphs for vibrato/tap, and text for
+the remaining labels. All glyphs come from the bundled Bravura/SMuFL mapping;
+no third-party font glyphs are introduced.
+
 ## C. TAB time signatures
 
 The previous code shrank TAB digits to fit the staff height:
@@ -106,7 +129,7 @@ inside the staff.
 ## Verification
 
 - `npm run typecheck` and `npm run build` are clean.
-- `npm test`: **836/836** tests pass.
+- `npm test`: **959/959** tests pass.
 - `npm run corpus:update` wrote 32 expectations; `npm run corpus:geometry`
   wrote 32 geometry baselines.
 - `npm run diagnostics:update` wrote 149 codes, including

@@ -294,7 +294,8 @@ export interface Direction {
 
 export interface ChordFrameNote {
   readonly string: number;
-  readonly fret: number;
+  /** `null` means the string is muted and must not be played. */
+  readonly fret: number | null;
   readonly fingering?: string;
 }
 

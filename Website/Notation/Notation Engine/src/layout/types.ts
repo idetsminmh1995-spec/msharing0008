@@ -241,7 +241,7 @@ export interface HairpinLayout {
 }
 
 export interface SymbolLayout {
-  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "dynamic" | "barline" | "brace" | "part" | "measureNumber" | "pageNumber" | "title" | "subtitle" | "composer" | "lyricist" | "copyright";
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "dynamic" | "barline" | "brace" | "part" | "measureNumber" | "pageNumber" | "title" | "subtitle" | "composer" | "lyricist" | "copyright" | "chordMarker";
   readonly partId: string;
   readonly staffNumber: number;
   readonly measureIndex: number;
@@ -254,6 +254,7 @@ export interface SymbolLayout {
   readonly text?: string;
   readonly textX?: number;
   readonly placement?: "above" | "below";
+  readonly chordMarker?: "open" | "muted";
 }
 
 export interface BeamSegment {

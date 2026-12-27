@@ -462,6 +462,10 @@ function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["
   }
   for (const note of frame.notes) {
     const noteX = x + (note.string - 1) * spacing;
+    if (note.fret === null) {
+      parts.push(`<text class="chord-muted" data-chord-muted-string="${number(note.string)}" x="${number(noteX)}" y="${number(top - 0.15)}" text-anchor="middle" font-size="0.7" font-family="serif" stroke="none">x</text>`);
+      continue;
+    }
     if (note.fret === 0) {
       parts.push(`<text x="${number(noteX)}" y="${number(top - 0.15)}" text-anchor="middle" font-size="0.7" font-family="serif" stroke="none">O</text>`);
       continue;
