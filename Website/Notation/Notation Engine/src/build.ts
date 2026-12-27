@@ -332,6 +332,62 @@ export function makePart(input: { readonly id: string; readonly name: string; re
   return { id: input.id, name: input.name, ...(input.instrumentId === undefined ? {} : { instrumentId: input.instrumentId }), ...(input.stringSetup === undefined ? {} : { stringSetup: input.stringSetup }), staves: input.staves };
 }
 
+export interface CreateScoreInput {
+  readonly id: string;
+  readonly title?: string;
+  readonly partName?: string;
+  readonly partId?: string;
+  readonly instrumentId?: string;
+  readonly meter?: { readonly beats: number; readonly beatUnit: number };
+  readonly clef?: Clef;
+  readonly keySignature?: KeySignature;
+  readonly staffId?: string;
+  readonly measureId?: string;
+  readonly voiceId?: string;
+  readonly staffLines?: number;
+}
+
+/**
+ * Create a valid empty canonical score for authoring hosts.
+ *
+ * This is deliberately a score constructor, not an editor-history API. The
+ * returned document contains one part, one staff, one measure and one empty
+ * voice; hosts add authoring policy and undo/redo outside the Engine.
+ */
+export function createScore(input: CreateScoreInput): ScoreDocument {
+  const meter = input.meter ?? { beats: 4, beatUnit: 4 };
+  const partId = input.partId ?? `${input.id}-part-1`;
+  const instrumentId = input.instrumentId ?? `${input.id}-instrument-1`;
+  const staffId = input.staffId ?? `${input.id}-staff-1`;
+  const measureId = input.measureId ?? `${input.id}-measure-1`;
+  const voiceId = input.voiceId ?? `${input.id}-voice-1`;
+  const instrumentName = input.partName ?? "Piano";
+  const time = makeTime(meter.beats, meter.beatUnit);
+  const measure = makeMeasure({
+    id: measureId,
+    number: "1",
+    length: fraction(meter.beats, meter.beatUnit),
+    attributes: makeAttributes({
+      clef: input.clef ?? makeClef("G", 2),
+      key: input.keySignature ?? makeKey(0, "major"),
+      time,
+    }),
+    voices: [makeVoice({ id: voiceId, number: 1, events: [] })],
+  });
+  const part = makePart({
+    id: partId,
+    name: instrumentName,
+    instrumentId,
+    staves: [makeStaff({ id: staffId, number: 1, lines: input.staffLines ?? 5, measures: [measure] })],
+  });
+  return makeScore({
+    id: input.id,
+    ...(input.title === undefined ? {} : { title: input.title }),
+    instruments: [makeInstrument({ id: instrumentId, name: instrumentName })],
+    parts: [part],
+  });
+}
+
 export function makeScore(input: {
   readonly id: string;
   readonly title?: string;

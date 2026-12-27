@@ -6,8 +6,8 @@ import * as engineApi from "../dist/index.js";
 import {
   chordFrameFromFrets, createGlyphLibrary, fraction, hitTest, hitTestChordSymbol, hitTestEvent, hitTestMeasure, layoutScore,
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart,
-  addTimingPositions, applyCommand, applyTransaction, duration, effectiveTimingDuration, makePitch, makeScore, makeStaff,
-  makeTime, makeVoice, makeWrittenDuration, renderSvg, timingPosition, transposeScore,
+  addTimingPositions, applyCommand, applyTransaction, createScore, duration, effectiveTimingDuration, makePitch, makeScore, makeStaff,
+  makeTime, makeVoice, makeWrittenDuration, renderSvg, timingPosition, transposeScore, validateScore,
 } from "../dist/index.js";
 
 const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
@@ -172,6 +172,23 @@ test("timing compatibility helpers normalize exact values and apply tuplets", ()
   assert.throws(() => duration(0), /positive/);
   assert.throws(() => timingPosition(-1), /non-negative/);
   assert.throws(() => effectiveTimingDuration(fraction(1, 4), { actual: 0, normal: 2 }), /positive/);
+});
+
+test("createScore builds a valid canonical blank score without editor history", () => {
+  const score = createScore({
+    id: "blank-score",
+    title: "Blank",
+    partName: "Piano",
+    meter: { beats: 3, beatUnit: 4 },
+    clef: makeClef("G", 2),
+  });
+  assert.equal(score.schemaVersion, 1);
+  assert.equal(score.title, "Blank");
+  assert.equal(score.parts[0].staves[0].measures[0].length.numerator, 3);
+  assert.equal(score.parts[0].staves[0].measures[0].length.denominator, 4);
+  assert.deepEqual(score.parts[0].staves[0].measures[0].voices[0].events, []);
+  assert.equal(validateScore(score).some((item) => item.severity === "error"), false);
+  assert.equal("history" in score, false);
 });
 
 test("typed commands apply immutably with stable IDs across insert, replace, measure, and voice", () => {

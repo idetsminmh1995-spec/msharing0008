@@ -3,7 +3,7 @@
 **Plan date:** 2026-12-27
 **Status:** Canonical Engine implementation is the intended source of truth, but
 legacy consumer migration and the public-bundle retirement gate are not closed.
-Current clean verification is **964/964 passed, 0 failures**; the documentation
+Current clean verification is **965/965 passed, 0 failures**; the documentation
 consistency gate is green. Legacy consumer migration and bundle retirement remain
 open independently.
 The release-test contract retains **959/959** as a historical baseline only; it is
@@ -141,8 +141,8 @@ download, rasterization and UI workflows remain host-owned.
 | Gate | Evidence required | Current state |
 |---|---|---|
 | Type/build | `npm run typecheck`, `npm run build` | existing Engine gate; rerun after docs gate is green |
-| Unit/fixture suite | clean `npm run verify` from empty `dist/` | 964/964 passed; 0 failures |
-| Public surface | generated `PUBLIC_SURFACE.md` matches `dist/**/*.d.ts` | 359 exports measured; curation is planned |
+| Unit/fixture suite | clean `npm run verify` from empty `dist/` | 965/965 passed; 0 failures |
+| Public surface | generated `PUBLIC_SURFACE.md` matches `dist/**/*.d.ts` | 361 exports measured; curation is planned |
 | Edit API | command/transaction, immutable result, rollback, diagnostic, stable-ID tests | Stage 3 implementation present; consumer parity open |
 | Format readers | declared fixtures, loss diagnostics, bounded input tests | implemented bounded subsets |
 | SVG/playback parity | same input/options and same command script compared with legacy before removal | planned; required before Phase 5 |
@@ -164,9 +164,9 @@ Until then, legacy files remain protected.
 
 ## 5. Open work — ထပ်လုပ်သင့်တဲ့အရာများ
 
-- Fix the Plan/DOC test-count consistency gate and rerun clean verification.
-- Complete `createScore` blank-score creation from the Create setup with typed
-  canonical fields and diagnostics.
+- Keep the Plan/DOC test-count consistency gate green after future changes.
+- Integrate the implemented canonical `createScore` into the Create setup and
+  add consumer parity coverage with the current host workflow.
 - Complete parity tests using the same command script against legacy and canonical
   paths, comparing score, SVG/source IDs and playback timeline.
 - Decide the curated named-export surface; no low-level helper is deleted without
