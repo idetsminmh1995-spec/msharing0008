@@ -257,3 +257,149 @@ The checks were run after creating this plan and did not modify implementation s
 - **Notation Engine:** after `rm -rf Website/Notation/Notation Engine/dist`, `npm run verify` passed **961/961**, 0 failed. The verification script itself performs clean/typecheck/build/dist checks/test execution as defined in `Website/Notation/Notation Engine/package.json:20-27`.
 - **Before/after change count:** implementation/test files changed by this step: **0 before, 0 after**; test definitions and test totals were unchanged. The only new path is this plan document.
 - **Final status:** `git status --short` reports only `?? Website/Web/Web Plan/Notation-Editor-Layout-Plan.md`; `git diff --name-only` is empty because the only change is a new untracked plan. No code, Writer behavior, Engine source, or public Engine bundle changed.
+
+## 13. Study update — Notation Lab → Notation Editor live flow (2026-12-27)
+
+**Requested by the owner:** study the flow from
+`https://msharing0008.idetsminmh1995.workers.dev/notation-lab` (Writer Engine
+entry) to
+`https://msharing0008.idetsminmh1995.workers.dev/notation-editor` before adding
+the Side Bar. This section is still **study only**; the Side Bar steps in §10
+remain **NOT STARTED**.
+
+### 13.1 Deployment and route resolution
+
+- `wrangler.jsonc` serves static assets from `./Website/Web/Web` with Cloudflare
+  assets. Both `/notation-lab` and `/notation-lab.html` return the same document
+  (and likewise for `/notation-editor`); the Worker only handles `/api/*`
+  (`Website/Worker/worker.js:362-405`). The Editor itself navigates to the
+  `.html` paths (`notation-lab.js:55`, `:141`; `notation-editor.js:95`), so the
+  deployment must keep serving the `.html` aliases.
+- Deployed bytes were compared with `main` @ `8dc00498`: every loaded asset
+  (`notation-editor.js`, `notation-engine.js`, `notation-engine-public.js`,
+  `writer-notation-workspace.js/.css`, `writer-score-adapter.js`,
+  `writer-history.js`, `notation-file.js`, `writer-output.js`,
+  `writer-entry-chooser.js`, `styles.css`) is byte-identical. The two HTML pages
+  differ only by a trailing newline. The live site therefore reflects the current
+  repository; no deployment drift was found.
+
+### 13.2 End-to-end flow (current source)
+
+```text
+/notation-lab  (Writer Engine entry)
+  ├─ Open   → hidden file input → file saved to IndexedDB "handoff"
+  │           → location.assign("notation-editor.html")
+  ├─ Create → window.WriterEngine.openCreateDialog() (writer-entry-chooser.js)
+  │           → shared #create-score-panel moved into the <dialog>
+  │           → step 1 instrument + sheet (sheet list depends on instrument)
+  │           → step 2 title/composer/key/BPM/time signature
+  │           → Done → sessionStorage "msharing.notationEditor.pendingSetup.v1"
+  │           → location.assign("notation-editor.html")
+  └─ Scan   → "coming soon" status only
+
+/notation-editor
+  ├─ <header class="site-header">  global site navigation (56px desktop / 52px phone)
+  ├─ notation-engine-public.js (canonical browser bundle) + writer-notation-glyphs.js
+  ├─ module notation-editor.js
+  │    ├─ mounts shared workspace into <main data-writer-workspace>
+  │    │    (fixed 42px workspace Header with 36 controls, score surface,
+  │    │     fixed 32px Bottom Bar with Play/Pause/Stop + sound status)
+  │    ├─ loads Bravura.otf → createGlyphLibrary
+  │    └─ boot precedence:
+  │         1. IndexedDB handoff file   (consumePendingFile, :1556)
+  │         2. sessionStorage setup     (setScoreFromSetup, :1666-1671)
+  │         3. localStorage draft       (restoreDraft + validateScore, :1579)
+  │         4. default piano single staff (setScoreFromSetup({}), :1675)
+  └─ every edit → WriterHistory → persistDraft → render()
+        render → toCanonicalScore → Engine renderScore/renderPageSvg,
+                 buildPlaybackTimeline + buildCursorMap
+```
+
+Observed live (headless Chromium, Create → Piano / Grand staff → Done): the
+Editor opened with status "Created a 2-staff Piano score (grand staff (treble +
+bass clef)).", 36 Header controls, G+F clefs rendered, and **no console errors**.
+The saved draft contains staves `[[1,5,"G"],[2,5,"F"]]`.
+
+### 13.3 Measured geometry baseline (before the Side Bar)
+
+| Viewport | Site header | Workspace header | Score surface | Bottom bar | A4 page |
+|---|---|---|---|---|---|
+| 1440×900 | 0–56px | y=56, h=42 | y=98, w=1425 | y=868, h=32 | x=273, w=880, h=1244 (centred) |
+| 390×844 | 0–52px | y=52, h=42 | w=390 | y=812, h=32 | x=10, w=370 |
+
+On phone the Header control strip scrolls horizontally (Back, then the first
+~10 controls visible); the Bottom Bar stays fixed and the sound text is
+truncated ("SoundFont not load…"). The score page stays centred.
+
+### 13.4 Integration notes for the Side Bar
+
+- **Attachment point.** `notation-editor.html:39` exposes one empty
+  `<main class="notation-editor-page">` root that `mountNotationWorkspace()`
+  fills. The Side Bar should be an Editor-only sibling inside that root (or an
+  Editor-only wrapper), rendered by `notation-editor.js` / a new Editor-only
+  module + stylesheet, so that `writer-notation-workspace.js/.css` and its
+  Writer mirror stay byte-identical (parity test 23/23 today).
+- **Geometry.** The workspace Header is `position: fixed` at
+  `top: var(--header-height)`; the Bottom Bar is fixed at the bottom; the score
+  surface relies on `margin-top: 42px` and bottom padding. A Side Bar must
+  offset itself by the same variables (`--header-height` + 42px top, 32px +
+  safe-area bottom) and must not change the root display model of the shared
+  workspace markup.
+- **State the Side Bar can read today (Editor-side):** mode/duration/alter/voice/
+  view/swing/status/sound status, selection (`selectedMeasureId`,
+  `selectedVoiceId`, `selectedSourceId`), undo/redo availability and labels
+  (`updateWorkspace()`, `notation-editor.js:531-559`). Any mutating control must
+  go through `applyToolbarCommands()` → `WriterHistory` so Undo/Redo and the
+  draft stay consistent.
+- **Legacy dependency still open.** `notation-editor.js:1-10` still imports
+  `./notation-engine.js` (legacy Web runtime) for `createScore`,
+  `applyHistoryCommand`, `applyHistoryTransaction` and timing helpers, while
+  rendering already uses the canonical `MSharingNotationEngine` bundle. The
+  canonical `createScore`/`applyCommand` now exist, so this import is the
+  remaining single-engine migration item. The Side Bar work should not add new
+  legacy imports; migrating the Editor import first keeps the Side Bar step
+  small and avoids touching the same file twice.
+
+### 13.5 Sound-while-writing gap (product requirement check)
+
+The owner's target is MuseScore-like authoring where notes sound while they are
+written. Current behavior: `insertEvent()` (`notation-editor.js:854-944`) never
+calls the Sound Engine. Sound loads lazily ~1.2 s after a render only if the
+score already has notes (`scheduleSoundPreload`, `:1280-1288`), and
+`soundEngine.play(documentModel, ...)` is only called from the Play transport
+(`playScore`, `:1294-1335`). There is no single-note/chord preview on insertion
+or selection. This is a missing feature, not a bug, and should become its own
+step after the Side Bar shell exists.
+
+### 13.6 Test evidence gathered during this study
+
+- Writer workspace parity/contract test: **23/23 pass**.
+- `Website/Web/test-notation-open-browser.mjs`: **fails at :209** ("piano grand
+  staff must pair treble and bass clefs", actual `['G']`, expected
+  `['G','F']`). This is a **test race, not a product regression**: the helper
+  polls the `localStorage` draft and breaks on the draft left by the previously
+  opened file before the new setup is persisted. The live probe above shows the
+  same setup producing `[[1,5,"G"],[2,5,"F"]]`.
+
+### 13.7 Added steps (all NOT STARTED)
+
+1. **NOT STARTED — 2a: de-race `test-notation-open-browser.mjs` createScore
+   helper.** Wait until the draft title matches the new score; the test fails
+   before the change (currently `['G']`) and passes after. No product code.
+2. **NOT STARTED — 2b: migrate the Editor import to the canonical Engine**
+   (`createScore` → `MSharingNotationEngine.createScore`, history commands →
+   `applyCommand`/`applyTransaction`, timing helpers → canonical names), with
+   adapter parity tests, then remove the `./notation-engine.js` import.
+3. **NOT STARTED — 3: Side Bar shell** (owner-approved contents, Editor-only
+   markup/CSS) with the layout, keyboard, phone and RTL/Burmese steps of §10.
+4. **NOT STARTED — 4: sound-while-writing** preview through the Sound Engine,
+   driven by the canonical timeline, after the shell exists.
+
+### 13.8 Owner questions for the Side Bar (still empty)
+
+1. What items go in the Side Bar, in what order and groups? (Example candidates
+   only, not decisions: instrument/sound, part/staff, measure/bar, voices,
+   dynamics, tempo/repeat, lyrics, properties, diagnostics.)
+2. Left or right? Collapsible, always visible, or overlay?
+3. Should sound-while-writing start together with the Side Bar (13.7 step 4) or
+   before it?
