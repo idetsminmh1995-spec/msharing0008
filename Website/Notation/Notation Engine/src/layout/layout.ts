@@ -2128,7 +2128,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 const targetX = markAnchor.x + 1.6 * lineSpacing;
                 const label = technique.kind === "bend" ? bendLabel(technique.alter) : "whammy";
                 marks.push({
-                  kind: "technique", pageIndex, sourceId: event.id, value: label, shape: technique.kind === "bend" ? "bend" : "whammy",
+                  kind: "technique", pageIndex, sourceId: event.id, value: label, technique: technique.kind, shape: technique.kind === "bend" ? "bend" : "whammy",
                   x: markAnchor.x, y: markAnchor.y, x2: targetX, y2: targetY, placement, lane,
                   labelX: targetX - guitarTextWidth(label) - 0.2 * lineSpacing,
                   labelY: targetY + (placement === "below" ? 0.9 : 0.35) * lineSpacing,
@@ -2142,7 +2142,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 const box = metrics(glyphName).bBox;
                 const scale = guitarGlyphScale(box);
                 const center = ((box.bBoxNE[0] + box.bBoxSW[0]) / 2) * scale;
-                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: wide ? "wide-vibrato" : "vibrato", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: wide ? "wide-vibrato" : "vibrato", technique: "vibrato", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
                 continue;
               }
               if (technique.kind === "tap") {
@@ -2150,13 +2150,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 const box = metrics(glyphName).bBox;
                 const scale = guitarGlyphScale(box);
                 const center = ((box.bBoxNE[0] + box.bBoxSW[0]) / 2) * scale;
-                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "tap", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
+                marks.push({ kind: "technique", pageIndex, sourceId: event.id, value: "tap", technique: "tap", glyphName, glyphScale: scale, x: markAnchor.x - center, y: markY, placement, lane });
                 continue;
               }
               const label = guitarTechniqueText(technique);
               const width = guitarTextWidth(label);
               marks.push({
-                kind: "technique", pageIndex, sourceId: event.id, value: label, lane,
+                kind: "technique", pageIndex, sourceId: event.id, value: label, technique: technique.kind, lane,
                 x: markAnchor.x - width / 2, y: markY, placement,
               });
             }

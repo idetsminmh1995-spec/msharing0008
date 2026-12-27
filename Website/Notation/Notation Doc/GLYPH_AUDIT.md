@@ -7,9 +7,9 @@ has to look at them.
 
 ## What is generated
 
-There are 23 family sheets under
+There are 26 family sheets under
 `Notation Engine/test/fixtures/glyph-sheets/`, plus
-`glyph-sheets.json`, the machine-readable index.
+`glyph-sheets.json`, the machine-readable index (27 committed sheet artifacts).
 
 | Family | Sheet | Proves | Does not prove |
 | --- | --- | --- | --- |
@@ -36,15 +36,22 @@ There are 23 family sheets under
 | Chord symbols | `chord-symbols.svg` | chord names and diagrams reach page 0 | diagram alignment and base-fret clearance (separate guard) |
 | Percussion | `percussion.svg` | GM percussion noteheads reach page 0 | kit-specific mapping beyond the GM table |
 | TAB techniques | `tab-techniques.svg` | guitar marks and TAB frets reach page 0 | technique completeness beyond the declared set |
+| Guitar techniques | `guitar-techniques.svg` | the guitar-specific mark set reaches the TAB staff | every source technique outside the declared set |
+| Guitar technique marks | `guitar-technique-marks.svg` | bend, slide, hammer-on, pull-off, harmonic, palm mute, vibrato and let ring each reach the TAB staff | the line/text marks have no Bravura glyph; each is recorded as a diagnostic |
+| Guitar chord diagrams | `guitar-chord-diagrams.svg` | C, G, D, F and Bm grids reach the standard staff | the grid is drawn as lines and dots, not a Bravura glyph; each is recorded as a diagnostic |
 
 ## Structural checks
 
 `test/glyph-sheets.test.mjs` asserts, for every sheet:
 
 - the SVG exists, starts with a `viewBox`, and has at least one entry;
-- every entry names a glyph with a Bravura bBox and advance width;
+- every glyph entry names a glyph with a Bravura bBox and advance width;
+- every text or custom-path entry records an explicit fallback diagnostic
+  instead of claiming a Bravura glyph;
 - the engine's glyph library reports the same bBox, advance width and anchors
   as `Bravura.json`;
+- every item sits on a five-line staff (six-line for TAB) and its caption
+  states the SMuFL name, expected position and observed offset;
 - direct sheets carry `data-glyph`, `data-x`, `data-y` and `data-scale`, and the
   numbers match the report;
 - score sheets contain the path of every glyph they report on the rendered

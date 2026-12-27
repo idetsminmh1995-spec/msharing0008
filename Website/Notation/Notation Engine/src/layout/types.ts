@@ -1,4 +1,4 @@
-import type { AccidentalDisplay, ChordFrame, Diagnostic, StaffDisplay } from "../model.js";
+import type { AccidentalDisplay, ChordFrame, Diagnostic, GuitarTechniqueKind, StaffDisplay } from "../model.js";
 import type { GlyphAnchors, GlyphBBox } from "../smufl/types.js";
 
 export interface GlyphMetrics {
@@ -329,6 +329,8 @@ export interface MarkLayout {
   readonly labelX?: number;
   readonly labelY?: number;
   readonly bendType?: "bend" | "release" | "pre-bend" | "pre-bend-release";
+  /** A text mark's value alone does not name its source technique kind. */
+  readonly technique?: GuitarTechniqueKind;
 }
 
 export interface LyricLayout {

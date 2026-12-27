@@ -9,7 +9,7 @@ not committed, so they are not listed here.
 
 | Artifact | Generator | Freshness guard |
 | --- | --- | --- |
-| `test/fixtures/glyph-sheets/*.svg` (24 sheets) | `npm run glyph:sheets` | `test/generated-artifacts-freshness.test.mjs` (byte for byte), `test/glyph-sheet-geometry.test.mjs`, `test/glyph-sheets.test.mjs`, `test/glyph-sheet-captions.test.mjs`, `test/glyph-position-report.test.mjs` |
+| `test/fixtures/glyph-sheets/*.svg` (26 sheets) | `npm run glyph:sheets` | `test/generated-artifacts-freshness.test.mjs` (byte for byte), `test/glyph-sheet-geometry.test.mjs`, `test/glyph-sheets.test.mjs`, `test/glyph-sheet-captions.test.mjs`, `test/glyph-position-report.test.mjs` |
 | `test/fixtures/glyph-sheets/glyph-sheets.json` | `npm run glyph:sheets` | `test/generated-artifacts-freshness.test.mjs` (byte for byte) |
 | `test/fixtures/coverage-sheets/*.svg` (2 sheets) | `npm run coverage:sheets` | `test/generated-artifacts-freshness.test.mjs` (byte for byte), `test/corpus-coverage.test.mjs` |
 | `test/fixtures/percussion-gm-35-81-and-groove.svg` | `npm run percussion:snapshot` | `test/generated-artifacts-freshness.test.mjs` (byte for byte), `test/percussion-engraving.test.mjs` |
@@ -26,26 +26,31 @@ not committed, so they are not listed here.
 
 ## Sheet count
 
-There are 24 SVG sheets plus the `glyph-sheets.json` index. The task text says
-"25 sheets"; this repository has 24 sheet SVGs and one committed JSON index.
-All 25 committed sheet artifacts are covered by the byte-for-byte guard.
+There are **26 SVG sheets** plus the `glyph-sheets.json` index, so the directory
+holds **27 committed sheet artifacts**. The earlier "25 sheets" wording counted
+24 SVGs plus the JSON index; the two guitar review sheets added on 2026-12-06
+bring the SVG count to 26. `test/glyph-sheets.test.mjs` asserts the 26 families,
+the 26 `.svg` files and the JSON index, and the byte-for-byte test names any
+stale sheet.
 
-## Regenerated on 2026-12-06
+## Current artifact hashes (2026-12-06)
 
-Before hashes are `git show HEAD:...` at `3cac26c6`; after hashes are the files
-committed by this pass. Only the first 16 hex characters are shown.
+Before hashes are `git show HEAD:...` at `3cac26c6`; after hashes are the
+current committed files. Only the first 16 hex characters are shown.
 
 | Artifact | Before | After |
 | --- | --- | --- |
-| `glyph-sheets/percussion.svg` | `beecbc1a77d3d543` | `72e7d726ab023676` |
+| `glyph-sheets/percussion.svg` | `beecbc1a77d3d543` | `09375adfb152bd40` |
 | `glyph-sheets/time-signatures.svg` | `fc8e300091b63056` | `06cc7c2749bdb220` |
-| `glyph-sheets/glyph-sheets.json` | `196de9ec0ca57c53` | `667adb18e540d9a1` |
-| `coverage-sheets/coverage-orchestra.svg` | `ef299d84c282e9e3` | `bfc45f14cdf38ff4` |
-| `percussion-gm-35-81-and-groove.svg` | `15112f6d6f6424ed` | `15112f6d6f6424ed` (unchanged) |
+| `glyph-sheets/glyph-sheets.json` | `196de9ec0ca57c53` | `fc6b42a676ea1942` |
+| `glyph-sheets/guitar-technique-marks.svg` | — | `512a5e1a6be5e73d` (new) |
+| `glyph-sheets/guitar-chord-diagrams.svg` | — | `e4245ad1e5d6e1fc` (new) |
+| `coverage-sheets/coverage-orchestra.svg` | `ef299d84c282e9e3` | `e5bd303286dba923` |
+| `percussion-gm-35-81-and-groove.svg` | `15112f6d6f6424ed` | `cfc3bf731b8a67df` |
 
-All 24 glyph sheets were regenerated; the three listed here are the ones whose
-content changed in a way the review cares about. The coverage sheet moved
-because its committed copy predated the current renderer.
+All 26 glyph sheets were regenerated; the rows above are the ones whose content
+changed in a way the review cares about. The coverage sheet moved because its
+committed copy predated the current renderer.
 
 ## Adding an artifact
 

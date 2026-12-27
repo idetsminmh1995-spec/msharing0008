@@ -51,6 +51,15 @@ test("every sheet caption names its glyph, position and Bravura reference", () =
       close(caption.x, stored.x, `${family.id} ${caption.id} x`);
       close(caption.y, stored.y, `${family.id} ${caption.id} y`);
       close(caption.scale, stored.scale, `${family.id} ${caption.id} scale`);
+      if (stored.reference?.source === "none") {
+        assert.ok(typeof stored.diagnostic === "string" && stored.diagnostic.length > 0, `${family.id} ${caption.id} falls back without a diagnostic`);
+        close(caption.advance, 0, `${family.id} ${caption.id} advance`);
+        close(caption.bBoxNE[0], 0, `${family.id} ${caption.id} bBoxNE[0]`);
+        close(caption.bBoxNE[1], 0, `${family.id} ${caption.id} bBoxNE[1]`);
+        close(caption.bBoxSW[0], 0, `${family.id} ${caption.id} bBoxSW[0]`);
+        close(caption.bBoxSW[1], 0, `${family.id} ${caption.id} bBoxSW[1]`);
+        continue;
+      }
       const name = referenceName(stored);
       const bBox = bravura.glyphBBoxes[name];
       const advance = bravura.glyphAdvanceWidths[name];

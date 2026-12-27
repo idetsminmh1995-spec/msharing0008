@@ -117,6 +117,7 @@ export function referenceFor(glyphs, name) {
 }
 
 export function referenceText(reference) {
+  if (reference.source === "none") return reference.reason ?? "no Bravura glyph";
   return `adv ${reference.advanceWidth}; bBox [${reference.bBoxSW[0]},${reference.bBoxSW[1]}]–[${reference.bBoxNE[0]},${reference.bBoxNE[1]}]`;
 }
 
@@ -126,7 +127,7 @@ export function captionGroup(entry, x, y, options = {}) {
   const lineHeight = fontSize * 1.25;
   const lines = [
     ...(entry.rowLabel === undefined ? [] : [`row: ${entry.rowLabel}`]),
-    `SMuFL: ${entry.glyph}`,
+    `SMuFL: ${entry.smuflName ?? entry.glyph}`,
     `internal: ${entry.internal}`,
     `expected: ${entry.position}`,
     ...(entry.expectedOffset === undefined ? [] : [`offset: expected ${entry.expectedOffset.toFixed(2)}; observed ${entry.observedOffset.toFixed(2)}`]),
