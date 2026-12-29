@@ -1,5 +1,5 @@
 import {
-  R2SoundFontLoader,
+  RepoSoundFontLoader,
   SOUND_FONT_MODELS,
   SoundEngine,
   SpessaSynthBrowserBackend,
@@ -459,7 +459,6 @@ function occupiedBy(events, onset, eventDuration) {
 
 function render() {
   updateWorkspace();
-  scheduleSoundPreload();
 }
 
 const A4_PAGE_WIDTH = 80;
@@ -1377,7 +1376,7 @@ function loadSound(modelId) {
     return Promise.resolve(false);
   }
   soundLoading = true;
-  soundStatus = `Loading ${model.displayName} (${model.bytes.toLocaleString()} bytes) from the public Sound Engine host…`;
+  soundStatus = `Loading ${model.displayName} (${model.bytes.toLocaleString()} bytes) from this site…`;
   updateWorkspace();
   soundLoadPromise = (async () => {
     try {
@@ -1385,7 +1384,7 @@ function loadSound(modelId) {
       if (!context) throw new Error("Web Audio AudioContext is not available in this browser.");
       if (!soundEngine) {
         const backend = new SpessaSynthBrowserBackend(context, { workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url) });
-        soundEngine = new SoundEngine(new R2SoundFontLoader(), backend, { onEnded: finishPlayback });
+        soundEngine = new SoundEngine(new RepoSoundFontLoader(), backend, { onEnded: finishPlayback });
       }
       await soundEngine.load(modelId);
       loadedSoundModel = modelId;
@@ -1418,7 +1417,7 @@ function scheduleSoundPreload() {
   if (connection?.saveData === true) return;
   soundPreloadScheduled = true;
   window.setTimeout(() => {
-    if (documentModel && loadedSoundModel === null && soundLoadPromise === null) void loadSound("ms-basic");
+    if (documentModel && loadedSoundModel === null && soundLoadPromise === null) void loadSound("muse-score-general");
   }, 1200);
 }
 
@@ -1639,7 +1638,7 @@ function setEditCursor(eventId) {
 
 async function ensurePlaybackSound() {
   if (loadedSoundModel !== null) return true;
-  return loadSound("ms-basic");
+  return loadSound("muse-score-general");
 }
 
 async function handleTransport(action) {

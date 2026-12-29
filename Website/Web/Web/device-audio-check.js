@@ -1,4 +1,4 @@
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=bfd90942fe43";
+import { RepoSoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=bfd90942fe43";
 
 const runButton = document.querySelector("[data-run]");
 const copyButton = document.querySelector("[data-copy]");
@@ -89,14 +89,14 @@ const runCheck = async () => {
       return connected;
     };
 
-    const loader = new R2SoundFontLoader();
+    const loader = new RepoSoundFontLoader();
     const backend = new SpessaSynthBrowserBackend(context, {
       workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
     });
     const engine = new SoundEngine(loader, backend);
     status.textContent = "Loading the SoundFont...";
     const loadStart = performance.now();
-    await engine.load("ms-basic");
+    await engine.load("muse-score-general");
     result.loadMs = performance.now() - loadStart;
 
     status.textContent = "Measuring the first sound...";

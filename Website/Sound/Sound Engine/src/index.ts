@@ -13,9 +13,8 @@ import {
   type ScoreEvent,
 } from "m-sharing-notation-engine";
 
-export const SOUND_ENGINE_VERSION = "0.1.0" as const;
-export const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
-export const SOUND_ENGINE_MANIFEST_URL = `${R2_PUBLIC_BASE}/SoundEngine/manifest.json`;
+export const SOUND_ENGINE_VERSION = "0.2.0" as const;
+export const SOUND_ENGINE_MANIFEST_URL = new URL("../../Sound/Sound Engine/assets/soundfonts/manifest.json", import.meta.url).href;
 
 export type SoundFontModelId = string;
 
@@ -23,10 +22,11 @@ export interface SoundFontModel {
   readonly id: SoundFontModelId;
   readonly displayName: string;
   readonly format: "sf2" | "sf3";
-  readonly objectKey: string;
+  readonly path: string;
   readonly bytes: number;
   readonly sha256: string;
-  readonly source: string;
+  readonly licenseId: string;
+  readonly sourceUrl: string;
   readonly contentType?: string;
 }
 
@@ -40,30 +40,11 @@ export const SOUND_FONT_MODELS: Readonly<Record<SoundFontModelId, SoundFontModel
     id: "muse-score-general",
     displayName: "MuseScore General SF2",
     format: "sf2",
-    objectKey: "SoundEngine/Model 1/MuseScore_General.sf2",
+    path: "../../Sound/Sound Engine/assets/soundfonts/MuseScore_General/MuseScore_General.sf2",
     bytes: 215614036,
     sha256: "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
-    source: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
-    contentType: "audio/x-soundfont",
-  },
-  "fluid-r3-gm": {
-    id: "fluid-r3-gm",
-    displayName: "FluidR3 GM",
-    format: "sf2",
-    objectKey: "SoundEngine/Model 2/FluidR3_GM.sf2",
-    bytes: 148398306,
-    sha256: "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
-    source: "https://github.com/pianobooster/fluid-soundfont/releases/tag/v3.1",
-    contentType: "audio/x-soundfont",
-  },
-  "ms-basic": {
-    id: "ms-basic",
-    displayName: "MuseScore MS Basic",
-    format: "sf3",
-    objectKey: "SoundEngine/Model 3/MS Basic.sf3",
-    bytes: 51278610,
-    sha256: "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c",
-    source: "https://github.com/musescore/MuseScore/tree/deprecated_master/share/sound",
+    licenseId: "MIT",
+    sourceUrl: "https://download.musescore.com/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
     contentType: "audio/x-soundfont",
   },
 };
@@ -89,9 +70,9 @@ function parseSoundFontModel(value: unknown, index: number): SoundFontModel {
   const id = requiredString(value.id, `models[${index}].id`);
   const format = value.format;
   if (format !== "sf2" && format !== "sf3") throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].format must be sf2 or sf3`);
-  const objectKey = requiredString(value.objectKey, `models[${index}].objectKey`);
-  if (objectKey.startsWith("/") || objectKey.split("/").some((part) => part === ".." || part === "")) {
-    throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].objectKey must be a relative R2 key`);
+  const path = requiredString(value.path, `models[${index}].path`);
+  if (path.startsWith("/") || path.includes("\\") || path.split("/").some((part) => part === "")) {
+    throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].path must be a safe relative path`);
   }
   const sha256 = requiredString(value.sha256, `models[${index}].sha256`);
   if (!/^[0-9a-f]{64}$/i.test(sha256)) throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].sha256 must be 64 hex characters`);
@@ -100,10 +81,11 @@ function parseSoundFontModel(value: unknown, index: number): SoundFontModel {
     id,
     displayName: requiredString(value.displayName, `models[${index}].displayName`),
     format,
-    objectKey,
+    path,
     bytes: requiredPositiveInteger(value.bytes, `models[${index}].bytes`),
     sha256: sha256.toLowerCase(),
-    source: requiredString(value.source, `models[${index}].source`),
+    licenseId: requiredString(value.licenseId, `models[${index}].licenseId`),
+    sourceUrl: requiredString(value.sourceUrl, `models[${index}].sourceUrl`),
     ...(contentType === undefined ? {} : { contentType }),
   };
 }
@@ -111,13 +93,8 @@ function parseSoundFontModel(value: unknown, index: number): SoundFontModel {
 export function parseSoundFontManifest(value: unknown): SoundFontManifest {
   if (!isRecord(value)) throw new Error("SOUNDFONT_MANIFEST_INVALID: manifest must be an object");
   if (value.version !== 1) throw new Error("SOUNDFONT_MANIFEST_INVALID: version must be 1");
-  const rawModels = Array.isArray(value.models)
-    ? value.models
-    : isRecord(value.models)
-      ? Object.values(value.models)
-      : null;
-  if (rawModels === null) throw new Error("SOUNDFONT_MANIFEST_INVALID: models must be an array or object");
-  const models = rawModels.map((model, index) => parseSoundFontModel(model, index));
+  if (!Array.isArray(value.models)) throw new Error("SOUNDFONT_MANIFEST_INVALID: models must be an array");
+  const models = value.models.map((model, index) => parseSoundFontModel(model, index));
   const ids = new Set<string>();
   for (const model of models) {
     if (ids.has(model.id)) throw new Error(`SOUNDFONT_MANIFEST_INVALID: duplicate model id ${model.id}`);
@@ -140,22 +117,30 @@ export async function loadSoundFontManifest(url: string = SOUND_ENGINE_MANIFEST_
 export function soundFontUrl(
   model: SoundFontModelId,
   models: Readonly<Record<SoundFontModelId, SoundFontModel>> = SOUND_FONT_MODELS,
-  baseUrl: string = R2_PUBLIC_BASE,
+  baseUrl?: string,
 ): string {
   const entry = models[model];
   if (entry === undefined) throw new Error(`SOUNDFONT_MODEL_UNKNOWN: ${model}`);
-  return `${baseUrl.replace(/\/+$/, "")}/${entry.objectKey.split("/").map(encodeURIComponent).join("/")}`;
+  return new URL(entry.path, baseUrl ?? import.meta.url).href;
 }
 
-export function soundFontAssetUrl(model: SoundFontModelId, baseUrl: string): string {
-  return `${baseUrl.replace(/\/+$/, "")}/api/sound-engine/asset/${encodeURIComponent(model)}`;
+export interface SoundFontLoadProgress {
+  readonly loadedBytes: number;
+  readonly totalBytes: number;
 }
+
+export type SoundFontProgressCallback = (progress: SoundFontLoadProgress) => void;
 
 export interface SoundFontLoader {
-  load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+  load(model: SoundFontModelId, signal?: AbortSignal, onProgress?: SoundFontProgressCallback): Promise<ArrayBuffer>;
 }
 
-export class R2SoundFontLoader implements SoundFontLoader {
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export class RepoSoundFontLoader implements SoundFontLoader {
   private readonly fetchImpl: typeof fetch;
   private readonly models: Readonly<Record<SoundFontModelId, SoundFontModel>>;
   private readonly urlFor: (model: SoundFontModelId) => string;
@@ -170,15 +155,44 @@ export class R2SoundFontLoader implements SoundFontLoader {
     this.urlFor = urlFor ?? ((model) => soundFontUrl(model, models));
   }
 
-  async load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer> {
+  async load(model: SoundFontModelId, signal?: AbortSignal, onProgress?: SoundFontProgressCallback): Promise<ArrayBuffer> {
     const entry = this.models[model];
     if (entry === undefined) throw new Error(`SOUNDFONT_MODEL_UNKNOWN: ${model}`);
-    const init: RequestInit = signal === undefined ? {} : { signal };
-    const response = await this.fetchImpl(this.urlFor(model), init);
+    const response = await this.fetchImpl(this.urlFor(model), signal === undefined ? {} : { signal });
     if (!response.ok) throw new Error(`SOUNDFONT_FETCH_FAILED: ${response.status} ${response.statusText}`);
-    const expected = entry.bytes;
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength !== expected) throw new Error(`SOUNDFONT_SIZE_MISMATCH: expected ${expected}, received ${bytes.byteLength}`);
+    const totalBytes = Number(response.headers?.get("content-length") ?? entry.bytes);
+    let bytes: ArrayBuffer;
+    if (response.body === null || response.body === undefined) {
+      bytes = await response.arrayBuffer();
+      onProgress?.({ loadedBytes: bytes.byteLength, totalBytes });
+    } else {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loadedBytes = 0;
+      try {
+        while (true) {
+          const next = await reader.read();
+          if (next.done) break;
+          if (next.value !== undefined) {
+            chunks.push(next.value);
+            loadedBytes += next.value.byteLength;
+            onProgress?.({ loadedBytes, totalBytes });
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const merged = new Uint8Array(loadedBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      bytes = merged.buffer;
+    }
+    if (bytes.byteLength !== entry.bytes) throw new Error(`SOUNDFONT_SIZE_MISMATCH: expected ${entry.bytes}, received ${bytes.byteLength}`);
+    const actualSha256 = await sha256Hex(bytes);
+    if (actualSha256 !== entry.sha256) throw new Error(`SOUNDFONT_HASH_MISMATCH: expected ${entry.sha256}, received ${actualSha256}`);
     return bytes;
   }
 }

@@ -9,10 +9,10 @@ const note = (id, midiOctave = 4, onset = 0) => ({
 });
 const score = (event, instrument) => ({ schemaVersion: 1, id: "score", title: "test", parts: [{ id: "part", name: "Part", instrument, staves: [{ id: "staff", name: "Staff", measures: [{ id: "m1", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, tempo: { beatsPerMinute: 120, beatUnit: 4 }, voices: [{ id: "voice", events: [event] }] }] }] }] });
 
-test("registers the three verified R2 models without changing MS Basic's sf3 format", () => {
-  assert.equal(Object.keys(SOUND_FONT_MODELS).length, 3);
-  assert.equal(SOUND_FONT_MODELS["ms-basic"].format, "sf3");
-  assert.match(soundFontUrl("muse-score-general"), /SoundEngine\/Model%201\/MuseScore_General\.sf2$/);
+test("registers the verified repository SoundFont asset", () => {
+  assert.deepEqual(Object.keys(SOUND_FONT_MODELS), ["muse-score-general"]);
+  assert.equal(SOUND_FONT_MODELS["muse-score-general"].format, "sf2");
+  assert.match(soundFontUrl("muse-score-general"), /MuseScore_General\.sf2$/);
 });
 
 test("maps exact quarter timing to note-on and note-off seconds", () => {

@@ -2,34 +2,32 @@
 
 The Sound Engine is an audio-side consumer of the Notation Engine. It does not parse MusicXML, edit scores, or import the Notation Engine back into its core. Hosts pass a public `ScoreDocument` to `buildPlaybackEvents()` and provide a synthesizer backend for scheduled note events.
 
-## R2 models
+## Repository SoundFont delivery
 
-- Model 1: `MuseScore General SF2` — `SoundEngine/Model 1/MuseScore_General.sf2`
-- Model 2: `FluidR3 GM` — `SoundEngine/Model 2/FluidR3_GM.sf2`
-- Model 3: `MuseScore MS Basic` — `SoundEngine/Model 3/MS Basic.sf3`
+The repository currently contains one license-verified SoundFont model:
 
-The default public asset base is the managed R2 domain. Runtime clients only receive public object URLs; no R2 credentials are bundled.
+- `muse-score-general` — MuseScore General SF2
+- Asset: `assets/soundfonts/MuseScore_General/MuseScore_General.sf2`
+- License: MIT
+- Size: `215,614,036` bytes
+- SHA-256: `ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3`
 
-The model list is published as JSON at `SoundEngine/manifest.json`. The
-repository source is `r2/SoundEngine/manifest.json`; regenerate it with
-`npm run manifest:write`. `loadSoundFontManifest()` reads and validates it,
-`soundFontModelsFromManifest()` turns it into the loader's model table, and
-`R2SoundFontLoader(fetchImpl, models, urlFor)` can resolve either the direct
-R2 URL or a Worker asset route. The Worker in `../../Worker/worker.js` serves
-`/api/sound-engine`, `/api/sound-engine/asset/{id}`, and
-`/api/sound-engine/inventory`; it reads the manifest from R2 rather than
-keeping a second table in code.
+The source-provided license, readme, changelog, sample-source attribution, and version marker are stored beside the binary. See [`../Sound Doc/SoundFont-Licenses.md`](../Sound%20Doc/SoundFont-Licenses.md).
+
+`assets/soundfonts/manifest.json` is the committed repository manifest. It contains the model id, display name, format, relative asset path, exact byte count, SHA-256, license id, source URL, and content type. `loadSoundFontManifest()` reads and validates it, while `soundFontModelsFromManifest()` turns it into the loader's model table.
+
+`RepoSoundFontLoader(fetchImpl, models, urlFor)` resolves a relative same-origin asset URL. It supports an `AbortSignal`, reports streamed byte progress, checks the exact byte count, and verifies the SHA-256 digest before returning bytes. HTTP failures, missing assets, size mismatches, hash mismatches, and unknown models have named deterministic errors.
+
+Large SoundFonts are never fetched merely because a page renders. Web hosts create the loader and request a model only from an explicit load or playback action. Cloudflare Pages/Workers static-asset limits remain a deployment constraint for the 215.6 MB file and must be addressed by the selected same-origin hosting architecture.
 
 ## Playback scope
 
-The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, General MIDI program selection, one melodic channel per part, percussion channel routing, transposition, ties, grace notes, forward/backward repeats with numbered endings, segno/coda navigation, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed.
+The adapter consumes Notation Engine playback timelines and supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, General MIDI program selection, one melodic channel per part, percussion channel routing, transposition, ties, grace notes, forward/backward repeats with numbered endings, segno/coda navigation, and standard dynamic-to-velocity rendering.
 
-MIDI note velocity is preserved from the file through the notation timeline and used as the note's playback velocity; a MusicXML `<volume>`/`<pan>` pair becomes part volume (CC7) and pan (CC10); and pedal directions, including MIDI CC64, become CC64 events. Pitch bend (14-bit wheel) and modulation (CC1) are forwarded as pitch-wheel and controller events, and `SoundEngine` provides mute/solo filtering per part. Guitar technique marks on `PlaybackTimeline.techniqueEvents` are consumed too: a bend or whammy bar becomes a pitch-bend ramp, vibrato becomes CC1, and dead/ghost/palm-muted notes, let-ring and hammer-on/pull-off/slide/tap stops adjust the scheduled note's duration or velocity. What remains outside the adapter: complex repeat graphs beyond the common ending form remain host work.
+MIDI note velocity is preserved from the file through the notation timeline and used as the note's playback velocity; a MusicXML `<volume>`/`<pan>` pair becomes part volume (CC7) and pan (CC10); and pedal directions become CC64 events. Pitch bend and modulation are forwarded as pitch-wheel and controller events, and `SoundEngine` provides mute/solo filtering per part. Guitar technique marks on `PlaybackTimeline.techniqueEvents` are consumed too. Complex repeat graphs beyond the supported common forms remain host work.
 
-## Phase 2 browser backend
+## Browser backend
 
-`SpessaSynthBrowserBackend` uses `spessasynth_lib`'s AudioWorklet-based `WorkletSynthesizer` to load the R2 SF2/SF3 bytes and schedule program/note events on the audio clock. The browser host must serve `spessasynth_processor.min.js` from `node_modules/spessasynth_lib/dist/` and pass that URL to the constructor. `DeterministicToneBackend` is available for offline CI and does not decode or download SoundFonts.
+`SpessaSynthBrowserBackend` uses `spessasynth_lib`'s AudioWorklet-based `WorkletSynthesizer` to load the verified SoundFont bytes and schedule program/note events on the audio clock. The browser host must serve `spessasynth_processor.min.js` from the pinned dependency and pass that URL to the constructor. `DeterministicToneBackend` is available for offline CI and does not decode or download SoundFonts.
 
-See [`Sound Doc/Phase-2-Backend.md`](../Sound%20Doc/Phase-2-Backend.md) for the decision, measurements, alternatives, and browser/R2 limitations.
-
-Phase 3 verifies multi-voice and chord playback, cumulative measure timing across tempo changes, tuplets, per-tone ties, and deterministic unsupported-feature diagnostics. Phase 4 adds repeat traversal and dynamics. Phase 5 adds offline loader/error-boundary tests; `npm run smoke:r2` is the separate opt-in live-bank parser check. See the documents under [`Sound Doc/`](../Sound%20Doc/) for the phase evidence.
+The normal `npm test` command builds the browser bundle and runs deterministic loader, manifest, playback, backend, and browser-runtime tests. `npm run smoke:repo` is the opt-in browser SoundFont parser check.

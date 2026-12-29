@@ -75,8 +75,8 @@ const expression = String.raw`(async () => {
       return result;
     };
     let soundFontBytes = null;
-    const r2 = new mod.R2SoundFontLoader();
-    const loader = { load: async (modelId, signal) => { const bytes = await r2.load(modelId, signal); soundFontBytes = bytes.slice(0); return bytes; } };
+    const repositoryLoader = new mod.RepoSoundFontLoader();
+    const loader = { load: async (modelId, signal) => { const bytes = await repositoryLoader.load(modelId, signal); soundFontBytes = bytes.slice(0); return bytes; } };
     const backend = new mod.SpessaSynthBrowserBackend(context, { workletUrl: new URL('/spessasynth_processor.min.js', location.href) });
     let endedMs = null;
     const engine = new mod.SoundEngine(loader, backend, { onEnded: () => { endedMs = performance.now() - playStart; } });

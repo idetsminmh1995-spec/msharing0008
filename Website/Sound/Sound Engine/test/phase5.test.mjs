@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { R2SoundFontLoader, SoundEngine, soundFontUrl } from "../dist/index.js";
+import { RepoSoundFontLoader, SoundEngine, soundFontUrl } from "../dist/index.js";
 
 const response = ({ ok = true, status = 200, statusText = "OK", bytes = new ArrayBuffer(0) } = {}) => ({
   ok,
@@ -9,25 +9,31 @@ const response = ({ ok = true, status = 200, statusText = "OK", bytes = new Arra
   arrayBuffer: async () => bytes,
 });
 
-test("Phase 5 keeps R2 fetch failures and size mismatches deterministic", async () => {
-  const failed = new R2SoundFontLoader(async () => response({ ok: false, status: 503, statusText: "Unavailable" }));
-  await assert.rejects(failed.load("muse-score-general"), /SOUNDFONT_FETCH_FAILED: 503 Unavailable/);
+test("Phase 5 keeps repository fetch failures, size mismatches, and hash mismatches deterministic", async () => {
+  const model = { id: "fixture", displayName: "Fixture", format: "sf2", path: "fixture.sf2", bytes: 4, sha256: "0".repeat(64), licenseId: "MIT", sourceUrl: "https://example.test/fixture.sf2" };
+  const models = { fixture: model };
+  const failed = new RepoSoundFontLoader(async () => response({ ok: false, status: 503, statusText: "Unavailable" }), models);
+  await assert.rejects(failed.load("fixture"), /SOUNDFONT_FETCH_FAILED: 503 Unavailable/);
 
-  const mismatched = new R2SoundFontLoader(async () => response({ bytes: new ArrayBuffer(1) }));
-  await assert.rejects(mismatched.load("fluid-r3-gm"), /SOUNDFONT_SIZE_MISMATCH: expected 148398306, received 1/);
+  const mismatched = new RepoSoundFontLoader(async () => response({ bytes: new ArrayBuffer(1) }), models);
+  await assert.rejects(mismatched.load("fixture"), /SOUNDFONT_SIZE_MISMATCH: expected 4, received 1/);
+
+  const hashed = new RepoSoundFontLoader(async () => response({ bytes: new Uint8Array([1, 2, 3, 4]).buffer }), { fixture: { ...model, sha256: "f".repeat(64) } });
+  await assert.rejects(hashed.load("fixture"), /SOUNDFONT_HASH_MISMATCH/);
 });
 
-test("Phase 5 forwards cancellation to the R2 loader without exposing credentials", async () => {
+test("Phase 5 forwards cancellation to the repository loader without exposing credentials", async () => {
   const controller = new AbortController();
   let requestedUrl;
   let requestedSignal;
-  const loader = new R2SoundFontLoader(async (input, init) => {
+  const model = { id: "fixture", displayName: "Fixture", format: "sf2", path: "fixture.sf2", bytes: 4, sha256: "0".repeat(64), licenseId: "MIT", sourceUrl: "https://example.test/fixture.sf2" };
+  const loader = new RepoSoundFontLoader(async (input, init) => {
     requestedUrl = String(input);
     requestedSignal = init?.signal;
     return response({ ok: false, status: 499, statusText: "Cancelled" });
-  });
-  await assert.rejects(loader.load("ms-basic", controller.signal), /SOUNDFONT_FETCH_FAILED: 499 Cancelled/);
-  assert.equal(requestedUrl, soundFontUrl("ms-basic"));
+  }, { fixture: model });
+  await assert.rejects(loader.load("fixture", controller.signal), /SOUNDFONT_FETCH_FAILED: 499 Cancelled/);
+  assert.equal(requestedUrl, soundFontUrl("fixture", { fixture: model }));
   assert.equal(requestedSignal, controller.signal);
   assert.doesNotMatch(requestedUrl, /access[_-]?key|secret|token/i);
 });

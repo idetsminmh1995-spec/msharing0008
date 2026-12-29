@@ -1,6 +1,6 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
+import { RepoSoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
 import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from "./video-encoder.js?v=2e9248399a25";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=d1812174b267";
@@ -582,10 +582,10 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
   const soundModelIds = {
     "Studio Natural": "muse-score-general",
     "Live Room": "fluid-r3-gm",
-    Electronic: "ms-basic",
+    Electronic: "muse-score-general",
   };
 
-  const selectedSoundModel = () => soundModelIds[fields.soundModel?.value] || "ms-basic";
+  const selectedSoundModel = () => soundModelIds[fields.soundModel?.value] || "muse-score-general";
   const selectedCountVoice = () => fields.countVoice?.value || "Count Voice 1";
   const countVoiceOn = () => selectedCountVoice() !== "None" && fields.countVoiceEnabled?.value !== "off";
   const countVoiceVolume = () => {
@@ -656,7 +656,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       if (soundEngine?.model !== model) {
         soundEngine?.unload();
         soundEngine = new SoundEngine(
-          new R2SoundFontLoader(),
+          new RepoSoundFontLoader(),
           new SpessaSynthBrowserBackend(soundAudioContext, {
             workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
           }),

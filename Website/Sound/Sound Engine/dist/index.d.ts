@@ -1,16 +1,16 @@
 import { type ChordEvent, type Part, type ScoreDocument } from "m-sharing-notation-engine";
-export declare const SOUND_ENGINE_VERSION: "0.1.0";
-export declare const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
-export declare const SOUND_ENGINE_MANIFEST_URL = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev/SoundEngine/manifest.json";
+export declare const SOUND_ENGINE_VERSION: "0.2.0";
+export declare const SOUND_ENGINE_MANIFEST_URL: string;
 export type SoundFontModelId = string;
 export interface SoundFontModel {
     readonly id: SoundFontModelId;
     readonly displayName: string;
     readonly format: "sf2" | "sf3";
-    readonly objectKey: string;
+    readonly path: string;
     readonly bytes: number;
     readonly sha256: string;
-    readonly source: string;
+    readonly licenseId: string;
+    readonly sourceUrl: string;
     readonly contentType?: string;
 }
 export interface SoundFontManifest {
@@ -22,16 +22,20 @@ export declare function parseSoundFontManifest(value: unknown): SoundFontManifes
 export declare function soundFontModelsFromManifest(manifest: SoundFontManifest): Readonly<Record<SoundFontModelId, SoundFontModel>>;
 export declare function loadSoundFontManifest(url?: string, fetchImpl?: typeof fetch): Promise<SoundFontManifest>;
 export declare function soundFontUrl(model: SoundFontModelId, models?: Readonly<Record<SoundFontModelId, SoundFontModel>>, baseUrl?: string): string;
-export declare function soundFontAssetUrl(model: SoundFontModelId, baseUrl: string): string;
-export interface SoundFontLoader {
-    load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+export interface SoundFontLoadProgress {
+    readonly loadedBytes: number;
+    readonly totalBytes: number;
 }
-export declare class R2SoundFontLoader implements SoundFontLoader {
+export type SoundFontProgressCallback = (progress: SoundFontLoadProgress) => void;
+export interface SoundFontLoader {
+    load(model: SoundFontModelId, signal?: AbortSignal, onProgress?: SoundFontProgressCallback): Promise<ArrayBuffer>;
+}
+export declare class RepoSoundFontLoader implements SoundFontLoader {
     private readonly fetchImpl;
     private readonly models;
     private readonly urlFor;
     constructor(fetchImpl?: typeof fetch, models?: Readonly<Record<SoundFontModelId, SoundFontModel>>, urlFor?: (model: SoundFontModelId) => string);
-    load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+    load(model: SoundFontModelId, signal?: AbortSignal, onProgress?: SoundFontProgressCallback): Promise<ArrayBuffer>;
 }
 export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES" | "UNSUPPORTED_UNPITCHED_EVENT" | "UNSUPPORTED_PERCUSSION_MAPPING" | "UNSUPPORTED_DYNAMIC" | "NOTATION_TIMELINE";
 export interface PlaybackDiagnostic {
