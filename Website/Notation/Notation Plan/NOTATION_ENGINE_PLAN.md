@@ -1,11 +1,12 @@
 # M Sharing Notation Engine — Plan
 
 **Plan date:** 2026-12-27
-**Status:** Canonical Engine implementation is the intended source of truth, but
-legacy consumer migration and the public-bundle retirement gate are not closed.
+**Status:** Canonical Engine is the sole active notation runtime on `main`.
+Legacy consumer migration and legacy Web-bundle removal are complete; the
+published canonical browser-bundle freshness gate remains tracked independently.
 Current clean verification is **965/965 passed, 0 failures**; the documentation
-consistency gate is green. Legacy consumer migration and bundle retirement remain
-open independently.
+consistency gate is green. The canonical Engine verification remains the release
+gate for the notation runtime.
 The release-test contract retains **959/959** as a historical baseline only; it is
 not the current verification result.
 
@@ -437,3 +438,14 @@ Until those conditions hold, this Plan must continue to say: one canonical
 Engine exists, but the repository still contains a protected legacy runtime
 module and a stale generated public bundle. That wording is the authoritative
 answer for current status.
+
+
+## 16. Stage 4 completion — one active Notation Engine (2026-12-29)
+
+The Editor consumer migration is complete for the previously split eight-symbol surface. `notation-editor.js` no longer imports the legacy Web bundle. It resolves `createScore`, exact timing helpers and `validateScore` from the canonical `MSharingNotationEngine` browser API. Editor mutations now pass through a typed compatibility boundary that converts the host view document to `ScoreDocument`, calls canonical `applyCommand` / `applyTransaction`, converts the result back for the host-owned `WriterHistory`, and preserves canonical diagnostics and atomic failure behavior.
+
+The obsolete `Website/Web/Web/notation-engine.js` runtime was removed. `Website/Web/Web/notation-engine-public.js` remains the only browser notation Engine asset and is generated from the canonical TypeScript Engine. `WriterHistory` is not a second notation Engine: it remains the host-owned undo/redo workflow around immutable canonical Engine results.
+
+The gate is supported by clean canonical verification at 965/965, the Writer parity and host contract suite at 24/24, the Editor Bottom Bar and Side Bar browser contracts, and a static test asserting that the legacy bundle path is absent and the canonical public bundle exposes `MSharingNotationEngine`. The existing broad Open browser flow still has the previously known stale-draft race at line 209 (`['G']` versus expected `['G','F']`); this remains separate from the Engine migration and is not claimed fixed here.
+
+The public browser-bundle freshness/rebuild issue remains a separate release task. It does not create a second active Engine runtime: until refreshed, the deployed browser artifact must continue to be treated as the canonical bundle under its existing release policy.

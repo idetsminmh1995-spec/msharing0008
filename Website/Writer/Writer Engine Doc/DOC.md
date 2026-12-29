@@ -220,7 +220,7 @@ Imported files are display-only in this bounded slice. Blank-score creation and 
 
 Verification: Notation Engine `npm run verify` passes 31/31 including the browser build; Writer workspace tests pass 14/14, including the legacy-to-canonical adapter, Bravura toolbar names, source-map selection, and published mirror parity. `node --check` and `git diff --check` pass.
 
-Known limit: the legacy `notation-engine.js` bundle remains the Writer editing-command adapter; its renderer is no longer called by the Editor host. Removing that bundle requires the separate full editing-model migration.
+Historical note: the legacy `notation-engine.js` bundle was the former Writer editing-command adapter. As of the 2026-12-29 Stage 4 migration it has been removed; Editor edits now call canonical Engine `applyCommand` / `applyTransaction` through the Writer document adapter, while `WriterHistory` remains host-owned undo/redo workflow.
 
 
 ## 2026-12-08 — Editor header Undo/Redo and full-width score

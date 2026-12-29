@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createNotationWorkspaceMarkup } from "../notation-workspace.js";
@@ -131,8 +131,8 @@ test("host routes notation actions through Writer history and persists local dra
     'import { WriterHistory } from "./writer-history.js',
     "history = new WriterHistory(documentModel)",
     "history.execute({",
-    "applyHistoryCommand({ past: [], present: score, future: [] }, command)",
-    "applyHistoryTransaction({ past: [], present: score, future: [] }, commands)",
+    "applyCanonicalEditorCommand(score, command)",
+    "applyCanonicalEditorTransaction(score, commands)",
     "const activeTarget = selectedEditorTarget()",
     "const measureId = selection.measureId || activeTarget?.measure.id",
     "const voiceId = selection.voiceId || activeTarget?.voice.id",
@@ -165,6 +165,7 @@ test("host routes notation actions through Writer history and persists local dra
   assert.ok(source.includes("history.score"));
   assert.doesNotMatch(source, /createHistory\(/);
   assert.doesNotMatch(source, /\bundo,\s*\n/);
+  assert.doesNotMatch(source, /notation-engine\.js/);
 });
 
 test("Notation Lab still hands off local files without uploading them", async () => {
@@ -187,13 +188,20 @@ test("Editor Open renders through the standalone Engine renderScore and source m
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /import \{ toCanonicalScore(?:, transposeWriterDocument)? \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
+  assert.match(host, /import \{ toCanonicalScore(?:, toWriterDocument)?, transposeWriterDocument \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
   assert.match(host, /globalThis\.MSharingNotationEngine/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
   assert.doesNotMatch(host, /renderScoreLayoutSvg|engraveScore\(/);
   assert.match(html, /notation-engine-public\.js/);
   assert.match(bundle, /MSharingNotationEngine/);
+});
+
+test("only the canonical browser Notation Engine remains active", async () => {
+  const host = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
+  assert.doesNotMatch(host, /notation-engine\.js/);
+  await assert.rejects(access(new URL("notation-engine.js", webRoot)), /ENOENT/);
+  assert.match(await readFile(new URL("notation-engine-public.js", webRoot), "utf8"), /MSharingNotationEngine/);
 });
 
 test("legacy Writer documents convert to canonical scores and render with source IDs", async () => {

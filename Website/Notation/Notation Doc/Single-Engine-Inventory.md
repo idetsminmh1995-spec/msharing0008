@@ -2,19 +2,19 @@
 
 **Date:** 2026-12-27  
 **Branch:** `main`  
-**Status:** Stage 3 — typed command/timing implementation started; consumer migration and legacy removal remain gated
+**Status:** Stage 4 complete — canonical consumer migration and legacy Web runtime removal verified on `main`
 **Goal:** replace the split Web/Writer editing adapter and canonical TypeScript notation implementation with one canonical Notation Engine under `Website/Notation/Notation Engine`.
 
 ## 1. Executive finding
 
-There are currently two executable Engine contracts in the repository:
+The migration audit originally found two executable Engine contracts. That split is now closed:
 
-1. `Website/Web/Web/notation-engine.js` is the legacy Web-side ESM bundle imported by the Notation Editor and one Writer parity test. It exposes an older host-facing score shape and history-command API. It is used for blank-score creation, timing helpers, validation, and edit mutations.
-2. `Website/Notation/Notation Engine/src/` is the canonical restarted TypeScript Engine. It owns the typed `ScoreDocument` model, readers, validation, layout, deterministic SMuFL/Bravura rendering, hit testing, cursor/playback mapping, transpose, and MusicXML/MIDI I/O. Its browser IIFE is published as `Website/Web/Web/notation-engine-public.js` and is loaded by the Editor and Video/preview routes.
+1. The former `Website/Web/Web/notation-engine.js` legacy bundle has been removed. No active Web/Writer runtime imports it.
+2. `Website/Notation/Notation Engine/src/` is the sole canonical Engine. It owns the typed `ScoreDocument` model, readers, validation, layout, deterministic SMuFL/Bravura rendering, hit testing, cursor/playback mapping, transpose, typed commands/transactions, and MusicXML/MIDI I/O. Its browser IIFE is published as `Website/Web/Web/notation-engine-public.js` and is loaded by the Editor and Video/preview routes.
 
-The public bundle is generated from the canonical package, but is currently stale relative to the checked-out `dist/browser/notation-engine.js`; it must not be rebuilt until the later legacy-removal owner approval. Therefore, the safe migration order is: inventory and design; add typed mutation/timing compatibility and parity tests to the canonical source; switch consumers; obtain approval; then remove the legacy Web module and rebuild the public bundle.
+The public bundle remains the only browser Engine asset. Its freshness/rebuild policy is tracked separately; removing the legacy module does not authorize silently rebuilding the published bundle. The Editor now imports only host services plus the canonical global Engine and converts Writer-host documents at the boundary.
 
-This inventory does **not** delete `notation-engine.js`, change Editor code, change Writer behavior, or rebuild the public bundle.
+The Stage 4 implementation removes only the unused legacy Web module, migrates the Editor's timing/creation/validation and typed edit path to canonical APIs, preserves WriterHistory as host-owned undo/redo, and does not change the shared Writer workspace behavior.
 
 ## 2. Active consumers and exact references
 

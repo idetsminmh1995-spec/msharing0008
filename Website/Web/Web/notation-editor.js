@@ -1,14 +1,4 @@
 import {
-  addTimingPositions,
-  applyHistoryCommand,
-  applyHistoryTransaction,
-  createScore,
-  duration,
-  effectiveTimingDuration,
-  timingPosition,
-  validateScore,
-} from "./notation-engine.js?v=2026-12-06b";
-import {
   R2SoundFontLoader,
   SOUND_FONT_MODELS,
   SoundEngine,
@@ -16,7 +6,7 @@ import {
 } from "./sound-engine.js?v=bfd90942fe43";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=c1b3761a9753";
 import { WriterHistory } from "./writer-history.js?v=4d81ca8c29d3";
-import { toCanonicalScore, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
+import { toCanonicalScore, toWriterDocument, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
 import { buildPrintDocument, createExportPlan, exportFileName } from "./writer-output.js?v=a15a52ed52e3";
 import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
@@ -67,6 +57,14 @@ let pitchStep = "G";
 let pitchOctave = 4;
 
 const notationEngine = globalThis.MSharingNotationEngine;
+const {
+  addTimingPositions,
+  createScore,
+  duration,
+  effectiveTimingDuration,
+  timingPosition,
+  validateScore,
+} = notationEngine ?? {};
 let glyphLibrary = null;
 let glyphError = "";
 try {
@@ -636,6 +634,76 @@ window.addEventListener("notation-editor-selection", (event) => {
 
 let historyDiagnostics = [];
 
+function cloneEditorScore(score) {
+  return typeof structuredClone === "function" ? structuredClone(score) : JSON.parse(JSON.stringify(score));
+}
+
+function replaceLegacyEvent(score, eventId, replacement) {
+  for (const part of score.parts ?? []) for (const staff of part.staves ?? []) for (const measure of staff.measures ?? []) for (const voice of measure.voices ?? []) {
+    const index = voice.events?.findIndex((event) => event.id === eventId) ?? -1;
+    if (index >= 0) {
+      voice.events[index] = replacement;
+      return true;
+    }
+  }
+  return false;
+}
+
+function canonicalCommandForEditorScore(score, command) {
+  const candidate = cloneEditorScore(score);
+  if (command.type === "insert-event") {
+    const voice = candidate.parts?.find((part) => part.id === command.partId)?.staves?.find((staff) => staff.id === command.staffId)?.measures?.find((measure) => measure.id === command.measureId)?.voices?.find((item) => item.id === command.voiceId);
+    if (!voice) return null;
+    voice.events = [...(voice.events ?? []), command.event];
+    const canonical = toCanonicalScore(candidate, notationEngine);
+    const event = canonical.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((item) => item.events)))).find((item) => item.id === command.event.id);
+    return event ? { type: "insert-event", partId: command.partId, staffId: command.staffId, measureId: command.measureId, voiceId: command.voiceId, event } : null;
+  }
+  if (command.type === "replace-event") {
+    if (!replaceLegacyEvent(candidate, command.eventId, command.event)) return null;
+    const canonical = toCanonicalScore(candidate, notationEngine);
+    const event = canonical.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((item) => item.events)))).find((item) => item.id === command.eventId);
+    return event ? { type: "replace-event", eventId: command.eventId, event } : null;
+  }
+  if (command.type === "add-measure") {
+    const staff = candidate.parts?.flatMap((part) => part.staves ?? []).find((item) => item.id === command.staffId);
+    if (!staff) return null;
+    staff.measures.splice(command.index, 0, command.measure);
+    const canonical = toCanonicalScore(candidate, notationEngine);
+    const measure = canonical.parts.flatMap((part) => part.staves).find((item) => item.id === command.staffId)?.measures.find((item) => item.id === command.measure.id);
+    return measure ? { type: "add-measure", staffId: command.staffId, index: command.index, measure } : null;
+  }
+  if (command.type === "add-voice") {
+    const measure = candidate.parts?.flatMap((part) => part.staves ?? []).flatMap((staff) => staff.measures ?? []).find((item) => item.id === command.measureId);
+    if (!measure) return null;
+    measure.voices.splice(command.index, 0, command.voice);
+    const canonical = toCanonicalScore(candidate, notationEngine);
+    const voice = canonical.parts.flatMap((part) => part.staves).flatMap((staff) => staff.measures).find((item) => item.id === command.measureId)?.voices.find((item) => item.id === command.voice.id);
+    return voice ? { type: "add-voice", measureId: command.measureId, index: command.index, voice } : null;
+  }
+  return null;
+}
+
+function applyCanonicalEditorCommand(score, command) {
+  const canonical = toCanonicalScore(score, notationEngine);
+  const canonicalCommand = canonicalCommandForEditorScore(score, command);
+  if (!canonicalCommand) return { applied: false, score, diagnostics: [{ severity: "error", code: "EDITOR_COMMAND_TARGET_NOT_FOUND", message: "Editor command target could not be converted to the canonical score." }] };
+  const result = notationEngine.applyCommand(canonical, canonicalCommand);
+  return { applied: result.applied, score: result.applied ? toWriterDocument(result.score) : score, diagnostics: result.diagnostics };
+}
+
+function applyCanonicalEditorTransaction(score, commands) {
+  let current = score;
+  const diagnostics = [];
+  for (const command of commands) {
+    const result = applyCanonicalEditorCommand(current, command);
+    diagnostics.push(...result.diagnostics);
+    if (!result.applied) return { applied: false, score, diagnostics };
+    current = result.score;
+  }
+  return { applied: true, score: current, diagnostics };
+}
+
 function executeHistoryCommand(command, label) {
   if (!history) return { applied: false, diagnostics: [] };
   const before = history.score;
@@ -643,9 +711,9 @@ function executeHistoryCommand(command, label) {
   history.execute({
     ...(label === undefined ? {} : { label }),
     apply: (score) => {
-      const result = applyHistoryCommand({ past: [], present: score, future: [] }, command);
+      const result = applyCanonicalEditorCommand(score, command);
       historyDiagnostics = result.diagnostics;
-      return result.applied ? result.history.present : score;
+      return result.applied ? result.score : score;
     },
   });
   return { applied: history.score !== before, diagnostics: historyDiagnostics };
@@ -658,9 +726,9 @@ function executeHistoryTransaction(commands, label) {
   history.execute({
     ...(label === undefined ? {} : { label }),
     apply: (score) => {
-      const result = applyHistoryTransaction({ past: [], present: score, future: [] }, commands);
+      const result = applyCanonicalEditorTransaction(score, commands);
       historyDiagnostics = result.diagnostics;
-      return result.applied ? result.history.present : score;
+      return result.applied ? result.score : score;
     },
   });
   return { applied: history.score !== before, diagnostics: historyDiagnostics };
