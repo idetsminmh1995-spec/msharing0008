@@ -1,4 +1,6 @@
-# SoundFont R2 assets
+# Historical SoundFont R2 assets
+
+> **Historical record — not the current delivery manifest.** The Sound Engine no longer uses this R2 registry or its direct public URLs. Current delivery uses `Website/Sound/Sound Engine/assets/soundfonts/manifest.json` and `RepoSoundFontLoader`. The R2 objects are retained as historical deployment evidence and were not deleted or modified by the repository migration.
 
 Verified 2026-12-03 UTC in bucket `msharing0008` under the requested `SoundEngine/` structure. The source files were downloaded from the official sources, checked locally, uploaded through a temporary authenticated R2 multipart transfer Worker, read back through the managed public domain, and the temporary Worker/local HTTP server were removed after verification.
 

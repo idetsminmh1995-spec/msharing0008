@@ -46,11 +46,11 @@ const backend = new SpessaSynthBrowserBackend(audioContext, {
   workletUrl: new URL("/assets/spessasynth_processor.min.js", location.href),
   maxVoices: 64,
 });
-const engine = new SoundEngine(new R2SoundFontLoader(), backend);
+const engine = new SoundEngine(new RepoSoundFontLoader(), backend);
 await engine.load("muse-score-general");
 ```
 
-The host owns user-gesture activation of the `AudioContext`, CORS policy for the public R2 domain, and copying/serving the worklet file. Normal offline CI uses the deterministic fixture and does not contact R2.
+The host owns user-gesture activation of the `AudioContext`, same-origin delivery of the repository SoundFont, and copying/serving the worklet file. Normal offline CI uses the deterministic fixture and does not contact the production SoundFont.
 
 ## Limitations and next gate
 

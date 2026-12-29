@@ -424,3 +424,15 @@ its own string and fret.
 Verification: Sound Engine **71/71**, including
 `test/guitar-techniques.test.mjs`; Notation Engine **287/287**. The published
 browser bundle is `sound-engine.js?v=8eb004f34951`.
+
+
+## Current authoritative status — 2026-12-29
+
+The sections above preserve historical implementation evidence. The current delivery path supersedes the earlier R2 loader and three-model registry:
+
+- `RepoSoundFontLoader` loads the repository manifest at `Website/Sound/Sound Engine/assets/soundfonts/manifest.json` and resolves same-origin relative asset paths.
+- The current registry contains only the acquired and license-verified MuseScore General SF2 asset. FluidR3 GM and MS Basic are not active models because their binaries and repository license evidence were not added.
+- Loader verification includes HTTP status, exact byte count, SHA-256, streamed progress, and `AbortSignal` propagation. No SoundFont fetch starts on page render; browser hosts request it only from an explicit load/playback action.
+- The browser consumers use `RepoSoundFontLoader`; the generated public bundle is `Website/Web/Web/sound-engine.js`.
+- Stage 3 end-to-end evidence is recorded in [`Phase-3-End-to-End-Playback.md`](Phase-3-End-to-End-Playback.md). The full suite passed 81/81 using a generated small fixture for deterministic CI.
+- The 215.6 MB production asset still exceeds the 25 MiB Cloudflare Pages/Workers static-asset limit. Production deployment therefore requires an approved same-origin large-file delivery architecture; the repository migration does not delete or modify historical R2 objects.

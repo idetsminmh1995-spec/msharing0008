@@ -322,3 +322,13 @@ timeline, including D.S. al Coda and D.C. al Fine. Sound Engine tests remain
 31/31; Notation Engine tests are 132/132.
 
 **Single public notation boundary (2026-12-27):** The canonical Notation Engine is the single public Notation Engine; no legacy notation engine is a supported dependency.
+
+## 23. Current repository delivery status — 2026-12-29
+
+This section supersedes earlier R2 delivery statements for the current implementation. The Sound Engine now uses `RepoSoundFontLoader` and the committed repository manifest at `Website/Sound/Sound Engine/assets/soundfonts/manifest.json`. Only the license-verified MuseScore General SF2 asset is active; FluidR3 GM and MS Basic remain historical/unselected because their binaries and repository license evidence were not added.
+
+The loader resolves same-origin relative paths, supports streamed progress and cancellation, validates exact bytes, and verifies SHA-256 before handing bytes to the injected backend. Browser hosts do not fetch a SoundFont during page render; loading is explicit and remains downstream of the public Notation Engine score/timeline contract. The Notation Engine remains pure and independent of Sound Engine.
+
+Stage 3 end-to-end verification is recorded in `Website/Sound/Sound Doc/Phase-3-End-to-End-Playback.md`. The Sound Engine suite passed 81/81 with a generated fixture covering repository load, Notation timeline conversion, and backend scheduling. Historical R2 measurements remain provenance records only; they are not the active runtime delivery path.
+
+The remaining release decision is deployment architecture: the 215.6 MB Git LFS asset exceeds the 25 MiB Cloudflare Pages/Workers static-asset limit. Production publication must either provide an approved same-origin large-file route that can serve the repository/LFS asset or revise the static deployment requirement. No R2 object was deleted or modified by this migration.

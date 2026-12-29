@@ -170,3 +170,15 @@ The `.sf2` asset is tracked with Git LFS. No generated Web bundle was rebuilt. N
 ### Updated gate
 
 The asset/license blocker for MuseScore General is resolved. The delivery blocker remains: the asset is approximately 205.7 MiB and exceeds the current 25 MiB Cloudflare Pages/Workers static-asset limit. Stage 2 must therefore use an approved same-origin delivery architecture that can serve large repository/LFS objects, or the deployment requirement must be revised. FluidR3 GM and MS Basic remain unadded until their exact license evidence and delivery decision are verified.
+
+## 10. Stage 2 and Stage 3 completion update — 2026-12-29
+
+The Stage 2 migration is complete and was pushed in commit `f33528f1a955d41a827beabd018248cef9f341e2`. The old R2 manifest and R2 loader were removed from the active Sound Engine path. The repository manifest is now `Website/Sound/Sound Engine/assets/soundfonts/manifest.json`, and the active runtime loader is `RepoSoundFontLoader`.
+
+The loader provides same-origin relative URL resolution, progress callbacks, abort propagation, exact byte-count validation, SHA-256 integrity verification, and named errors for fetch, size, hash, and unknown-model failures. Browser consumers use the generated `sound-engine.js` bundle and no SoundFont fetch occurs during page render.
+
+Stage 3 end-to-end verification was pushed in commit `9cdb170a72a4e9616413e569fe2261aa19e96d4b`. The generated-fixture path proved that a public Notation Engine score/chord reaches `SoundEngine`, is converted into playback events, and is scheduled by the injected backend. The full Sound Engine suite passed 81/81.
+
+The old R2 files under `R2-Assets.md` and earlier sections of this decision note remain historical evidence. They are not the current manifest or runtime source. The current repository asset is the MIT-licensed MuseScore General SF2 file documented in `SoundFont-Licenses.md`.
+
+The remaining blocker is deployment, not asset acquisition or loader implementation: the 215.6 MB Git LFS asset exceeds the 25 MiB Cloudflare Pages/Workers static-asset limit. An approved same-origin large-file delivery architecture is required before production publication. No R2 object was deleted or modified.
