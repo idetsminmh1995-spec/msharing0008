@@ -1,0 +1,2 @@
+Website/Sound/Sound[[:space:]]Engine/assets/soundfonts/**/*.sf2 filter=lfs diff=lfs merge=lfs -text
+Website/Sound/Sound[[:space:]]Engine/assets/soundfonts/**/*.sf3 filter=lfs diff=lfs merge=lfs -text

@@ -146,3 +146,27 @@ No license claim, SoundFont copy, R2 deletion, loader change, manifest migration
 - GitHub repository limits: <https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits> — regular Git single-object hard limit: 100 MB; 1 MB recommended maximum.
 - Git LFS per-file limits: <https://docs.github.com/repositories/working-with-files/managing-large-files/about-git-large-file-storage> — GitHub Free/Pro maximum file size: 2 GB.
 - Git LFS billing and included quota: <https://docs.github.com/billing/managing-billing-for-git-large-file-storage/about-billing-for-git-large-file-storage> — GitHub Free/Pro include 10 GiB storage and 10 GiB bandwidth.
+
+## 9. Asset acquisition update — 2026-12-29
+
+The owner authorized asset discovery and download. MuseScore General SF2 was selected because the official MuseScore/OSU mirror provides the binary and a source-provided license sidecar with explicit MIT terms and attribution requirements.
+
+### Added asset
+
+- `Website/Sound/Sound Engine/assets/soundfonts/MuseScore_General/MuseScore_General.sf2`
+- Source: <https://download.musescore.com/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2>
+- Version marker: `0.2.0` from the downloaded `VERSION` file
+- Measured bytes: `215,614,036`
+- Measured SHA-256: `ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3`
+- Manifest comparison: exact size and hash match
+- License: MIT, according to the downloaded `MuseScore_General_License.md`
+
+The source-provided license, readme, changelog, sample-source CSV, and version marker are kept adjacent to the binary. A summary table is in `SoundFont-Licenses.md`.
+
+### Tracking
+
+The `.sf2` asset is tracked with Git LFS. No generated Web bundle was rebuilt. No R2 object was modified or deleted. The R2 loader and current runtime manifest remain unchanged until the Stage 2 loader migration is implemented and tested.
+
+### Updated gate
+
+The asset/license blocker for MuseScore General is resolved. The delivery blocker remains: the asset is approximately 205.7 MiB and exceeds the current 25 MiB Cloudflare Pages/Workers static-asset limit. Stage 2 must therefore use an approved same-origin delivery architecture that can serve large repository/LFS objects, or the deployment requirement must be revised. FluidR3 GM and MS Basic remain unadded until their exact license evidence and delivery decision are verified.
