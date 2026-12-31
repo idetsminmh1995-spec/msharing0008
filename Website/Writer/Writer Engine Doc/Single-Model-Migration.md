@@ -167,9 +167,11 @@ Implemented the Editor migration in `Website/Web/Web/notation-editor.js`: state 
 
 Updated the Writer workspace source-contract tests for the new canonical boundary and typed command names. Added a red-before-fix regression for chord mode so new notes merge into canonical `ChordEvent.tones[]` through `replace-event` rather than creating overlapping notes. Mandatory clean Engine verification after `rm -rf dist` passes **971/971**. Browser-only tests remain unavailable in this sandbox; the available static/workspace gate is green.
 
-### Stage 4 — Remove remaining duplicates: NOT STARTED
+### Stage 4 — Remove remaining duplicates: IN PROGRESS
 
-Search the whole repository for `toCanonicalScore`, `toWriterDocument`, `documentModel`, and adapter imports. Remove `writer-score-adapter.js` and its Writer mirror only if no consumer remains; replace duplicated byte-identical copies with one published copy plus a sync script/test if still needed. Rebuild `notation-engine-public.js` only with explicit owner approval. Owner gate: `ready stage 4`.
+The owner explicitly authorized the Stage 4 browser-bundle rebuild. After `rm -rf dist`, `npm run verify` passed **971/971**, then `npm run build:browser` rebuilt `Website/Web/Web/notation-engine-public.js` from the single canonical `src/index.ts` entrypoint and refreshed the published Bravura asset. Runtime inventory confirms one active browser Notation Engine global, `MSharingNotationEngine`; the removed legacy `notation-engine.js` remains absent.
+
+The Editor no longer imports the score adapter. Remaining `writer-score-adapter.js` / `score-adapter.js` references are compatibility boundaries, not additional Engine runtimes: Writer adapter parity tests, the percussion adapter-conformance test, and the video-browser compatibility test still exercise the old Writer-shaped representation. Do not delete those files until those consumers are either migrated to canonical-only assertions or explicitly retained as a compatibility test boundary. Archived documentation references are historical and do not load code. Next Stage 4 work is to migrate those active compatibility consumers one by one, add red-before-fix coverage, then remove the adapter pair only after a repository-wide consumer scan is empty.
 
 ## 8. Stage 1 verification and scope report
 
@@ -181,4 +183,4 @@ Stage 2 verification: the new focused command suite passes **6/6**; the existing
 
 ## 9. Owner decision required
 
-Stage 3 implementation is authorized and currently leaves the repository uncommitted. Browser-gate review is still required. Stage 4 remains separately gated: do not remove adapters or rebuild `notation-engine-public.js` without explicit **`ready stage 4`** approval.
+Stage 4 bundle rebuild is authorized and complete. The repository still needs the compatibility-consumer migration before the adapter pair can be removed safely. Browser-only tests remain unavailable in this sandbox; static/workspace verification is green. Do not remove the adapter pair until its remaining consumers are migrated and the consumer scan is empty.
