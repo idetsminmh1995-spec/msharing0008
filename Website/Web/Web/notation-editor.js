@@ -6,7 +6,6 @@ import {
 } from "./sound-engine.js?v=bfd90942fe43";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=c1b3761a9753";
 import { WriterHistory } from "./writer-history.js?v=4d81ca8c29d3";
-import { toCanonicalScore, toWriterDocument, transposeWriterDocument } from "./writer-score-adapter.js?v=f0a662080e88";
 import { buildPrintDocument, createExportPlan, exportFileName } from "./writer-output.js?v=a15a52ed52e3";
 import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
@@ -18,7 +17,7 @@ if (!workspaceRoot) throw new Error("Notation Editor workspace root is missing")
 
 let editor = null;
 let history = null;
-let documentModel = null;
+let score = null;
 let composer = "";
 let sourceLabel = "New score";
 let view = "page";
@@ -111,15 +110,15 @@ editor = mountNotationWorkspace(workspaceRoot, {
 });
 
 function findEventLocation(sourceId) {
-  if (!documentModel || !sourceId) return null;
-  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+  if (!score || !sourceId) return null;
+  for (const part of score.parts) for (const staff of part.staves) for (const measure of staff.measures) {
     for (const voice of measure.voices) {
       const event = voice.events.find((candidate) => candidate.id === sourceId
-        || (candidate.kind === "chord" && Array.isArray(candidate.pitches)
-          && candidate.pitches.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)));
+        || (candidate.kind === "chord" && Array.isArray(candidate.tones)
+          && candidate.tones.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)));
       if (event) {
         const toneIndex = event.kind === "chord" && event.id !== sourceId
-          ? event.pitches?.findIndex((_, index) => `${event.id}-${index + 1}` === sourceId)
+          ? event.tones?.findIndex((_, index) => `${event.id}-${index + 1}` === sourceId)
           : undefined;
         return { part, staff, measure, voice, event, ...(toneIndex === undefined || toneIndex < 0 ? {} : { toneIndex }) };
       }
@@ -129,8 +128,8 @@ function findEventLocation(sourceId) {
 }
 
 function findChordSymbolLocation(sourceId) {
-  if (!documentModel || !sourceId) return null;
-  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+  if (!score || !sourceId) return null;
+  for (const part of score.parts) for (const staff of part.staves) for (const measure of staff.measures) {
     const symbol = measure.chordSymbols?.find((candidate) => candidate.id === sourceId);
     if (symbol) return { part, staff, measure, symbol };
   }
@@ -157,14 +156,14 @@ function selectChordSymbol(sourceId) {
 
 function selectSource(sourceId, hit = {}) {
   const location = findEventLocation(sourceId);
-  const hitPitch = hit.pitch ?? (location?.toneIndex === undefined ? undefined : location.event.pitches?.[location.toneIndex]);
+  const hitPitch = hit.pitch ?? (location?.toneIndex === undefined ? undefined : location.event.tones?.[location.toneIndex]?.pitch);
   if (editorMode === "note-entry" && location) {
     const pitch = hitPitch ?? (location.event.kind === "note"
       ? location.event.pitch
-      : location.event.kind === "chord" ? location.event.pitches?.[0] : null);
+      : location.event.kind === "chord" ? location.event.tones?.[0]?.pitch : null);
     if (pitch !== null && pitch !== undefined) {
-      const onset = location.event.onsetPosition || timingPosition(0, 1);
-      const next = addTimingPositions(onset, effectiveTimingDuration(location.event.duration, location.event.tuplet));
+      const onset = location.event.position || timingPosition(0, 1);
+      const next = addTimingPositions(onset, effectiveTimingDuration(location.event.duration, location.event.writtenDuration?.tuplet));
       selectedMeasureId = location.measure.id;
       selectedVoiceId = location.voice.id;
       selectedVoiceNumber = location.voice.number;
@@ -176,7 +175,7 @@ function selectSource(sourceId, hit = {}) {
         measureId: location.measure.id,
         voiceId: location.voice.id,
         duration: selectedDuration,
-        ...(chordMode ? { onsetPosition: onset } : {}),
+        ...(chordMode ? { position: onset } : {}),
         step: pitch.step,
         octave: pitch.octave,
         alter: pitch.alter,
@@ -220,7 +219,7 @@ function selectMeasure({ measureId, ratio, verticalRatio }) {
       measureId: location.measure.id,
       voiceId: voice.id,
       duration: selectedDuration,
-      ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+      ...(chord ? { position: lastEntry.position } : {}),
     });
     return;
   }
@@ -283,84 +282,33 @@ function setupToScore(setup = {}) {
   const instrument = instrumentSetup[instrumentKey];
   const sheet = String(setup.sheet || "single-staff");
   const [beatsText, beatUnitText] = String(setup.timeSignature || "4/4").split("/");
-  const beats = Number(beatsText);
-  const beatUnit = Number(beatUnitText);
-  const meter = Number.isInteger(beats) && beats > 0 && Number.isInteger(beatUnit) && beatUnit > 0
-    ? { beats, beatUnit }
-    : { beats: 4, beatUnit: 4 };
+  const beats = Number(beatsText), beatUnit = Number(beatUnitText);
+  const meter = Number.isInteger(beats) && beats > 0 && Number.isInteger(beatUnit) && beatUnit > 0 ? { beats, beatUnit } : { beats: 4, beatUnit: 4 };
   const fifths = keyFifths[setup.key] ?? 0;
   const title = String(setup.title || "Untitled score").trim() || "Untitled score";
   const bpm = Math.max(20, Math.min(320, Number(setup.bpm) || 120));
   const staffPlan = staffPlanFor(instrumentKey, sheet, instrument);
-  const sheetModeled = sheet === "single-staff" || sheet === "drum-staff"
-    || (instrumentKey === "piano" && sheet === "grand-staff")
-    || (instrumentKey === "guitar" && (sheet === "treble-tab" || sheet === "tablature"));
-  const created = createScore({
-    id: createId("score"),
-    title,
-    partName: instrument.name,
-    meter,
-    clef: staffPlan[0].clef,
-    keySignature: { fifths, mode: "major" },
-  });
+  const sheetModeled = sheet === "single-staff" || sheet === "drum-staff" || (instrumentKey === "piano" && sheet === "grand-staff") || (instrumentKey === "guitar" && (sheet === "treble-tab" || sheet === "tablature"));
+  const created = createScore({ id: createId("score"), title, partName: instrument.name, meter, clef: staffPlan[0].clef, keySignature: { fifths, mode: "major" }, instrumentId: `${createId("instrument")}` });
   const baseMeasure = created.parts[0].staves[0].measures[0];
   const staves = staffPlan.map((plan, index) => ({
-    id: createId("staff"),
-    number: index + 1,
-    lines: plan.lines,
-    measures: [{
-      ...baseMeasure,
-      id: createId("measure"),
-      clef: plan.clef,
-      voices: baseMeasure.voices.map((voice, voiceIndex) => ({
-        ...voice,
-        id: createId("voice"),
-        number: voiceIndex + 1,
-        events: [],
-      })),
-      tempo: { beatsPerMinute: bpm, beatUnit: 4 },
-    }],
+    id: createId("staff"), number: index + 1, lines: plan.lines,
+    display: plan.clef.sign === "TAB" ? "tab" : undefined,
+    measures: [{ ...baseMeasure, id: createId("measure"), attributes: { ...baseMeasure.attributes, clef: plan.clef, tempo: { beatsPerMinute: bpm, beatUnit: 4 } }, voices: baseMeasure.voices.map((voice, voiceIndex) => ({ ...voice, id: createId("voice"), number: voiceIndex + 1, events: [] })) }],
   }));
-  const part = {
-    ...created.parts[0],
-    instrument: { name: instrument.name, family: instrument.family },
-    staves,
-  };
-  return {
-    document: { ...created, parts: [part] },
-    composer: String(setup.composer || "").trim(),
-    sheet,
-    sheetModeled,
-    staffCount: staves.length,
-  };
+  const part = { ...created.parts[0], staves };
+  return { score: { ...created, composer: String(setup.composer || "").trim(), parts: [part] }, sheet, sheetModeled, staffCount: staves.length };
 }
 
 function setScoreFromSetup(setup) {
-  const score = setupToScore(setup);
-  documentModel = score.document;
-  composer = score.composer;
-  history = new WriterHistory(documentModel);
-  diagnostics = [];
-  sourceLabel = "New score";
-  selectedMeasureId = null;
-  selectedVoiceId = null;
-  selectedSourceId = null;
-  insertionRatio = null;
-  insertionYRatio = null;
-  insertionPitch = null;
-  const layoutName = score.sheet === "grand-staff"
-    ? "grand staff (treble + bass)"
-    : score.sheet === "treble-tab"
-      ? "treble + tab"
-      : "single staff";
-  status = !score.sheetModeled
-    ? `Created a single-staff ${score.document.parts[0].name} score. The selected ${score.sheet.replaceAll("-", " ")} layout is not modeled in this Editor yet.`
-    : score.staffCount > 1
-      ? `Created a ${score.staffCount}-staff ${score.document.parts[0].name} score (${layoutName}).`
-      : "Blank score created with the selected setup.";
-  view = "page";
-  persistDraft();
-  render();
+  const setupResult = setupToScore(setup);
+  score = setupResult.score;
+  composer = score.composer ?? "";
+  history = new WriterHistory(score);
+  diagnostics = []; sourceLabel = "New score"; selectedMeasureId = null; selectedVoiceId = null; selectedSourceId = null; insertionRatio = null; insertionYRatio = null; insertionPitch = null;
+  const layoutName = setupResult.sheet === "grand-staff" ? "grand staff (treble + bass)" : setupResult.sheet === "treble-tab" ? "treble + tab" : "single staff";
+  status = !setupResult.sheetModeled ? `Created a single-staff ${score.parts[0].name} score. The selected ${setupResult.sheet.replaceAll("-", " ")} layout is not modeled in this Editor yet.` : setupResult.staffCount > 1 ? `Created a ${setupResult.staffCount}-staff ${score.parts[0].name} score (${layoutName}).` : "Blank score created with the selected setup.";
+  view = "page"; persistDraft(); render();
 }
 
 function measureLocations(score) {
@@ -374,22 +322,22 @@ function measureLocations(score) {
 function voiceLocations(score, measureId) {
   for (const part of score.parts) for (const staff of part.staves) {
     const measure = staff.measures.find((item) => item.id === measureId);
-    if (measure) return measure.voices.map((voice, index) => ({ id: voice.id, label: voice.label || `Voice ${index + 1}` }));
+    if (measure) return measure.voices.map((voice, index) => ({ id: voice.id, label: `Voice ${voice.number ?? index + 1}` }));
   }
   return [];
 }
 
 function selectedLocations() {
-  const measures = documentModel ? measureLocations(documentModel) : [];
+  const measures = score ? measureLocations(score) : [];
   if (!measures.some((item) => item.id === selectedMeasureId)) selectedMeasureId = measures[0]?.id ?? null;
-  const voices = documentModel && selectedMeasureId ? voiceLocations(documentModel, selectedMeasureId) : [];
+  const voices = score && selectedMeasureId ? voiceLocations(score, selectedMeasureId) : [];
   selectedVoiceId = voices[selectedVoiceNumber - 1]?.id ?? voices[0]?.id ?? null;
   return { measures, selectedMeasureId, voices, selectedVoiceId };
 }
 
 function findMeasureLocation(measureId) {
-  if (!documentModel || !measureId) return null;
-  for (const part of documentModel.parts) for (const staff of part.staves) {
+  if (!score || !measureId) return null;
+  for (const part of score.parts) for (const staff of part.staves) {
     const measure = staff.measures.find((candidate) => candidate.id === measureId);
     if (measure) return { part, staff, measure };
   }
@@ -402,7 +350,8 @@ function measureLengthOf(measure) {
 }
 
 function isPercussionPart(part) {
-  return part?.instrument?.family === "percussion" || /drum|percussion/i.test(part?.name ?? "");
+  const instrument = score?.instruments?.find((item) => item.id === part?.instrumentId);
+  return instrument?.percussion === true || /drum|percussion/i.test(part?.name ?? "");
 }
 
 function clickedPitchFor(target) {
@@ -410,8 +359,8 @@ function clickedPitchFor(target) {
   const measure = currentLayout.measures.find((candidate) => candidate.measureId === target.measure.id);
   if (measure === undefined) return insertionPitch;
   const y = measure.y + Math.max(-3, Math.min(3, insertionYRatio)) * measure.height;
-  const key = target.measure.key ?? target.measure.attributes?.key;
-  return notationEngine.pitchAtStaffY(y, target.measure.clef ?? target.measure.attributes?.clef, measure.y, measure.height, key?.fifths ?? 0);
+  const key = target.measure.attributes?.key;
+  return notationEngine.pitchAtStaffY(y, target.measure.attributes?.clef, measure.y, measure.height, key?.fifths ?? 0);
 }
 
 function clickedDrumDisplay(target, pitch) {
@@ -450,8 +399,8 @@ function onsetRatio(onset, measure) {
 function occupiedBy(events, onset, eventDuration) {
   const end = addTimingPositions(onset, eventDuration);
   return events.some((event) => {
-    const eventStart = event.onsetPosition || timingPosition(0, 1);
-    const eventEnd = addTimingPositions(eventStart, effectiveTimingDuration(event.duration, event.tuplet));
+    const eventStart = event.position || timingPosition(0, 1);
+    const eventEnd = addTimingPositions(eventStart, effectiveTimingDuration(event.duration, event.writtenDuration?.tuplet));
     return onset.numerator * eventEnd.denominator < eventEnd.numerator * onset.denominator
       && eventStart.numerator * end.denominator < end.numerator * eventStart.denominator;
   });
@@ -459,6 +408,7 @@ function occupiedBy(events, onset, eventDuration) {
 
 function render() {
   updateWorkspace();
+  scheduleSoundPreload();
 }
 
 const A4_PAGE_WIDTH = 80;
@@ -481,15 +431,15 @@ function withEntryCursor(svg, layout, pageIndex) {
 }
 
 function renderNotation() {
-  if (!documentModel) return { title: "Untitled score", pages: [], sourceMap: [], state: "Waiting for a score" };
+  if (!score) return { title: "Untitled score", pages: [], sourceMap: [], state: "Waiting for a score" };
   if (glyphLibrary === null || notationEngine === null) {
-    return { title: documentModel.title, pages: [], sourceMap: [], state: glyphError || "Bravura font is not available." };
+    return { title: score.title, pages: [], sourceMap: [], state: glyphError || "Bravura font is not available." };
   }
   try {
-    const canonical = toCanonicalScore(documentModel, notationEngine, { composer });
+    const canonical = score;
     const rendered = notationEngine.renderScore(canonical, {
       glyphs: glyphLibrary,
-      title: documentModel.title,
+      title: score.title,
       layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT, layoutMode: view },
       measureHitTargets: true,
     });
@@ -506,13 +456,13 @@ function renderNotation() {
     }
     const eventCount = rendered.sourceMap.filter((entry) => !entry.sourceId.startsWith("measure-rest-")).length;
     const pages = view === "continuous"
-      ? [{ label: "Continuous notation", svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }), rendered.layout, 0) }]
+      ? [{ label: "Continuous notation", svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: score.title, measureHitTargets: true }), rendered.layout, 0) }]
       : rendered.layout.pages.map((page) => ({
         label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
-        svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }), rendered.layout, page.index),
+        svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: score.title, measureHitTargets: true }), rendered.layout, page.index),
       }));
     return {
-      title: documentModel.title,
+      title: score.title,
       pages,
       sourceMap: rendered.sourceMap,
       view,
@@ -521,7 +471,7 @@ function renderNotation() {
         : `${eventCount} note${eventCount === 1 ? "" : "s"} rendered on ${pages.length} A4 page${pages.length === 1 ? "" : "s"}`,
     };
   } catch (error) {
-    return { title: documentModel.title, pages: [], sourceMap: [], state: error instanceof Error ? error.message : String(error) };
+    return { title: score.title, pages: [], sourceMap: [], state: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -556,7 +506,7 @@ function updateWorkspace() {
     detail: {
       positionLabel: formatPlaybackTime(playbackPosition),
       durationLabel: formatPlaybackTime(playbackDuration),
-      mixerParts: (documentModel?.parts ?? []).map((part) => ({
+      mixerParts: (score?.parts ?? []).map((part) => ({
         id: part.id,
         name: part.name || part.id || "Part",
         muted: soundEngine?.isMuted?.(part.id) === true,
@@ -575,9 +525,9 @@ function formatPlaybackTime(seconds) {
 }
 
 function persistDraft() {
-  if (!documentModel) return;
+  if (!score) return;
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 1, document: documentModel, composer, sourceLabel, updatedAt: new Date().toISOString() }));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 2, score, document: score, composer, sourceLabel, updatedAt: new Date().toISOString() }));
   } catch {
     status = "Score is open, but this browser could not save the local draft (storage may be full or blocked).";
   }
@@ -633,74 +583,14 @@ window.addEventListener("notation-editor-selection", (event) => {
 
 let historyDiagnostics = [];
 
-function cloneEditorScore(score) {
-  return typeof structuredClone === "function" ? structuredClone(score) : JSON.parse(JSON.stringify(score));
+function applyCanonicalEditorCommand(currentScore, command) {
+  if (!notationEngine || typeof notationEngine.applyCommand !== "function") return { applied: false, score: currentScore, diagnostics: [{ severity: "error", code: "NOTATION_ENGINE_EDIT_API_MISSING", message: "The canonical Notation Engine edit API is not loaded." }] };
+  return notationEngine.applyCommand(currentScore, command);
 }
 
-function replaceLegacyEvent(score, eventId, replacement) {
-  for (const part of score.parts ?? []) for (const staff of part.staves ?? []) for (const measure of staff.measures ?? []) for (const voice of measure.voices ?? []) {
-    const index = voice.events?.findIndex((event) => event.id === eventId) ?? -1;
-    if (index >= 0) {
-      voice.events[index] = replacement;
-      return true;
-    }
-  }
-  return false;
-}
-
-function canonicalCommandForEditorScore(score, command) {
-  const candidate = cloneEditorScore(score);
-  if (command.type === "insert-event") {
-    const voice = candidate.parts?.find((part) => part.id === command.partId)?.staves?.find((staff) => staff.id === command.staffId)?.measures?.find((measure) => measure.id === command.measureId)?.voices?.find((item) => item.id === command.voiceId);
-    if (!voice) return null;
-    voice.events = [...(voice.events ?? []), command.event];
-    const canonical = toCanonicalScore(candidate, notationEngine);
-    const event = canonical.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((item) => item.events)))).find((item) => item.id === command.event.id);
-    return event ? { type: "insert-event", partId: command.partId, staffId: command.staffId, measureId: command.measureId, voiceId: command.voiceId, event } : null;
-  }
-  if (command.type === "replace-event") {
-    if (!replaceLegacyEvent(candidate, command.eventId, command.event)) return null;
-    const canonical = toCanonicalScore(candidate, notationEngine);
-    const event = canonical.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((item) => item.events)))).find((item) => item.id === command.eventId);
-    return event ? { type: "replace-event", eventId: command.eventId, event } : null;
-  }
-  if (command.type === "add-measure") {
-    const staff = candidate.parts?.flatMap((part) => part.staves ?? []).find((item) => item.id === command.staffId);
-    if (!staff) return null;
-    staff.measures.splice(command.index, 0, command.measure);
-    const canonical = toCanonicalScore(candidate, notationEngine);
-    const measure = canonical.parts.flatMap((part) => part.staves).find((item) => item.id === command.staffId)?.measures.find((item) => item.id === command.measure.id);
-    return measure ? { type: "add-measure", staffId: command.staffId, index: command.index, measure } : null;
-  }
-  if (command.type === "add-voice") {
-    const measure = candidate.parts?.flatMap((part) => part.staves ?? []).flatMap((staff) => staff.measures ?? []).find((item) => item.id === command.measureId);
-    if (!measure) return null;
-    measure.voices.splice(command.index, 0, command.voice);
-    const canonical = toCanonicalScore(candidate, notationEngine);
-    const voice = canonical.parts.flatMap((part) => part.staves).flatMap((staff) => staff.measures).find((item) => item.id === command.measureId)?.voices.find((item) => item.id === command.voice.id);
-    return voice ? { type: "add-voice", measureId: command.measureId, index: command.index, voice } : null;
-  }
-  return null;
-}
-
-function applyCanonicalEditorCommand(score, command) {
-  const canonical = toCanonicalScore(score, notationEngine);
-  const canonicalCommand = canonicalCommandForEditorScore(score, command);
-  if (!canonicalCommand) return { applied: false, score, diagnostics: [{ severity: "error", code: "EDITOR_COMMAND_TARGET_NOT_FOUND", message: "Editor command target could not be converted to the canonical score." }] };
-  const result = notationEngine.applyCommand(canonical, canonicalCommand);
-  return { applied: result.applied, score: result.applied ? toWriterDocument(result.score) : score, diagnostics: result.diagnostics };
-}
-
-function applyCanonicalEditorTransaction(score, commands) {
-  let current = score;
-  const diagnostics = [];
-  for (const command of commands) {
-    const result = applyCanonicalEditorCommand(current, command);
-    diagnostics.push(...result.diagnostics);
-    if (!result.applied) return { applied: false, score, diagnostics };
-    current = result.score;
-  }
-  return { applied: true, score: current, diagnostics };
+function applyCanonicalEditorTransaction(currentScore, commands) {
+  if (!notationEngine || typeof notationEngine.applyTransaction !== "function") return { applied: false, score: currentScore, diagnostics: [{ severity: "error", code: "NOTATION_ENGINE_EDIT_API_MISSING", message: "The canonical Notation Engine edit API is not loaded." }] };
+  return notationEngine.applyTransaction(currentScore, commands);
 }
 
 function executeHistoryCommand(command, label) {
@@ -738,14 +628,14 @@ function changeHistory(operation) {
   const label = operation === "undo" ? history.undoLabel : history.redoLabel;
   const next = operation === "undo" ? history.undo() : history.redo();
   if (next === undefined) return;
-  documentModel = history.score;
+  score = history.score;
   status = `${operation === "undo" ? "Undid" : "Redid"}${label === undefined ? " the last edit" : ` ${label}`}.`;
   persistDraft();
   render();
 }
 
 function transposeScore(semitones) {
-  if (!history || !documentModel) {
+  if (!history || !score) {
     status = "Create or open a score before transposing.";
     updateWorkspace();
     return;
@@ -756,9 +646,9 @@ function transposeScore(semitones) {
     label: `transpose ${semitones > 0 ? "up" : "down"} ${Math.abs(semitones)} semitone${Math.abs(semitones) === 1 ? "" : "s"}`,
     apply: (document) => {
       try {
-        const result = transposeWriterDocument(document, notationEngine, { semitones }, { composer });
+        const result = notationEngine.applyCommand(document, { type: "transpose", semitones });
         transposeDiagnostics = result.diagnostics;
-        return result.document;
+        return result.applied ? result.score : document;
       } catch (error) {
         transposeDiagnostics = [{ code: "TRANSPOSE_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) }];
         return document;
@@ -771,7 +661,7 @@ function transposeScore(semitones) {
     updateWorkspace();
     return;
   }
-  documentModel = history.score;
+  score = history.score;
   diagnostics = transposeDiagnostics;
   status = `Transposed ${semitones > 0 ? "up" : "down"} ${Math.abs(semitones)} semitone${Math.abs(semitones) === 1 ? "" : "s"} through the Notation Engine.`;
   persistDraft();
@@ -779,7 +669,7 @@ function transposeScore(semitones) {
 }
 
 function exportStem() {
-  return exportFileName(documentModel?.title ?? "Score", "pdf").replace(/\.pdf$/, "");
+  return exportFileName(score?.title ?? "Score", "pdf").replace(/\.pdf$/, "");
 }
 
 function downloadBlob(blob, fileName) {
@@ -800,8 +690,8 @@ function downloadExportData(data, fileName, type) {
 }
 
 function exportCanonicalScore() {
-  if (!documentModel) return null;
-  return toCanonicalScore(documentModel, notationEngine, { composer });
+  if (!score) return null;
+  return score;
 }
 
 function exportMusicXmlFile() {
@@ -839,7 +729,7 @@ function exportRenderedPages() {
   if (canonical === null) throw new Error("Create or open a score before exporting.");
   const rendered = notationEngine.renderScore(canonical, {
     glyphs: glyphLibrary,
-    title: documentModel.title,
+    title: score.title,
     layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT, layoutMode: "page" },
     measureHitTargets: false,
   });
@@ -847,7 +737,7 @@ function exportRenderedPages() {
     index: page.index,
     width: page.width,
     height: page.height,
-    svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: false }),
+    svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: score.title, measureHitTargets: false }),
   }));
 }
 
@@ -869,7 +759,7 @@ function printExportDocument(html) {
 
 function exportPdfFile() {
   const pages = exportRenderedPages();
-  const plan = createExportPlan(pages, { format: "pdf", title: documentModel.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
+  const plan = createExportPlan(pages, { format: "pdf", title: score.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
   printExportDocument(buildPrintDocument(plan));
   diagnostics = [];
   status = "PDF print dialog opened for the current score.";
@@ -913,7 +803,7 @@ function rasterizeExportPage(page, scale) {
 async function exportPngFiles() {
   try {
     const pages = exportRenderedPages();
-    const plan = createExportPlan(pages, { format: "png", title: documentModel.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
+    const plan = createExportPlan(pages, { format: "png", title: score.title, pageWidthMm: 210, pageHeightMm: 297, scale: 2, background: "#ffffff" });
     for (const page of plan.pages) await rasterizeExportPage(page, plan.scale);
     diagnostics = [];
     status = `Downloaded ${plan.pages.length} PNG page${plan.pages.length === 1 ? "" : "s"}.`;
@@ -925,7 +815,7 @@ async function exportPngFiles() {
 }
 
 function exportScore(format) {
-  if (!documentModel) {
+  if (!score) {
     status = "Create or open a score before exporting.";
     updateWorkspace();
     return;
@@ -967,8 +857,7 @@ function appendMeasureAfter(target) {
         id,
         number: Math.max(...staff.measures.map((candidate) => candidate.number)) + 1,
         directions: [],
-        navigationControls: [],
-        hairpins: [],
+        navigation: [],
         barlines: [],
         chordSymbols: [],
         voices: last.voices.map((voice) => ({ ...voice, id: createId("voice"), events: [] })),
@@ -978,29 +867,36 @@ function appendMeasureAfter(target) {
   if (commands.length === 0) return null;
   const result = commands.length === 1 ? executeHistoryCommand(commands[0], "add measure") : executeHistoryTransaction(commands, "add measure");
   if (!result.applied) return null;
-  documentModel = history.score;
-  const staff = documentModel.parts.flatMap((part) => part.staves).find((candidate) => candidate.id === target.staff.id);
+  score = history.score;
+  const staff = score.parts.flatMap((part) => part.staves).find((candidate) => candidate.id === target.staff.id);
   const created = staff?.measures.find((candidate) => candidate.id === createdIds.get(target.staff.id));
   const voice = created?.voices.find((candidate) => candidate.number === target.voice.number) ?? created?.voices[0];
   return created === undefined || voice === undefined ? null : { part: target.part, staff, measure: created, voice };
 }
 
+function writtenDurationFor(numerator, denominator) {
+  if (numerator === 1) return { base: denominator };
+  if (numerator === 3 && denominator % 2 === 0) return { base: denominator, dots: 1 };
+  return { base: denominator };
+}
+
 function insertEvent(kind, selection) {
-  if (!history || !documentModel) return;
+  if (!history || !score) return;
   const activeTarget = selectedEditorTarget();
   const measureId = selection.measureId || activeTarget?.measure.id;
   const voiceId = selection.voiceId || activeTarget?.voice.id;
   if (!measureId || !voiceId) return;
-  let target = documentModel.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures
+  let target = score.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures
     .filter((measure) => measure.id === measureId)
     .flatMap((measure) => measure.voices.filter((voice) => voice.id === voiceId).map((voice) => ({ part, staff, measure, voice })))))[0];
   if (!target) return;
   const [numerator, denominator] = selection.duration.split("/").map(Number);
   const eventDuration = duration(numerator, denominator);
-  let cursor = selection.onsetPosition || null;
+  const written = writtenDurationFor(numerator, denominator);
+  let cursor = selection.position || null;
   if (cursor === null && selectedSourceId !== null) {
     const selected = target.voice.events.find((event) => event.id === selectedSourceId);
-    if (selected !== undefined) cursor = addTimingPositions(selected.onsetPosition || timingPosition(0, 1), effectiveTimingDuration(selected.duration, selected.tuplet));
+    if (selected !== undefined) cursor = addTimingPositions(selected.position || timingPosition(0, 1), effectiveTimingDuration(selected.duration, selected.writtenDuration?.tuplet));
   }
   if (cursor === null) {
     const clicked = insertionOnset(target.measure, insertionRatio, eventDuration, target.voice.events);
@@ -1009,8 +905,8 @@ function insertEvent(kind, selection) {
   if (cursor === null) {
     cursor = timingPosition(0, 1);
     for (const event of target.voice.events) {
-      const onset = event.onsetPosition || cursor;
-      const end = addTimingPositions(onset, effectiveTimingDuration(event.duration, event.tuplet));
+      const onset = event.position || cursor;
+      const end = addTimingPositions(onset, effectiveTimingDuration(event.duration, event.writtenDuration?.tuplet));
       if (end.numerator * cursor.denominator > cursor.numerator * end.denominator) cursor = end;
     }
   }
@@ -1031,36 +927,48 @@ function insertEvent(kind, selection) {
   const octaveText = String(selection.octave ?? drum?.octave ?? clickedPitch?.octave ?? pitchOctave);
   const alter = Number.isFinite(selection.alter) ? selection.alter : pendingAlter ?? clickedPitch?.alter ?? 0;
   const event = kind === "rest"
-    ? { kind: "rest", id: createId("rest"), onsetPosition: cursor, duration: eventDuration }
+    ? { kind: "rest", id: createId("rest"), position: cursor, duration: eventDuration, writtenDuration: written }
     : {
-      kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration,
+      kind: "note", id: createId("note"), position: cursor, duration: eventDuration, writtenDuration: written,
       pitch: { step, alter, octave: Number(octaveText) },
+      soundingPitch: { step, alter, octave: Number(octaveText) },
       ...(drum?.notehead === undefined ? {} : { notehead: drum.notehead }),
       ...(drum?.stem === undefined ? {} : { stem: drum.stem }),
       ...(drum?.key === undefined ? {} : { soundingPitch: notationEngine.midiToPitch(drum.key) }),
     };
-  const result = executeHistoryCommand({
+  let editCommand;
+  if (kind === "note" && chordMode) {
+    const existing = target.voice.events.find((candidate) => candidate.position.numerator * cursor.denominator === cursor.numerator * candidate.position.denominator);
+    if (existing?.kind === "note" || existing?.kind === "chord") {
+      const tone = { id: createId("tone"), pitch: event.pitch, soundingPitch: event.soundingPitch, ...(event.notehead === undefined ? {} : { notehead: event.notehead }), ...(event.string === undefined ? {} : { string: event.string }), ...(event.fret === undefined ? {} : { fret: event.fret }) };
+      const chord = existing.kind === "chord"
+        ? { ...existing, tones: [...existing.tones, tone] }
+        : { id: existing.id, kind: "chord", position: existing.position, duration: existing.duration, writtenDuration: existing.writtenDuration, tones: [{ id: createId("tone"), pitch: existing.pitch, soundingPitch: existing.soundingPitch }, tone] };
+      editCommand = { type: "replace-event", eventId: existing.id, event: chord };
+    }
+  }
+  const result = executeHistoryCommand(editCommand ?? {
     type: "insert-event",
     partId: target.part.id,
     staffId: target.staff.id,
     measureId: target.measure.id,
     voiceId: target.voice.id,
     event,
-  }, `${kind === "rest" ? "rest" : "note"} inserted`);
+  }, `${kind === "rest" ? "rest" : chordMode ? "chord tone" : "note"} inserted`);
   if (!result.applied) {
     diagnostics = result.diagnostics;
     status = "Notation Engine rejected the edit; see diagnostics.";
     updateWorkspace();
     return;
   }
-  documentModel = history.score;
+  score = history.score;
   diagnostics = [];
   selectedMeasureId = target.measure.id;
   selectedVoiceId = target.voice.id;
   selectedVoiceNumber = target.voice.number;
   const currentRatio = onsetRatio(cursor, target.measure);
   const nextRatio = onsetRatio(addTimingPositions(cursor, eventDuration), target.measure);
-  lastEntry = { measureId: target.measure.id, voiceId: target.voice.id, onsetPosition: cursor, ratio: currentRatio };
+  lastEntry = { measureId: target.measure.id, voiceId: target.voice.id, position: cursor, ratio: currentRatio };
   if (editorMode === "note-entry") {
     selectedSourceId = null;
     insertionRatio = chordMode ? currentRatio : (nextRatio <= 1 ? nextRatio : null);
@@ -1079,9 +987,9 @@ function insertEvent(kind, selection) {
 
 
 function selectedEditorTarget() {
-  if (!documentModel) return null;
+  if (!score) return null;
   const locations = selectedLocations();
-  for (const part of documentModel.parts) for (const staff of part.staves) {
+  for (const part of score.parts) for (const staff of part.staves) {
     const measure = staff.measures.find((item) => item.id === locations.selectedMeasureId);
     const voice = measure?.voices.find((item) => item.id === locations.selectedVoiceId);
     if (measure && voice) return { part, staff, measure, voice };
@@ -1090,7 +998,7 @@ function selectedEditorTarget() {
 }
 
 function applyToolbarCommands(commands, successMessage) {
-  if (!history || !documentModel) {
+  if (!history || !score) {
     status = "Create or open a score before using notation controls.";
     updateWorkspace();
     return false;
@@ -1104,7 +1012,7 @@ function applyToolbarCommands(commands, successMessage) {
     updateWorkspace();
     return false;
   }
-  documentModel = history.score;
+  score = history.score;
   diagnostics = [];
   status = successMessage;
   persistDraft();
@@ -1117,14 +1025,14 @@ function latestEvents(target, count = 1) {
 }
 
 function addSecondaryVoice() {
-  if (!documentModel) return false;
+  if (!score) return false;
   const commands = [];
-  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+  for (const part of score.parts) for (const staff of part.staves) for (const measure of staff.measures) {
     if (measure.voices.length < 2) commands.push({
       type: "add-voice",
       measureId: measure.id,
       index: 1,
-      voice: { id: createId("voice"), label: "Voice 2", events: [] },
+      voice: { id: createId("voice"), number: 2, events: [] },
     });
   }
   if (!commands.length) return true;
@@ -1132,13 +1040,13 @@ function addSecondaryVoice() {
 }
 
 function addScoreMeasure() {
-  if (!documentModel) {
+  if (!score) {
     status = "Create or open a score before adding a measure.";
     updateWorkspace();
     return;
   }
   const commands = [];
-  for (const part of documentModel.parts) for (const staff of part.staves) {
+  for (const part of score.parts) for (const staff of part.staves) {
     const last = staff.measures.at(-1);
     if (!last) continue;
     commands.push({
@@ -1150,8 +1058,7 @@ function addScoreMeasure() {
         id: createId("measure"),
         number: Math.max(...staff.measures.map((measure) => measure.number)) + 1,
         directions: [],
-        navigationControls: [],
-        hairpins: [],
+        navigation: [],
         barlines: [],
         chordSymbols: [],
         voices: last.voices.map((voice) => ({ ...voice, id: createId("voice"), events: [] })),
@@ -1159,7 +1066,7 @@ function addScoreMeasure() {
     });
   }
   if (applyToolbarCommands(commands, "Bar added through the Notation Engine.")) {
-    const firstStaff = documentModel.parts[0]?.staves[0];
+    const firstStaff = score.parts[0]?.staves[0];
     selectedMeasureId = firstStaff?.measures.at(-1)?.id ?? selectedMeasureId;
     selectedVoiceId = null;
     selectedSourceId = null;
@@ -1195,7 +1102,7 @@ function editLatestEvents(action) {
       updateWorkspace();
       return;
     }
-    commands = chosen.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, articulations: [...new Set([...(event.articulations ?? []), action])] } }));
+    commands = chosen.map((event) => ({ type: "set-articulation", eventId: event.id, kind: action, enabled: true }));
     message = `${action} articulation applied to the ${scope}.`;
   } else if (action === "slur" || action === "tuplet" || action === "beam") {
     const pool = (selected === null ? events : events.slice(selectedIndex)).filter(eligible);
@@ -1207,13 +1114,13 @@ function editLatestEvents(action) {
     }
     const picked = action === "tuplet" ? pool.slice(0, 3) : pool;
     if (action === "slur") {
-      commands = picked.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, ...(index === 0 ? { slurStart: true } : index === picked.length - 1 ? { slurStop: true } : {}) } }));
+      commands = [{ type: "set-slur", eventId: picked[0].id, start: true }, { type: "set-slur", eventId: picked.at(-1).id, stop: true }];
       message = `Slur applied across the ${scope}.`;
     } else if (action === "tuplet") {
-      commands = picked.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, tuplet: { actual: 3, normal: 2 } } }));
+      commands = [{ type: "set-tuplet", eventIds: picked.map((event) => event.id), tuplet: { actual: 3, normal: 2 } }];
       message = `3:2 tuplet applied to the ${scope}.`;
     } else {
-      commands = picked.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, beamMarkers: [{ number: 1, value: index === 0 ? "begin" : index === picked.length - 1 ? "end" : "continue" }] } }));
+      commands = [{ type: "set-beam-group", eventIds: picked.map((event) => event.id), beam: "begin" }];
       message = `Beam joined across the ${scope}.`;
     }
   } else if (action === "tie") {
@@ -1228,8 +1135,8 @@ function editLatestEvents(action) {
       return;
     }
     commands = matching.flatMap(([left, right]) => [
-      { type: "replace-event", eventId: left.id, event: { ...left, tieStart: true } },
-      { type: "replace-event", eventId: right.id, event: { ...right, tieStop: true } },
+      { type: "set-tie", eventId: left.id, start: true },
+      { type: "set-tie", eventId: right.id, stop: true },
     ]);
     message = `Matching notes tied across the ${scope}.`;
   }
@@ -1285,7 +1192,7 @@ function handleEditorControl(id) {
   }
   if (id === "voice-1" || id === "voice-2") {
     const desired = Number(id.at(-1));
-    if (desired === 2 && documentModel?.parts.some((part) => part.staves.some((staff) => staff.measures.some((measure) => measure.voices.length < 2)))) {
+    if (desired === 2 && score?.parts.some((part) => part.staves.some((staff) => staff.measures.some((measure) => measure.voices.length < 2)))) {
       if (!addSecondaryVoice()) return;
     }
     selectedVoiceNumber = desired;
@@ -1320,12 +1227,12 @@ async function openLocalFile(file) {
     const input = new Uint8Array(await file.arrayBuffer());
     const read = readNotationFile(input, { filename: file.name });
     diagnostics = [...read.diagnostics];
-    if (read.document === null) {
+    if (read.score === null) {
       const reason = read.diagnostics.find((item) => item.severity === "error")?.message ?? "The Notation Engine reader did not produce a score.";
       return showFileFailure(`Could not read this local file: ${reason}`);
     }
-    documentModel = read.document;
-    history = new WriterHistory(documentModel);
+    score = read.score;
+    history = new WriterHistory(score);
     selectedMeasureId = null;
     selectedVoiceId = null;
     selectedSourceId = null;
@@ -1348,7 +1255,7 @@ async function openLocalFile(file) {
 }
 
 function showFileFailure(message) {
-  documentModel = null;
+  score = null;
   history = null;
   sourceLabel = "Import not completed";
   status = message;
@@ -1412,12 +1319,12 @@ function scoreHasNotes(score) {
 }
 
 function scheduleSoundPreload() {
-  if (soundPreloadScheduled || loadedSoundModel !== null || soundLoadPromise !== null || !scoreHasNotes(documentModel)) return;
+  if (soundPreloadScheduled || loadedSoundModel !== null || soundLoadPromise !== null || !scoreHasNotes(score)) return;
   const connection = navigator.connection;
   if (connection?.saveData === true) return;
   soundPreloadScheduled = true;
   window.setTimeout(() => {
-    if (documentModel && loadedSoundModel === null && soundLoadPromise === null) void loadSound("muse-score-general");
+    if (score && loadedSoundModel === null && soundLoadPromise === null) void loadSound("muse-score-general");
   }, 1200);
 }
 
@@ -1426,7 +1333,7 @@ function playbackSwingOptions() {
 }
 
 async function playScore() {
-  if (!documentModel || !soundEngine || !loadedSoundModel) return;
+  if (!score || !soundEngine || !loadedSoundModel) return;
   try {
     if (playbackTimer !== null) window.clearTimeout(playbackTimer);
     playbackTimer = null;
@@ -1440,7 +1347,7 @@ async function playScore() {
       }, 700);
     }
     soundEngine.stop();
-    const playback = soundEngine.play(documentModel, playbackSwingOptions());
+    const playback = soundEngine.play(score, playbackSwingOptions());
     diagnostics = [...diagnostics.filter((item) => item.code !== "SOUND_PLAYBACK_DIAGNOSTIC"), ...playback.diagnostics.map((item) => ({ ...item, code: `SOUND_${item.code}` }))];
     playbackEvents = playback.events;
     cursorEvents = playback.events.filter((item) => item.type === "note-on").sort((left, right) => left.timeSeconds - right.timeSeconds);
@@ -1646,7 +1553,7 @@ async function handleTransport(action) {
     stopPlayback();
     return;
   }
-  if (!documentModel) {
+  if (!score) {
     status = "Create or open a score before playing.";
     updateWorkspace();
     return;
@@ -1717,9 +1624,10 @@ function restoreDraft() {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return false;
     const saved = JSON.parse(raw);
-    if (saved.version !== 1 || !saved.document || validateScore(saved.document).some((item) => item.severity === "error")) return false;
-    documentModel = saved.document;
-    history = new WriterHistory(documentModel);
+    const savedScore = saved.score ?? saved.document;
+    if (![1, 2].includes(saved.version) || !savedScore || validateScore(savedScore).some((item) => item.severity === "error")) return false;
+    score = savedScore;
+    history = new WriterHistory(score);
     selectedMeasureId = null;
     selectedVoiceId = null;
     composer = String(saved.composer || "");
@@ -1761,7 +1669,7 @@ function enterPitchStep(step) {
     step,
     octave: pitchOctave,
     alter: pitch.alter,
-    ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+    ...(chord ? { position: lastEntry.position } : {}),
   });
 }
 

@@ -1,5 +1,3 @@
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=4b20d1bc0daf";
-
 function bytesOf(input) {
   if (typeof input === "string") return new TextEncoder().encode(input);
   if (input instanceof Uint8Array) return input;
@@ -9,15 +7,15 @@ function bytesOf(input) {
 }
 
 /**
- * Read every notation format the engine supports through one host path.
- * MusicXML, MXL, MuseScore, ABC and MEI are canonicalised; MIDI is first
- * converted to a generated score, then canonicalised the same way.
+ * Read every notation format through the canonical Notation Engine boundary.
+ * The returned score is the Engine's ScoreDocument; Writer-shaped conversion is
+ * deliberately not part of the file-open path.
  */
 export function readNotationFile(input, options = {}) {
   const engine = globalThis.MSharingNotationEngine;
   if (!engine) {
     return {
-      format: "unknown", score: null, sourceScore: null, document: null,
+      format: "unknown", score: null, sourceScore: null,
       diagnostics: [{ code: "NOTATION_ENGINE_MISSING", severity: "error", message: "The Notation Engine browser bundle is not loaded." }],
     };
   }
@@ -25,25 +23,16 @@ export function readNotationFile(input, options = {}) {
   const bytes = bytesOf(input);
   const read = engine.readMusicFile(bytes, { filename });
   const diagnostics = [...read.diagnostics];
-  let sourceScore = read.score;
-  let format = read.format;
+  let score = read.score;
+  const format = read.format;
   if (format === "midi") {
     if (read.midi === undefined || typeof engine.midiToScore !== "function") {
       diagnostics.push({ code: "MIDI_PREVIEW_UNAVAILABLE", severity: "error", message: "The Notation Engine MIDI preview adapter is not loaded." });
-      return { format, score: null, sourceScore: null, document: null, diagnostics };
+      return { format, score: null, sourceScore: null, diagnostics };
     }
-    sourceScore = engine.midiToScore(read.midi, { title: options.title ?? filename });
+    score = engine.midiToScore(read.midi, { title: options.title ?? filename });
     diagnostics.push({ code: "MIDI_NOTATION_PREVIEW", severity: "warning", message: "MIDI has no written notation; this is a generated preview from note timing and pitch." });
   }
-  if (sourceScore === undefined) {
-    return { format, score: null, sourceScore: null, document: null, diagnostics };
-  }
-  try {
-    const document = toWriterDocument(sourceScore);
-    const score = toCanonicalScore(document, engine);
-    return { format, score, sourceScore, document, diagnostics };
-  } catch (error) {
-    diagnostics.push({ code: "CANONICAL_SCORE_FAILED", severity: "error", message: error instanceof Error ? error.message : String(error) });
-    return { format, score: null, sourceScore, document: null, diagnostics };
-  }
+  if (score === undefined) return { format, score: null, sourceScore: null, diagnostics };
+  return { format, score, sourceScore: score, diagnostics };
 }

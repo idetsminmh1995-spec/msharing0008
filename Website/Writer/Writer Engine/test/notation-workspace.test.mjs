@@ -61,7 +61,7 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   }
   assert.match(markup, /data-editor-score-surface/);
   assert.match(markup, /data-editor-score-pages/);
-  assert.match(host, /toCanonicalScore\(documentModel/);
+  assert.match(host, /const canonical = score;/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
   assert.match(host, /layoutMode: view/);
@@ -129,7 +129,7 @@ test("host routes notation actions through Writer history and persists local dra
     "onExport: (format) => exportScore(format)",
     "onBack: () => window.location.assign(\"notation-lab.html\")",
     'import { WriterHistory } from "./writer-history.js',
-    "history = new WriterHistory(documentModel)",
+    "history = new WriterHistory(score)",
     "history.execute({",
     "applyCanonicalEditorCommand(score, command)",
     "applyCanonicalEditorTransaction(score, commands)",
@@ -140,11 +140,11 @@ test("host routes notation actions through Writer history and persists local dra
     'type: "replace-event"',
     'type: "add-measure"',
     'type: "add-voice"',
-    "beamMarkers:",
-    "tieStart: true",
-    "slurStart: true",
-    "tuplet: { actual: 3, normal: 2 }",
-    "articulations:",
+    'type: "set-beam-group',
+    'type: "set-tie',
+    'type: "set-slur',
+    'type: "set-tuplet',
+    'type: "set-articulation',
     "localStorage.setItem(DRAFT_KEY",
     'if (id === "transpose-down") return transposeScore(-1)',
     'if (id === "transpose-up") return transposeScore(1)',
@@ -154,7 +154,7 @@ test("host routes notation actions through Writer history and persists local dra
     "canRedo: history?.canRedo === true",
     "undoLabel: history?.undoLabel",
     'changeHistory(event.shiftKey ? "redo" : "undo")',
-    "transposeWriterDocument(document, notationEngine",
+    'notationEngine.applyCommand(document, { type: "transpose", semitones })',
     'from "./writer-output.js',
     "exportMusicXml(canonical)",
     "exportMidi(canonical)",
@@ -188,7 +188,7 @@ test("Editor Open renders through the standalone Engine renderScore and source m
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /import \{ toCanonicalScore(?:, toWriterDocument)?, transposeWriterDocument \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
+  assert.doesNotMatch(host, /writer-score-adapter\.js/);
   assert.match(host, /globalThis\.MSharingNotationEngine/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
@@ -280,7 +280,7 @@ test("Editor uses the Engine hit-test and resolves chord-tone hits to the parent
     "onScoreHit: (point) => handleScoreHit(point)",
     "function sourceMapEntryFor(sourceId)",
     "selectedSourceId = location?.event.id ?? sourceId",
-    "candidate.pitches.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)",
+    "candidate.tones.some((_, index) => `${candidate.id}-${index + 1}` === sourceId)",
     'hit.sourceId?.startsWith("measure-rest-")',
     "function selectChordSymbol(sourceId)",
     "findChordSymbolLocation(sourceId)",
@@ -316,6 +316,14 @@ test("Editor uses the Engine hit-test and resolves chord-tone hits to the parent
   assert.equal(atStart?.measureNumber, "1");
   assert.equal(typeof atStart?.x, "number");
   assert.equal(typeof atStart?.staffTop, "number");
+});
+
+
+test("Editor chord mode merges notes into canonical ChordEvent tones", async () => {
+  const host = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
+  assert.match(host, /existing\?\.kind === "note" \|\| existing\?\.kind === "chord"/);
+  assert.match(host, /tones: \[\.\.\.existing\.tones, tone\]/);
+  assert.match(host, /type: "replace-event", eventId: existing\.id, event: chord/);
 });
 
 
@@ -445,6 +453,18 @@ test("canonical reader output round-trips through the Writer document and keeps 
   assert.equal(tempo?.text, "= 120");
   assert.equal(tempo?.glyphName, "metNoteQuarterUp");
   assert.ok(rendered.symbols.some((symbol) => symbol.kind === "title" && symbol.text === "Test & Tune"));
+});
+
+test("Stage 3 parity: direct canonical state matches the old Writer round-trip for score, SVG and playback", async () => {
+  const xml = await readFile(new URL("../../../Notation/Notation Engine/test/fixtures/simple.musicxml", import.meta.url), "utf8");
+  const direct = notationEngine.readMusicFile(new TextEncoder().encode(xml), { filename: "simple.musicxml" }).score;
+  assert.ok(direct);
+  const roundTrip = toCanonicalScore(toWriterDocument(direct), notationEngine);
+  assert.deepEqual(roundTrip, direct);
+
+  const glyphs = notationEngine.createGlyphLibrary(await readFile(new URL("../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url)));
+  assert.equal(notationEngine.renderSvg(roundTrip, { glyphs }), notationEngine.renderSvg(direct, { glyphs }));
+  assert.deepEqual(notationEngine.buildPlaybackTimeline(roundTrip), notationEngine.buildPlaybackTimeline(direct));
 });
 
 test("editor transport preloads sound, keeps Play usable, and draws both cursors", async () => {

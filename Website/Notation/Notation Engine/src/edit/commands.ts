@@ -1,249 +1,98 @@
 import { addFractions, compareFractions, fraction, type Fraction } from "../fraction.js";
+import { isValidWrittenDuration, writtenDurationToFraction, type TupletRatio, type WrittenDuration } from "../duration.js";
 import type {
-  Diagnostic, Measure, Part, ScoreDocument, ScoreEvent, Staff, Voice,
+  AccidentalDisplay, ChordEvent, Diagnostic, Direction, Measure, NoteEvent, Part, ScoreDocument, ScoreEvent, Slur, Staff, Tie, VerticalPlacement, Voice,
 } from "../model.js";
 import { validateScore } from "../validate.js";
+import { transposeScore, type TransposeOptions } from "./transpose.js";
+import type { Pitch } from "../pitch.js";
 
-export interface EditContext {
-  readonly sourceId?: string;
-}
-
-export interface EditResult {
-  readonly applied: boolean;
-  readonly score: ScoreDocument;
-  readonly diagnostics: readonly Diagnostic[];
-}
-
-export interface InsertEventCommand {
-  readonly type: "insert-event";
-  readonly partId: string;
-  readonly staffId: string;
-  readonly measureId: string;
-  readonly voiceId: string;
-  readonly event: ScoreEvent;
-}
-
-export interface ReplaceEventCommand {
-  readonly type: "replace-event";
-  readonly eventId: string;
-  readonly event: ScoreEvent;
-}
-
-export interface AddMeasureCommand {
-  readonly type: "add-measure";
-  readonly staffId: string;
-  readonly index: number;
-  readonly measure: Measure;
-}
-
-export interface AddVoiceCommand {
-  readonly type: "add-voice";
-  readonly measureId: string;
-  readonly index: number;
-  readonly voice: Voice;
-}
-
-export type ScoreCommand = InsertEventCommand | ReplaceEventCommand | AddMeasureCommand | AddVoiceCommand;
+export interface EditContext { readonly sourceId?: string }
+export interface EditResult { readonly applied: boolean; readonly score: ScoreDocument; readonly diagnostics: readonly Diagnostic[] }
+export interface InsertEventCommand { readonly type: "insert-event"; readonly partId: string; readonly staffId: string; readonly measureId: string; readonly voiceId: string; readonly event: ScoreEvent }
+export interface ReplaceEventCommand { readonly type: "replace-event"; readonly eventId: string; readonly event: ScoreEvent }
+export interface AddMeasureCommand { readonly type: "add-measure"; readonly staffId: string; readonly index: number; readonly measure: Measure }
+export interface AddVoiceCommand { readonly type: "add-voice"; readonly measureId: string; readonly index: number; readonly voice: Voice }
+export interface DeleteEventCommand { readonly type: "delete-event"; readonly eventId: string; readonly mode: "to-rest" | "remove-tone"; readonly toneId?: string }
+export interface SetPitchCommand { readonly type: "set-pitch"; readonly eventId: string; readonly toneId?: string; readonly pitch: Pitch; readonly soundingPitch?: Pitch }
+export interface SetAccidentalCommand { readonly type: "set-accidental"; readonly eventId: string; readonly toneId?: string; readonly alter: number; readonly display?: AccidentalDisplay }
+export interface SetTieCommand { readonly type: "set-tie"; readonly eventId: string; readonly toneId?: string; readonly start?: boolean; readonly stop?: boolean }
+export interface SetSlurCommand { readonly type: "set-slur"; readonly eventId: string; readonly start?: boolean; readonly stop?: boolean; readonly number?: number; readonly placement?: VerticalPlacement }
+export interface SetBeamGroupCommand { readonly type: "set-beam-group"; readonly eventIds: readonly string[]; readonly beam?: string }
+export interface SetTupletCommand { readonly type: "set-tuplet"; readonly eventIds: readonly string[]; readonly tuplet?: TupletRatio }
+export interface SetArticulationCommand { readonly type: "set-articulation"; readonly eventId: string; readonly toneId?: string; readonly kind: string; readonly enabled: boolean; readonly placement?: VerticalPlacement }
+export interface SetDynamicCommand { readonly type: "set-dynamic"; readonly measureId: string; readonly position: Fraction; readonly value: string; readonly placement?: VerticalPlacement; readonly id?: string }
+export interface SetDurationCommand { readonly type: "set-duration"; readonly eventId: string; readonly writtenDuration: WrittenDuration }
+export interface SetVoiceCommand { readonly type: "set-voice"; readonly eventId: string; readonly voiceId: string }
+export interface RemoveMeasureCommand { readonly type: "remove-measure"; readonly staffId: string; readonly measureId: string }
+export interface RemoveVoiceCommand { readonly type: "remove-voice"; readonly measureId: string; readonly voiceId: string }
+export interface TransposeCommand extends TransposeOptions { readonly type: "transpose" }
+export type ScoreCommand = InsertEventCommand | ReplaceEventCommand | AddMeasureCommand | AddVoiceCommand | DeleteEventCommand | SetPitchCommand | SetAccidentalCommand | SetTieCommand | SetSlurCommand | SetBeamGroupCommand | SetTupletCommand | SetArticulationCommand | SetDynamicCommand | SetDurationCommand | SetVoiceCommand | RemoveMeasureCommand | RemoveVoiceCommand | TransposeCommand;
 
 const zero = fraction(0, 1);
+const diagnostic = (code: string, message: string, path?: string): Diagnostic => ({ code, severity: "error", message, ...(path === undefined ? {} : { path }) });
+const failure = (score: ScoreDocument, diagnostics: readonly Diagnostic[]): EditResult => ({ applied: false, score, diagnostics });
+const success = (score: ScoreDocument, diagnostics: readonly Diagnostic[] = []): EditResult => ({ applied: true, score, diagnostics });
 
-function diagnostic(code: string, message: string, path?: string): Diagnostic {
-  return { code, severity: "error", message, ...(path === undefined ? {} : { path }) };
+function findStaff(score: ScoreDocument, staffId: string): { part: Part; staff: Staff } | undefined { for (const part of score.parts) { const staff = part.staves.find((item) => item.id === staffId); if (staff) return { part, staff }; } return undefined; }
+function findMeasure(score: ScoreDocument, measureId: string): { part: Part; staff: Staff; measure: Measure } | undefined { for (const part of score.parts) for (const staff of part.staves) { const measure = staff.measures.find((item) => item.id === measureId); if (measure) return { part, staff, measure }; } return undefined; }
+function allIds(score: ScoreDocument): Set<string> { const ids = new Set([score.id, ...score.instruments.map((item) => item.id)]); for (const part of score.parts) { ids.add(part.id); for (const staff of part.staves) { ids.add(staff.id); for (const measure of staff.measures) { ids.add(measure.id); for (const voice of measure.voices) { ids.add(voice.id); for (const event of voice.events) { ids.add(event.id); if (event.kind === "chord") for (const tone of event.tones) ids.add(tone.id); } } } } } return ids; }
+function eventIds(event: ScoreEvent): readonly string[] { return event.kind === "chord" ? [event.id, ...event.tones.map((tone) => tone.id)] : [event.id]; }
+function duplicateIds(score: ScoreDocument, ids: readonly string[]): Diagnostic[] { const used = allIds(score); const result: Diagnostic[] = []; for (const id of ids) { if (used.has(id)) result.push(diagnostic("EDIT_DUPLICATE_ID", `ID ${id} already exists`, "event.id")); used.add(id); } return result; }
+function replacePart(score: ScoreDocument, partId: string, fn: (part: Part) => Part): ScoreDocument { return { ...score, parts: score.parts.map((part) => part.id === partId ? fn(part) : part) }; }
+function validateCandidate(original: ScoreDocument, candidate: ScoreDocument): EditResult { const diagnostics = validateScore(candidate); return diagnostics.some((item) => item.severity === "error") ? failure(original, diagnostics) : success(candidate); }
+function eventLocation(score: ScoreDocument, eventId: string): { part: Part; staff: Staff; measure: Measure; voice: Voice; event: ScoreEvent } | undefined { for (const part of score.parts) for (const staff of part.staves) for (const measure of staff.measures) for (const voice of measure.voices) { const event = voice.events.find((item) => item.id === eventId); if (event) return { part, staff, measure, voice, event }; } return undefined; }
+function measureOverflow(measure: Measure): boolean {
+  if (measure.length === undefined) return false;
+  return measure.voices.some((voice) => {
+    const events = [...voice.events].sort((a, b) => compareFractions(a.position, b.position) || a.id.localeCompare(b.id));
+    return events.some((event, index) => compareFractions(addFractions(event.position, event.duration), measure.length!) > 0 || (index > 0 && compareFractions(addFractions(events[index - 1]!.position, events[index - 1]!.duration), event.position) > 0));
+  });
 }
+function updateEvent(score: ScoreDocument, eventId: string, fn: (event: ScoreEvent) => ScoreEvent): { score: ScoreDocument; location?: ReturnType<typeof eventLocation> } { const location = eventLocation(score, eventId); if (!location) return { score }; const candidate = replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id !== location.staff.id ? staff : ({ ...staff, measures: staff.measures.map((measure) => measure.id !== location.measure.id ? measure : ({ ...measure, voices: measure.voices.map((voice) => voice.id !== location.voice.id ? voice : ({ ...voice, events: voice.events.map((event) => event.id === eventId ? fn(event) : event) })) })) })) })); return { score: candidate, location }; }
+function targetTone(event: ScoreEvent, toneId?: string): { tone: ChordEvent["tones"][number]; index: number } | undefined { if (event.kind !== "chord" || toneId === undefined) return undefined; const index = event.tones.findIndex((tone) => tone.id === toneId); return index < 0 ? undefined : { tone: event.tones[index]!, index }; }
+function cleanTie(start?: boolean, stop?: boolean): Tie | undefined { return start === true || stop === true ? { ...(start === true ? { start: true } : {}), ...(stop === true ? { stop: true } : {}) } : undefined; }
+function cleanSlur(start?: boolean, stop?: boolean, number?: number, placement?: VerticalPlacement): Slur | undefined { return start === true || stop === true ? { ...(start === true ? { start: true } : {}), ...(stop === true ? { stop: true } : {}), ...(number === undefined ? {} : { number }), ...(placement === undefined ? {} : { placement }) } : undefined; }
 
-function failure(score: ScoreDocument, diagnostics: readonly Diagnostic[]): EditResult {
-  return { applied: false, score, diagnostics };
+function insertEvent(score: ScoreDocument, command: InsertEventCommand): EditResult { const location = score.parts.find((part) => part.id === command.partId)?.staves.find((staff) => staff.id === command.staffId); const measure = location?.measures.find((item) => item.id === command.measureId); const voice = measure?.voices.find((item) => item.id === command.voiceId); if (!location || !measure || !voice) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Insert target part, staff, measure, or voice was not found")]); const duplicates = duplicateIds(score, eventIds(command.event)); if (duplicates.length) return failure(score, duplicates); if (compareFractions(command.event.position, zero) < 0) return failure(score, [diagnostic("EDIT_INVALID_EVENT", "Event position must be non-negative", "event.position")]); const events = [...voice.events, command.event].sort((a, b) => compareFractions(a.position, b.position) || a.id.localeCompare(b.id)); const candidate = replacePart(score, command.partId, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id !== command.staffId ? staff : ({ ...staff, measures: staff.measures.map((item) => item.id !== command.measureId ? item : ({ ...item, voices: item.voices.map((v) => v.id === command.voiceId ? { ...v, events } : v) })) })) })); if (measureOverflow(candidate.parts.find((part) => part.id === command.partId)!.staves.find((staff) => staff.id === command.staffId)!.measures.find((item) => item.id === command.measureId)!)) return failure(score, [diagnostic("EDIT_MEASURE_OVERFLOW", "Event extends beyond the measure length", "event")]); return validateCandidate(score, candidate); }
+function replaceEvent(score: ScoreDocument, command: ReplaceEventCommand): EditResult { const location = eventLocation(score, command.eventId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Event ${command.eventId} was not found`, "eventId")]); if (command.event.id !== command.eventId) return failure(score, [diagnostic("EDIT_EVENT_ID_MISMATCH", "Replacement event ID must match the target event", "event.id")]); const updated = updateEvent(score, command.eventId, () => command.event).score; return validateCandidate(score, updated); }
+function addMeasure(score: ScoreDocument, command: AddMeasureCommand): EditResult { const location = findStaff(score, command.staffId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Staff ${command.staffId} was not found`, "staffId")]); if (!Number.isInteger(command.index) || command.index < 0 || command.index > location.staff.measures.length) return failure(score, [diagnostic("EDIT_INVALID_INDEX", "Measure index is outside the staff", "index")]); const duplicates = duplicateIds(score, [command.measure.id]); if (duplicates.length) return failure(score, duplicates); const measures = [...location.staff.measures]; measures.splice(command.index, 0, command.measure); return validateCandidate(score, replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id === command.staffId ? { ...staff, measures } : staff) })));
 }
+function addVoice(score: ScoreDocument, command: AddVoiceCommand): EditResult { const location = findMeasure(score, command.measureId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Measure ${command.measureId} was not found`, "measureId")]); if (!Number.isInteger(command.index) || command.index < 0 || command.index > location.measure.voices.length) return failure(score, [diagnostic("EDIT_INVALID_INDEX", "Voice index is outside the measure", "index")]); const duplicates = duplicateIds(score, [command.voice.id, ...command.voice.events.flatMap(eventIds)]); if (duplicates.length) return failure(score, duplicates); const voices = [...location.measure.voices]; voices.splice(command.index, 0, command.voice); return validateCandidate(score, replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id === location.staff.id ? { ...staff, measures: staff.measures.map((measure) => measure.id === command.measureId ? { ...measure, voices } : measure) } : staff) })));
+}
+function deleteEvent(score: ScoreDocument, command: DeleteEventCommand): EditResult { const location = eventLocation(score, command.eventId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Event ${command.eventId} was not found`, "eventId")]); if (command.mode === "remove-tone") { const target = targetTone(location.event, command.toneId); if (!target) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Chord tone was not found", "toneId")]); if (location.event.kind !== "chord") return failure(score, [diagnostic("EDIT_UNSUPPORTED_TARGET", "remove-tone requires a chord event", "eventId")]); if (location.event.tones.length === 1) return failure(score, [diagnostic("EDIT_EMPTY_CHORD", "Removing the final chord tone is not allowed", "toneId")]); const updated = updateEvent(score, command.eventId, (event) => event.kind === "chord" ? { ...event, tones: event.tones.filter((tone) => tone.id !== command.toneId) } : event); return validateCandidate(score, updated.score); } const rest: ScoreEvent = { kind: "rest", id: location.event.id, position: location.event.position, duration: location.event.duration, writtenDuration: location.event.writtenDuration }; const updated = updateEvent(score, command.eventId, () => rest); return validateCandidate(score, updated.score); }
+function setPitch(score: ScoreDocument, command: SetPitchCommand): EditResult { const location = eventLocation(score, command.eventId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]); const tone = targetTone(location.event, command.toneId); if (command.toneId !== undefined && !tone) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Chord tone was not found", "toneId")]); const updated = updateEvent(score, command.eventId, (event) => { if (event.kind === "note") return { ...event, pitch: command.pitch, soundingPitch: command.soundingPitch ?? command.pitch }; if (event.kind === "chord" && tone) return { ...event, tones: event.tones.map((item) => item.id === command.toneId ? { ...item, pitch: command.pitch, soundingPitch: command.soundingPitch ?? command.pitch } : item) }; return event; }); return validateCandidate(score, updated.score); }
+function setAccidental(score: ScoreDocument, command: SetAccidentalCommand): EditResult { const location = eventLocation(score, command.eventId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]); if (command.toneId !== undefined && !targetTone(location.event, command.toneId)) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Chord tone was not found", "toneId")]); const updated = updateEvent(score, command.eventId, (event) => { const value = { ...(command.display === undefined ? {} : { accidentalDisplay: command.display }) }; if (event.kind === "note") return { ...event, pitch: { ...event.pitch, alter: command.alter }, ...value }; if (event.kind === "chord" && command.toneId !== undefined) return { ...event, tones: event.tones.map((tone) => tone.id === command.toneId ? { ...tone, pitch: { ...tone.pitch, alter: command.alter }, ...value } : tone) }; return event; }); return validateCandidate(score, updated.score); }
+function setTie(score: ScoreDocument, command: SetTieCommand): EditResult {
+  const location = eventLocation(score, command.eventId);
+  if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]);
+  const tone = targetTone(location.event, command.toneId);
+  if (command.toneId !== undefined && !tone) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Chord tone was not found", "toneId")]);
+  const tie = cleanTie(command.start, command.stop);
+  const updated = updateEvent(score, command.eventId, (event) => {
+    if (event.kind === "note") { if (tie === undefined) { const { tie: _old, ...rest } = event; return rest; } return { ...event, tie }; }
+    if (event.kind === "chord" && tone) return { ...event, tones: event.tones.map((item) => item.id === command.toneId ? (tie === undefined ? ((() => { const { tie: _old, ...rest } = item; return rest; })()) : { ...item, tie }) : item) };
+    return event;
+  });
+  return validateCandidate(score, updated.score);
+}
+function setSlur(score: ScoreDocument, command: SetSlurCommand): EditResult {
+  const slur = cleanSlur(command.start, command.stop, command.number, command.placement);
+  const updated = updateEvent(score, command.eventId, (event) => {
+    if (event.kind === "rest") return event;
+    if (slur === undefined) { const { slur: _old, ...rest } = event; return rest; }
+    return { ...event, slur };
+  });
+  return updated.location ? validateCandidate(score, updated.score) : failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]);
+}
+function setBeam(score: ScoreDocument, command: SetBeamGroupCommand): EditResult { if (command.eventIds.length === 0) return failure(score, [diagnostic("EDIT_INVALID_EVENT", "Beam group must contain an event")]); let current = score; for (const eventId of command.eventIds) { const result = updateEvent(current, eventId, (event) => event.kind === "note" || event.kind === "chord" ? { ...event, ...(command.beam === undefined ? {} : { beam: command.beam }) } : event); if (!result.location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Event ${eventId} was not found`, "eventIds")]); current = result.score; } return validateCandidate(score, current); }
+function setTuplet(score: ScoreDocument, command: SetTupletCommand): EditResult { let current = score; for (const eventId of command.eventIds) { const location = eventLocation(current, eventId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Event ${eventId} was not found`, "eventIds")]); const { tuplet: _oldTuplet, ...durationWithoutTuplet } = location.event.writtenDuration; const writtenDuration: WrittenDuration = command.tuplet === undefined ? durationWithoutTuplet : { ...durationWithoutTuplet, tuplet: command.tuplet }; const updated = updateEvent(current, eventId, (event) => ({ ...event, writtenDuration, duration: event.grace === true ? zero : writtenDurationToFraction(writtenDuration) })); current = updated.score; const updatedLocation = eventLocation(current, eventId)!; if (measureOverflow(updatedLocation.measure)) return failure(score, [diagnostic("EDIT_MEASURE_OVERFLOW", "Tuplet duration overlaps another event or extends beyond the measure", "eventIds")]); } return validateCandidate(score, current); }
+function setArticulation(score: ScoreDocument, command: SetArticulationCommand): EditResult { if (command.toneId !== undefined) return failure(score, [diagnostic("EDIT_UNSUPPORTED_TARGET", "Articulations target the chord event, not an individual tone", "toneId")]); const updated = updateEvent(score, command.eventId, (event) => { if (event.kind === "rest") return event; const list = new Set(event.articulations ?? []); if (command.enabled) list.add(command.kind); else list.delete(command.kind); const placements = { ...(event.articulationPlacements ?? {}) }; if (command.placement === undefined) delete placements[command.kind]; else placements[command.kind] = command.placement; return Object.keys(placements).length ? { ...event, articulations: [...list], articulationPlacements: placements } : { ...event, articulations: [...list] }; }); return updated.location ? validateCandidate(score, updated.score) : failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]); }
+function setDynamic(score: ScoreDocument, command: SetDynamicCommand): EditResult { const location = findMeasure(score, command.measureId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Measure was not found", "measureId")]); const id = command.id ?? `dynamic-${command.measureId}-${command.position.numerator}-${command.position.denominator}`; if (allIds(score).has(id)) return failure(score, [diagnostic("EDIT_DUPLICATE_ID", `ID ${id} already exists`, "id")]); const direction: Direction = { id, position: command.position, kind: "dynamic", value: command.value, ...(command.placement === undefined ? {} : { placement: command.placement }) }; const candidate = replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id === location.staff.id ? { ...staff, measures: staff.measures.map((measure) => measure.id === command.measureId ? { ...measure, directions: [...(measure.directions ?? []), direction] } : measure) } : staff) })); return validateCandidate(score, candidate); }
+function setDuration(score: ScoreDocument, command: SetDurationCommand): EditResult { if (!isValidWrittenDuration(command.writtenDuration)) return failure(score, [diagnostic("EDIT_INVALID_DURATION", "Written duration is invalid", "writtenDuration")]); const updated = updateEvent(score, command.eventId, (event) => ({ ...event, writtenDuration: command.writtenDuration, duration: event.grace === true ? zero : writtenDurationToFraction(command.writtenDuration) })); if (!updated.location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]); const measure = updated.score.parts.find((part) => part.id === updated.location!.part.id)!.staves.find((staff) => staff.id === updated.location!.staff.id)!.measures.find((item) => item.id === updated.location!.measure.id)!; return measureOverflow(measure) ? failure(score, [diagnostic("EDIT_MEASURE_OVERFLOW", "Duration extends beyond the measure length", "writtenDuration")]) : validateCandidate(score, updated.score); }
+function setVoice(score: ScoreDocument, command: SetVoiceCommand): EditResult { const location = eventLocation(score, command.eventId); const destination = findMeasure(score, location?.measure.id ?? "")?.measure.voices.find((voice) => voice.id === command.voiceId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Event was not found", "eventId")]); if (!destination) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Destination voice was not found", "voiceId")]); const candidate = replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id !== location.staff.id ? staff : ({ ...staff, measures: staff.measures.map((measure) => measure.id !== location.measure.id ? measure : ({ ...measure, voices: measure.voices.map((voice) => voice.id === location.voice.id ? { ...voice, events: voice.events.filter((event) => event.id !== command.eventId) } : voice.id === command.voiceId ? { ...voice, events: [...voice.events, location.event].sort((a, b) => compareFractions(a.position, b.position) || a.id.localeCompare(b.id)) } : voice) })) })) })); return validateCandidate(score, candidate); }
+function removeMeasure(score: ScoreDocument, command: RemoveMeasureCommand): EditResult { const location = findStaff(score, command.staffId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Staff was not found", "staffId")]); if (!location.staff.measures.some((measure) => measure.id === command.measureId)) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Measure was not found", "measureId")]); if (location.staff.measures.length <= 1) return failure(score, [diagnostic("EDIT_INVALID_STRUCTURE", "A staff must retain at least one measure", "measureId")]); return validateCandidate(score, replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id === command.staffId ? { ...staff, measures: staff.measures.filter((measure) => measure.id !== command.measureId) } : staff) }))); }
+function removeVoice(score: ScoreDocument, command: RemoveVoiceCommand): EditResult { const location = findMeasure(score, command.measureId); if (!location) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Measure was not found", "measureId")]); const voice = location.measure.voices.find((item) => item.id === command.voiceId); if (!voice) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Voice was not found", "voiceId")]); if (location.measure.voices.length <= 1) return failure(score, [diagnostic("EDIT_INVALID_STRUCTURE", "A measure must retain at least one voice", "voiceId")]); if (voice.events.length > 0) return failure(score, [diagnostic("EDIT_EVENTS_NOT_EMPTY", "Non-empty voice cannot be removed without an explicit loss policy", "voiceId")]); const candidate = replacePart(score, location.part.id, (part) => ({ ...part, staves: part.staves.map((staff) => staff.id === location.staff.id ? { ...staff, measures: staff.measures.map((measure) => measure.id === command.measureId ? { ...measure, voices: measure.voices.filter((item) => item.id !== command.voiceId) } : measure) } : staff) })); return validateCandidate(score, candidate); }
 
-function success(score: ScoreDocument, diagnostics: readonly Diagnostic[] = []): EditResult {
-  return { applied: true, score, diagnostics };
-}
-
-function findStaff(score: ScoreDocument, staffId: string): { part: Part; staff: Staff } | undefined {
-  for (const part of score.parts) {
-    const staff = part.staves.find((candidate) => candidate.id === staffId);
-    if (staff !== undefined) return { part, staff };
-  }
-  return undefined;
-}
-
-function findMeasure(score: ScoreDocument, measureId: string): { part: Part; staff: Staff; measure: Measure } | undefined {
-  for (const part of score.parts) {
-    for (const staff of part.staves) {
-      const measure = staff.measures.find((candidate) => candidate.id === measureId);
-      if (measure !== undefined) return { part, staff, measure };
-    }
-  }
-  return undefined;
-}
-
-function allIds(score: ScoreDocument): Set<string> {
-  const ids = new Set<string>([score.id, ...score.instruments.map((instrument) => instrument.id)]);
-  for (const part of score.parts) {
-    ids.add(part.id);
-    for (const staff of part.staves) {
-      ids.add(staff.id);
-      for (const measure of staff.measures) {
-        ids.add(measure.id);
-        for (const voice of measure.voices) {
-          ids.add(voice.id);
-          for (const event of voice.events) {
-            ids.add(event.id);
-            if (event.kind === "chord") for (const tone of event.tones) ids.add(tone.id);
-          }
-        }
-      }
-    }
-  }
-  return ids;
-}
-
-function eventIds(event: ScoreEvent): readonly string[] {
-  return event.kind === "chord" ? [event.id, ...event.tones.map((tone) => tone.id)] : [event.id];
-}
-
-function checkNewIds(score: ScoreDocument, records: readonly { id: string }[], path: string): Diagnostic[] {
-  const ids = allIds(score);
-  const diagnostics: Diagnostic[] = [];
-  for (const record of records) {
-    for (const id of [record.id]) {
-      if (ids.has(id)) diagnostics.push(diagnostic("EDIT_DUPLICATE_ID", `ID ${id} already exists`, `${path}.id`));
-      ids.add(id);
-    }
-  }
-  return diagnostics;
-}
-
-function validateCandidate(original: ScoreDocument, candidate: ScoreDocument, context?: EditContext): EditResult {
-  const diagnostics = validateScore(candidate);
-  const errors = diagnostics.filter((item) => item.severity === "error");
-  if (errors.length > 0) return failure(original, diagnostics);
-  return success(candidate);
-}
-
-function replacePart(score: ScoreDocument, partId: string, replace: (part: Part) => Part): ScoreDocument {
-  return { ...score, parts: score.parts.map((part) => part.id === partId ? replace(part) : part) };
-}
-
-function insertEvent(score: ScoreDocument, command: InsertEventCommand, context?: EditContext): EditResult {
-  const location = score.parts.find((part) => part.id === command.partId)?.staves.find((staff) => staff.id === command.staffId);
-  const measure = location?.measures.find((item) => item.id === command.measureId);
-  const voice = measure?.voices.find((item) => item.id === command.voiceId);
-  if (location === undefined || measure === undefined || voice === undefined) {
-    return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", "Insert target part, staff, measure, or voice was not found")]);
-  }
-  const ids = eventIds(command.event);
-  const duplicateDiagnostics = checkNewIds(score, ids.map((id) => ({ id })), "event");
-  if (duplicateDiagnostics.length > 0) return failure(score, duplicateDiagnostics);
-  if (compareFractions(command.event.position, zero) < 0) {
-    return failure(score, [diagnostic("EDIT_INVALID_EVENT", "Event position must be non-negative", "event.position")]);
-  }
-  if (measure.length !== undefined && compareFractions(addFractions(command.event.position, command.event.duration), measure.length) > 0) {
-    return failure(score, [diagnostic("EDIT_MEASURE_OVERFLOW", "Event extends beyond the measure length", "event")]);
-  }
-  const events = [...voice.events, command.event].sort((left, right) => compareFractions(left.position, right.position) || left.id.localeCompare(right.id));
-  const candidate = replacePart(score, command.partId, (part) => ({
-    ...part,
-    staves: part.staves.map((staff) => staff.id !== command.staffId ? staff : {
-      ...staff,
-      measures: staff.measures.map((item) => item.id !== command.measureId ? item : {
-        ...item,
-        voices: item.voices.map((itemVoice) => itemVoice.id === command.voiceId ? { ...itemVoice, events } : itemVoice),
-      }),
-    }),
-  }));
-  return validateCandidate(score, candidate, context);
-}
-
-function replaceEvent(score: ScoreDocument, command: ReplaceEventCommand, context?: EditContext): EditResult {
-  let found = false;
-  let mismatch = false;
-  const candidate: ScoreDocument = {
-    ...score,
-    parts: score.parts.map((part) => ({
-      ...part,
-      staves: part.staves.map((staff) => ({
-        ...staff,
-        measures: staff.measures.map((measure) => ({
-          ...measure,
-          voices: measure.voices.map((voice) => ({
-            ...voice,
-            events: voice.events.map((event) => {
-              if (event.id !== command.eventId) return event;
-              found = true;
-              if (command.event.id !== command.eventId) {
-                mismatch = true;
-                return event;
-              }
-              return command.event;
-            }),
-          })),
-        })),
-      })),
-    })),
-  };
-  if (!found) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Event ${command.eventId} was not found`, "eventId")]);
-  if (mismatch) return failure(score, [diagnostic("EDIT_EVENT_ID_MISMATCH", "Replacement event ID must match the target event", "event.id")]);
-  return validateCandidate(score, candidate, context);
-}
-
-function addMeasure(score: ScoreDocument, command: AddMeasureCommand, context?: EditContext): EditResult {
-  const location = findStaff(score, command.staffId);
-  if (location === undefined) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Staff ${command.staffId} was not found`, "staffId")]);
-  if (!Number.isInteger(command.index) || command.index < 0 || command.index > location.staff.measures.length) {
-    return failure(score, [diagnostic("EDIT_INVALID_INDEX", "Measure index is outside the staff", "index")]);
-  }
-  const duplicateDiagnostics = checkNewIds(score, [{ id: command.measure.id }], "measure");
-  if (duplicateDiagnostics.length > 0) return failure(score, duplicateDiagnostics);
-  const measures = [...location.staff.measures];
-  measures.splice(command.index, 0, command.measure);
-  const candidate = replacePart(score, location.part.id, (part) => ({
-    ...part,
-    staves: part.staves.map((staff) => staff.id === command.staffId ? { ...staff, measures } : staff),
-  }));
-  return validateCandidate(score, candidate, context);
-}
-
-function addVoice(score: ScoreDocument, command: AddVoiceCommand, context?: EditContext): EditResult {
-  const location = findMeasure(score, command.measureId);
-  if (location === undefined) return failure(score, [diagnostic("EDIT_TARGET_NOT_FOUND", `Measure ${command.measureId} was not found`, "measureId")]);
-  if (!Number.isInteger(command.index) || command.index < 0 || command.index > location.measure.voices.length) {
-    return failure(score, [diagnostic("EDIT_INVALID_INDEX", "Voice index is outside the measure", "index")]);
-  }
-  const duplicateDiagnostics = checkNewIds(score, [{ id: command.voice.id }], "voice");
-  if (duplicateDiagnostics.length > 0) return failure(score, duplicateDiagnostics);
-  const voices = [...location.measure.voices];
-  voices.splice(command.index, 0, command.voice);
-  const candidate = replacePart(score, location.part.id, (part) => ({
-    ...part,
-    staves: part.staves.map((staff) => staff.id === location.staff.id ? {
-      ...staff,
-      measures: staff.measures.map((measure) => measure.id === command.measureId ? { ...measure, voices } : measure),
-    } : staff),
-  }));
-  return validateCandidate(score, candidate, context);
-}
-
-export function applyCommand(score: ScoreDocument, command: ScoreCommand, context?: EditContext): EditResult {
-  switch ((command as { type?: unknown })?.type) {
-    case "insert-event": return insertEvent(score, command as InsertEventCommand, context);
-    case "replace-event": return replaceEvent(score, command as ReplaceEventCommand, context);
-    case "add-measure": return addMeasure(score, command as AddMeasureCommand, context);
-    case "add-voice": return addVoice(score, command as AddVoiceCommand, context);
-    default: return failure(score, [diagnostic("EDIT_COMMAND_UNKNOWN", "Unsupported score command")]);
-  }
-}
-
-export function applyTransaction(score: ScoreDocument, commands: readonly ScoreCommand[], context?: EditContext): EditResult {
-  let current = score;
-  const diagnostics: Diagnostic[] = [];
-  for (const command of commands) {
-    const result = applyCommand(current, command, context);
-    diagnostics.push(...result.diagnostics);
-    if (!result.applied) {
-      return failure(score, [...diagnostics, diagnostic("EDIT_TRANSACTION_ABORTED", "Transaction aborted; no command was committed")]);
-    }
-    current = result.score;
-  }
-  return success(current, diagnostics);
-}
+export function applyCommand(score: ScoreDocument, command: ScoreCommand, context?: EditContext): EditResult { switch ((command as { type?: unknown })?.type) { case "insert-event": return insertEvent(score, command as InsertEventCommand); case "replace-event": return replaceEvent(score, command as ReplaceEventCommand); case "add-measure": return addMeasure(score, command as AddMeasureCommand); case "add-voice": return addVoice(score, command as AddVoiceCommand); case "delete-event": return deleteEvent(score, command as DeleteEventCommand); case "set-pitch": return setPitch(score, command as SetPitchCommand); case "set-accidental": return setAccidental(score, command as SetAccidentalCommand); case "set-tie": return setTie(score, command as SetTieCommand); case "set-slur": return setSlur(score, command as SetSlurCommand); case "set-beam-group": return setBeam(score, command as SetBeamGroupCommand); case "set-tuplet": return setTuplet(score, command as SetTupletCommand); case "set-articulation": return setArticulation(score, command as SetArticulationCommand); case "set-dynamic": return setDynamic(score, command as SetDynamicCommand); case "set-duration": return setDuration(score, command as SetDurationCommand); case "set-voice": return setVoice(score, command as SetVoiceCommand); case "remove-measure": return removeMeasure(score, command as RemoveMeasureCommand); case "remove-voice": return removeVoice(score, command as RemoveVoiceCommand); case "transpose": { const result = transposeScore(score, command as TransposeCommand); return validateCandidate(score, result.score); } default: return failure(score, [diagnostic("EDIT_COMMAND_UNKNOWN", "Unsupported score command")]); } }
+export function applyTransaction(score: ScoreDocument, commands: readonly ScoreCommand[], context?: EditContext): EditResult { let current = score; const diagnostics: Diagnostic[] = []; for (const command of commands) { const result = applyCommand(current, command, context); diagnostics.push(...result.diagnostics); if (!result.applied) return failure(score, [...diagnostics, diagnostic("EDIT_TRANSACTION_ABORTED", "Transaction aborted; no command was committed")]); current = result.score; } return success(current, diagnostics); }
