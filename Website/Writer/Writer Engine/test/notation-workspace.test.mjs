@@ -204,6 +204,14 @@ test("only the canonical browser Notation Engine remains active", async () => {
   assert.match(await readFile(new URL("notation-engine-public.js", webRoot), "utf8"), /MSharingNotationEngine/);
 });
 
+test("video-browser compatibility checks use canonical scores without the Writer adapter", async () => {
+  const source = await readFile(fileURLToPath(new URL("../../../Web/test-create-video-browser.mjs", import.meta.url)), "utf8");
+  assert.doesNotMatch(source, /writer-score-adapter\.js/);
+  assert.match(source, /const canonical = read\.score/);
+  assert.match(source, /structuredClone\(read\.score\)/);
+  assert.match(source, /engine\.renderScore\(canonical/);
+});
+
 test("legacy Writer documents convert to canonical scores and render with source IDs", async () => {
   const score = notationEngine.createScore({ id: "adapter-score", title: "Adapter", partName: "Piano", meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" } });
   const measure = score.parts[0].staves[0].measures[0];

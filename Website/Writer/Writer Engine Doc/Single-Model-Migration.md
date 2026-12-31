@@ -173,6 +173,12 @@ The owner explicitly authorized the Stage 4 browser-bundle rebuild. After `rm -r
 
 The Editor no longer imports the score adapter. Remaining `writer-score-adapter.js` / `score-adapter.js` references are compatibility boundaries, not additional Engine runtimes: Writer adapter parity tests, the percussion adapter-conformance test, and the video-browser compatibility test still exercise the old Writer-shaped representation. Do not delete those files until those consumers are either migrated to canonical-only assertions or explicitly retained as a compatibility test boundary. Archived documentation references are historical and do not load code. Next Stage 4 work is to migrate those active compatibility consumers one by one, add red-before-fix coverage, then remove the adapter pair only after a repository-wide consumer scan is empty.
 
+### Stage 5 — Retire the video compatibility round-trip: COMPLETE
+
+Migrated `Website/Web/test-create-video-browser.mjs` to use the canonical `read.score` returned by `MSharingNotationEngine.readMusicFile()` directly. Its geometry/parity check now renders that score directly; its measure-length and written-duration checks use `structuredClone(read.score)` for isolated test mutations; its placement check also reads canonical fields directly. The test no longer imports or executes `writer-score-adapter.js`.
+
+Added a red-before-fix workspace source-contract test asserting that the video compatibility test has no adapter import, uses `read.score`, and isolates mutations with `structuredClone`. The remaining adapter consumers are intentionally narrower: `Website/Notation/Notation Engine/test/percussion-open-hihat.test.mjs` verifies adapter conformance, while `Website/Writer/Writer Engine/test/notation-workspace.test.mjs` verifies the Writer compatibility adapter and byte-identical published mirror. Stage 5 next step is to decide whether those two compatibility contracts can be replaced by canonical-only tests before retiring the adapter pair.
+
 ## 8. Stage 1 verification and scope report
 
 Files audited include `notation-editor.js`, `writer-score-adapter.js`, `writer-history.js`, `writer-output.js`, `notation-file.js`, the Writer workspace tests, Web browser tests, canonical `src/model.ts`, canonical `src/edit/commands.ts`, canonical timing and validation exports, and representative corpus/fixture files. Representative real-score reads used `simple.musicxml`, `drum-44-30.musicxml`, `wolf-das-staendchen.mxl`, and `simple.mscx` through the canonical reader.
@@ -183,4 +189,4 @@ Stage 2 verification: the new focused command suite passes **6/6**; the existing
 
 ## 9. Owner decision required
 
-Stage 4 bundle rebuild is authorized and complete. The repository still needs the compatibility-consumer migration before the adapter pair can be removed safely. Browser-only tests remain unavailable in this sandbox; static/workspace verification is green. Do not remove the adapter pair until its remaining consumers are migrated and the consumer scan is empty.
+Stage 4 bundle rebuild is authorized and complete. Stage 5 has removed the video-browser adapter consumer. The repository still needs the two deliberate adapter-conformance consumers migrated or explicitly retained before the adapter pair can be removed safely. Browser-only tests remain unavailable in this sandbox; static/workspace verification is green. Do not remove the adapter pair until its remaining consumers are migrated and the consumer scan is empty.

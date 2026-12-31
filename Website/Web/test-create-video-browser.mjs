@@ -93,8 +93,7 @@ try {
     const engine = globalThis.MSharingNotationEngine;
     const glyphs = engine.createGlyphLibrary(await (await fetch('/Bravura.otf')).arrayBuffer());
     const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: 'fixture.musicxml' });
-    const writerModule = await import('/writer-score-adapter.js');
-    const canonical = writerModule.toCanonicalScore(writerModule.toWriterDocument(read.score), engine);
+    const canonical = read.score;
     const editor = engine.renderScore(canonical, { glyphs, title: 'fixture', layout: { pageWidth: 80, pageHeight: (80 * 297) / 210 } });
     const firstSystem = (layout) => {
       const system = layout.systems[0];
@@ -111,16 +110,14 @@ try {
     };
     const videoGroups = eventGroups(preview.pages[0].svg);
     const editorGroups = eventGroups(engine.renderPageSvg(editor.layout, 0, { glyphs, title: 'fixture' }));
-    const stretchedDocument = writerModule.toWriterDocument(read.score);
-    stretchedDocument.parts[0].staves[0].measures.at(-1).length = { numerator: 5, denominator: 4 };
-    const stretched = writerModule.toCanonicalScore(stretchedDocument, engine);
+    const stretched = structuredClone(read.score);
+    stretched.parts[0].staves[0].measures.at(-1).length = { numerator: 5, denominator: 4 };
     const stretchedLength = stretched.parts[0].staves[0].measures.at(-1).length;
     const overflow = engine.validateScore(stretched).filter((item) => item.code === 'MEASURE_OVERFLOW');
-    const durationDocument = writerModule.toWriterDocument(read.score);
-    const firstWriterEvent = durationDocument.parts[0].staves[0].measures[0].voices[0].events[0];
-    firstWriterEvent.writtenDuration = { base: 8, tuplet: { actual: 3, normal: 2 } };
-    firstWriterEvent.duration = { numerator: 1, denominator: 12 };
-    const durationCanonical = writerModule.toCanonicalScore(durationDocument, engine);
+    const durationCanonical = structuredClone(read.score);
+    const firstCanonicalEvent = durationCanonical.parts[0].staves[0].measures[0].voices[0].events[0];
+    firstCanonicalEvent.writtenDuration = { base: 8, tuplet: { actual: 3, normal: 2 } };
+    firstCanonicalEvent.duration = { numerator: 1, denominator: 12 };
     const preservedDuration = durationCanonical.parts[0].staves[0].measures[0].voices[0].events[0].writtenDuration;
     return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), composer: canonical.composer, videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length), stretchedLength, overflow, preservedDuration };
   })()`);
@@ -138,9 +135,8 @@ try {
       + '<note><rest><display-step>C</display-step><display-octave>4</display-octave></rest><duration>4</duration><voice>1</voice><type>quarter</type></note>'
       + '</measure></part></score-partwise>';
     const engine = globalThis.MSharingNotationEngine;
-    const writerModule = await import('/writer-score-adapter.js');
     const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: 'placement.musicxml' });
-    const canonical = writerModule.toCanonicalScore(writerModule.toWriterDocument(read.score), engine);
+    const canonical = read.score;
     const events = canonical.parts[0].staves[0].measures[0].voices[0].events;
     return { dynamics: events[0].dynamics, lyric: events[0].lyrics, slur: events[0].slur, restPitch: events[2].displayPitch };
   })()`);
