@@ -1,7 +1,6 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
 import { RepoSoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
-import { composeVideoFrame } from "./video-composition.js?v=c63286063b98";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from "./video-encoder.js?v=2e9248399a25";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=d1812174b267";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
@@ -279,7 +278,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       }
       currentPlaybackEvents = playback?.events ?? [];
       currentCursorEvents = buildCursorEvents(result.layout, playback?.events);
-      previewDurationSeconds = Math.max(2.5, currentCountInSeconds() + (currentScoreDurationSeconds || 2.5));
+      syncPreviewDuration();
       playbackElapsedSeconds = 0;
       syncPreview();
 
@@ -310,7 +309,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
       preview.stage.style.setProperty("--preview-foreground", isWhite ? "#202020" : "#FFFFFF");
       preview.stage.dataset.videoRatio = fields.ratio?.value || "16:9";
-      preview.stage.style.aspectRatio = `${ratio.width} / ${ratio.height}`;
+      preview.stage.style.aspectRatio = "16 / 9";
     }
     if (preview.canvas && (preview.canvas.width !== ratio.width || preview.canvas.height !== ratio.height)) {
       preview.canvas.width = ratio.width;
@@ -383,28 +382,41 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
     return thankYouClipPromise;
   };
 
-  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null, countSeconds = timeSeconds) => {
-    composeVideoFrame(context, {
-      width,
-      height,
-      background: videoBackground(),
-      ink: videoInk(),
-      titleOne: fields.titleOne?.value || "Drum Performance",
-      titleTwo: fields.titleTwo?.value || "M Sharing",
-      titleOneSize: Number(fields.titleOneSize?.value) || 24,
-      titleTwoSize: Number(fields.titleTwoSize?.value) || 11,
-      titleOneColor: fields.titleOneColor?.value,
-      titleTwoColor: fields.titleTwoColor?.value,
-      meter: currentMeter?.display,
-      bpm: currentBpm,
-      countLabel: currentCountLabel(countSeconds),
-      notationImage,
-      notationFit: fields.notationView?.value === "page" ? "width" : "fit",
-      cursor,
-      logoImage: currentLogoImage,
-      drumKit: currentDrumKit,
-      drumHits: currentPlaybackEvents,
-      timeSeconds,
+  const buildPreviewSnapshot = (width, height) => {
+    const pages = currentNotationPages?.length
+      ? currentNotationPages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }))
+      : [];
+    const timeline = pages.length
+      ? createNotationVideoTimeline({ pages, events: currentPlaybackEvents }, { durationSeconds: currentScoreDurationSeconds })
+      : null;
+    return createExportSnapshot({
+    width,
+    height,
+    ratioName: fields.ratio?.value || "16:9",
+    background: videoBackground(),
+    ink: videoInk(),
+    titleOne: fields.titleOne?.value || "Drum Performance",
+    titleTwo: fields.titleTwo?.value || "M Sharing",
+    titleOneSize: Number(fields.titleOneSize?.value) || 24,
+    titleTwoSize: Number(fields.titleTwoSize?.value) || 11,
+    titleOneColor: fields.titleOneColor?.value,
+    titleTwoColor: fields.titleTwoColor?.value,
+    meter: currentMeter,
+    bpm: currentBpm,
+    countMode: fields.count?.value,
+    durationSeconds: previewDurationSeconds,
+    countInSeconds: currentCountInSeconds(),
+    musicDurationSeconds: currentScoreDurationSeconds,
+    tailSeconds: previewTailSeconds,
+    thankYou: currentThankYouClip,
+    notationImages: currentNotationImages,
+    pages,
+    timeline,
+    notationFit: fields.notationView?.value === "page" ? "width" : "fit",
+    logoImage: currentLogoImage,
+    drumKit: currentDrumKit,
+    drumHits: currentPlaybackEvents,
+    cursorEvents: currentCursorEvents,
     });
   };
 
@@ -715,6 +727,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
     void ensureDrumKit().then(syncPreview).catch((error) => {
       if (status) status.textContent = `R2 drum photos unavailable: ${error?.message || "the kit could not be loaded."}`;
     });
+    void ensureThankYouClip().then(() => { syncPreviewDuration(); updatePreviewTime(); }).catch(() => { syncPreviewDuration(); updatePreviewTime(); });
   };
   fields.ratio?.addEventListener("change", reloadDrumKit);
   fields.brand?.addEventListener("change", reloadDrumKit);
@@ -723,7 +736,7 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
   const syncCountVoiceSettings = () => {
     resetCountVoice();
-    previewDurationSeconds = Math.max(2.5, currentCountInSeconds() + (currentScoreDurationSeconds || 2.5));
+    syncPreviewDuration();
     playbackElapsedSeconds = 0;
     playbackStartedAt = null;
     updatePreviewTime(0);
@@ -764,6 +777,9 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       currentMusicXmlSource = source;
       currentMusicFileName = file.name;
       await renderCurrentNotation();
+      await ensureThankYouClip().catch(() => null);
+      syncPreviewDuration();
+      updatePreviewTime(0);
     } catch (error) {
       if (request !== musicXmlRequest) return;
       currentMusicXmlSource = null;
@@ -809,9 +825,22 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
 
 
   let previewDurationSeconds = 60;
+  const previewTailSeconds = 1;
   let previewTimer;
   let playbackElapsedSeconds = 0;
   let playbackStartedAt = null;
+
+  const syncPreviewDuration = () => {
+    previewDurationSeconds = Math.max(
+      0.01,
+      currentCountInSeconds()
+        + currentScoreDurationSeconds
+        + previewTailSeconds
+        + (currentThankYouClip?.durationSeconds || 0),
+    );
+    playbackElapsedSeconds = Math.min(playbackElapsedSeconds, previewDurationSeconds);
+    if (preview.progress) preview.progress.value = String(Math.round(playbackElapsedSeconds / previewDurationSeconds * 100));
+  };
 
   const getPlaybackElapsedSeconds = () => Math.min(
     previewDurationSeconds,
@@ -842,26 +871,14 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
       preview.canvas.width = ratio.width;
       preview.canvas.height = ratio.height;
     }
+    const frame = composeSnapshotFrame(previewContext, buildPreviewSnapshot(ratio.width, ratio.height), elapsedSeconds);
     const pageCount = currentNotationImages.length;
-    const countIn = currentCountInSeconds();
-    const musicTime = Math.max(0, elapsedSeconds - countIn);
-    const cursor = cursorAt(musicTime);
-    const pageIndex = cursor?.pageIndex ?? (pageCount > 1
-      ? Math.min(pageCount - 1, Math.floor(musicTime / (Math.max(0.01, previewDurationSeconds - countIn) / pageCount)))
-      : 0);
-    drawVideoFrame(
-      previewContext,
-      ratio.width,
-      ratio.height,
-      currentNotationImages[pageIndex] ?? null,
-      musicTime,
-      cursor,
-      elapsedSeconds,
-    );
+    const pageIndex = frame.pageIndex ?? 0;
     preview.canvas.dataset.hasLogo = currentLogoImage ? "true" : "false";
     preview.canvas.dataset.pageCount = String(pageCount);
     preview.canvas.dataset.pageIndex = String(pageIndex);
-    preview.canvas.dataset.cursorX = cursor ? String(cursor.x) : "";
+    preview.canvas.dataset.cursorX = frame.cursor ? String(frame.cursor.x) : "";
+    preview.canvas.dataset.phase = frame.phase || "";
   };
 
   const updatePreviewTime = (elapsedSeconds = getPlaybackElapsedSeconds()) => {

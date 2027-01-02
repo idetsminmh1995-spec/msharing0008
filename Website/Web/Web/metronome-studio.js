@@ -101,7 +101,7 @@ import { loadThankYouClip } from "./thank-you.js?v=fbae8c8ce645";
       canvas.width = size.width;
       canvas.height = size.height;
     }
-    stage?.style.setProperty("aspect-ratio", `${size.width} / ${size.height}`);
+    stage?.style.setProperty("aspect-ratio", "16 / 9");
     if (ratioLabel) ratioLabel.textContent = current.ratio;
     const snapshot = createExportSnapshot({
       width: size.width,
