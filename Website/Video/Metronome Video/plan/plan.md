@@ -1,6 +1,6 @@
 # M Sharing Metronome Video - Plan
 
-Status: Stage 3 recording flow complete. Design frames added 2026-12-30.
+Status: Stage 4 preview reliability work started. Design frames added 2026-12-30.
 
 ## 1. Purpose
 A practice-metronome video: a big BPM numeral, a beat light, the time signature and an
@@ -69,6 +69,18 @@ Video records the selected design/ratio and Download video receives the generate
 browser supports it, otherwise the encoder's WebM fallback. Export progress and cancellation
 follow the existing Drum Studio pattern. Sound Engine click/count audio remains a separate,
 explicit next stage; this export currently records the animation video track only.
+
+Stage 4 starts with live-route reliability: clicking Metronome opens the Metronome Studio, the
+first frame is scheduled after route/layout initialization, and preview render failures are shown
+in the Studio status instead of leaving a transparent canvas. Canvas dimensions are only changed
+when the selected ratio changes so animation ticks do not clear the frame unexpectedly.
+
+Next Stage 4 feature work:
+- Add a compact preview diagnostics state for route, selected design, ratio, BPM, beat and accent.
+- Add editable logo-slot behavior and validate logo readability for black and white video colors.
+- Add deterministic controls for beat accent and count-in behavior before Sound Engine audio work.
+- Keep `recordCanvasVideo()` on the shared snapshot/composition path and add export smoke coverage for
+  all three ratios and representative designs.
 
 ## 6. Output (Stage 3 recording implemented; audio follow-up pending)
 Each selected design and ratio will produce one MP4 output through the Video

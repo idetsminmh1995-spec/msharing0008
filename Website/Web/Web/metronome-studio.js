@@ -56,8 +56,10 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   const buildSnapshot = () => {
     const current = settings();
     const size = ratios[current.ratio];
-    canvas.width = size.width;
-    canvas.height = size.height;
+    if (canvas.width !== size.width || canvas.height !== size.height) {
+      canvas.width = size.width;
+      canvas.height = size.height;
+    }
     stage?.style.setProperty("aspect-ratio", `${size.width} / ${size.height}`);
     if (ratioLabel) ratioLabel.textContent = current.ratio;
     const snapshot = createExportSnapshot({
@@ -78,14 +80,22 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   };
 
   const draw = (time = elapsed) => {
-    if (!context || !canvas) return;
-    const { snapshot } = buildSnapshot();
-    const frame = composeSnapshotFrame(context, snapshot, time);
-    const seconds = Math.floor(Math.max(0, time));
-    if (timeLabel) timeLabel.textContent = `0:${String(seconds).padStart(2, "0")}`;
-    if (progress) progress.value = String(Math.round(Math.min(1, time / duration) * 100));
-    canvas.dataset.beat = String(frame.metronome?.beat || "");
-    canvas.dataset.accent = frame.metronome?.accent ? "true" : "false";
+    if (!context || !canvas) return false;
+    try {
+      const { snapshot } = buildSnapshot();
+      const frame = composeSnapshotFrame(context, snapshot, time);
+      const seconds = Math.floor(Math.max(0, time));
+      if (timeLabel) timeLabel.textContent = `0:${String(seconds).padStart(2, "0")}`;
+      if (progress) progress.value = String(Math.round(Math.min(1, time / duration) * 100));
+      canvas.dataset.beat = String(frame.metronome?.beat || "");
+      canvas.dataset.accent = frame.metronome?.accent ? "true" : "false";
+      delete canvas.dataset.renderError;
+      return true;
+    } catch (error) {
+      canvas.dataset.renderError = error?.message || "unknown-render-error";
+      if (status) status.textContent = `Metronome preview could not render: ${error?.message || "unknown error"}`;
+      return false;
+    }
   };
 
   const setExportProgress = (value) => {
@@ -134,7 +144,14 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   const stop = () => { startedAt = null; window.clearInterval(timer); timer = null; stage?.classList.remove("is-playing"); if (play) play.textContent = "Play"; };
   const tick = () => { if (startedAt === null) return; elapsed = Math.min(duration, (performance.now() - startedAt) / 1000); draw(elapsed); if (elapsed >= duration) { stop(); status.textContent = "Metronome preview finished."; } };
 
-  const showRoute = () => { const active = window.location.hash === "#metronome"; chooser.hidden = active; studio.hidden = !active; page.classList.toggle("is-drum-route", active); if (active) draw(elapsed); else stop(); };
+  const showRoute = () => {
+    const active = window.location.hash === "#metronome";
+    if (chooser) chooser.hidden = active;
+    studio.hidden = !active;
+    page.classList.toggle("is-drum-route", active);
+    if (active) window.requestAnimationFrame(() => draw(elapsed));
+    else stop();
+  };
   studio.querySelectorAll("[data-metro-field]").forEach((field) => field.addEventListener("input", () => { elapsed = 0; draw(); }));
   studio.querySelectorAll("[data-metro-field]").forEach((field) => field.addEventListener("change", () => { elapsed = 0; draw(); }));
   progress?.addEventListener("input", () => { elapsed = Number(progress.value || 0) / 100 * duration; if (startedAt !== null) startedAt = performance.now() - elapsed * 1000; draw(); });
