@@ -1,6 +1,10 @@
 import { createMetronomeTimeline } from "./metronome-animation.js?v=20261230a";
 import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=20261230b";
 import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from "./video-encoder.js?v=20261230c";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=7a314fd99a48";
+import { buildPlaybackEvents } from "./sound-engine.js?v=bfd90942fe43";
+import { countInSecondsFor } from "./count-voice.js?v=f2053d724250";
+import { loadThankYouClip } from "./thank-you.js?v=fbae8c8ce645";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -28,8 +32,6 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   const fields = {
     design: studio.querySelector("[data-metro-field='design']"),
     ratio: studio.querySelector("[data-metro-field='ratio']"),
-    bpm: studio.querySelector("[data-metro-field='bpm']"),
-    meter: studio.querySelector("[data-metro-field='meter']"),
     countVoice: studio.querySelector("[data-metro-field='count-voice']"),
     count: studio.querySelector("[data-metro-field='count']"),
     color: studio.querySelector("[data-metro-field='color']"),
@@ -40,16 +42,55 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   let elapsed = 0;
   let startedAt = null;
   let timer = null;
-  let duration = 8;
+  let duration = 0;
+  let scoreDuration = 0;
+  let scoreBpm = 120;
+  let scoreMeter = { display: "4/4", beatCount: 4, beatUnit: 4 };
+  let thankYouClip = null;
+  let thankYouPromise = null;
+  let scoreRequest = 0;
   let generatedVideoUrl = null;
   let exportController = null;
 
+  const countVoiceEnabled = () => fields.countVoice?.value !== "None";
+  const countInDuration = () => countVoiceEnabled() ? countInSecondsFor(scoreMeter, scoreBpm) : 0;
+  const totalDuration = () => countInDuration() + scoreDuration + (thankYouClip?.durationSeconds || 0);
+
+  const updateDurationStatus = (prefix = "") => {
+    duration = totalDuration();
+    const parts = [
+      countVoiceEnabled() && `Count Voice ${countInDuration().toFixed(1)}s`,
+      scoreDuration > 0 && `Score ${scoreDuration.toFixed(1)}s`,
+      thankYouClip?.durationSeconds > 0 && `Thank You ${thankYouClip.durationSeconds.toFixed(1)}s`,
+    ].filter(Boolean);
+    if (status) status.textContent = prefix || (parts.length ? `Video duration: ${duration.toFixed(1)}s (${parts.join(" + ")}).` : "Choose a score file to calculate the video duration.");
+  };
+
+  const loadThankYou = async () => {
+    const ratio = fields.ratio?.value || "16:9";
+    const color = fields.color?.value || "black";
+    const key = `${ratio}/${color}`;
+    if (thankYouClip?.key === key) return thankYouClip;
+    if (thankYouPromise?.key === key) return thankYouPromise.promise;
+    const promise = loadThankYouClip({ ratio, color }).then((clip) => {
+      thankYouClip = { ...clip, key };
+      updateDurationStatus();
+      if (window.location.hash === "#metronome") draw(elapsed);
+      return thankYouClip;
+    }).catch((error) => {
+      thankYouClip = null;
+      updateDurationStatus(`Thank You Video unavailable: ${error?.message || "unknown error"}`);
+      return null;
+    }).finally(() => { if (thankYouPromise?.key === key) thankYouPromise = null; });
+    thankYouPromise = { key, promise };
+    return promise;
+  };
+
   const settings = () => {
     const ratio = fields.ratio?.value || "16:9";
-    const bpm = Math.min(300, Math.max(20, Number(fields.bpm?.value) || 120));
-    const beatCount = Math.min(32, Math.max(1, Number(fields.meter?.value || "4/4").split("/")[0] || 4));
-    const timeline = createMetronomeTimeline({ bpm, beatCount, durationSeconds: duration });
-    duration = timeline.durationSeconds;
+    const bpm = scoreBpm;
+    const beatCount = scoreMeter.beatCount;
+    const timeline = createMetronomeTimeline({ bpm, beatCount, durationSeconds: Math.max(scoreDuration, 0.01) });
     return { ratio, bpm, beatCount, timeline };
   };
 
@@ -66,15 +107,18 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
       width: size.width,
       height: size.height,
       ratioName: current.ratio,
-      durationSeconds: current.timeline.durationSeconds,
+      durationSeconds: countInDuration() + current.timeline.durationSeconds + (thankYouClip?.durationSeconds || 0),
       musicDurationSeconds: current.timeline.durationSeconds,
       bpm: current.bpm,
-      meter: { display: fields.meter?.value || "4/4", beatCount: current.beatCount, beatUnit: 4 },
+      countInSeconds: countInDuration(),
+      meter: scoreMeter,
       countMode: fields.count?.value,
       metronome: { design: fields.design?.value, ratio: current.ratio, beatCount: current.beatCount },
       background: fields.color?.value === "white" ? "#ffffff" : "#0a0d16",
       ink: fields.color?.value === "white" ? "#202020" : "#ffffff",
       logoImage,
+      tailSeconds: 0,
+      thankYou: thankYouClip,
     });
     return { current, snapshot };
   };
@@ -109,6 +153,9 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
     if (!canvas || !context) return;
     if (typeof MediaRecorder === "undefined") { status.textContent = "This browser cannot record video. Use a browser with MediaRecorder support."; return; }
     if (!supportedVideoMimeType(MediaRecorder, "mp4")) { status.textContent = "This browser cannot record MP4 or WebM video."; return; }
+    if (scoreDuration <= 0) { status.textContent = "Choose a score file before generating a video."; return; }
+    await loadThankYou();
+    if (!thankYouClip) { status.textContent = "Thank You Video is unavailable for the selected ratio and color."; return; }
     stop();
     const { snapshot } = buildSnapshot();
     exportController = new AbortController();
@@ -161,7 +208,38 @@ import { VIDEO_QUALITY_PRESETS, recordCanvasVideo, supportedVideoMimeType } from
   generate?.addEventListener("click", () => { void generateVideo(); });
   download?.addEventListener("click", () => { const url = download.dataset.videoUrl; if (!url) { status.textContent = "Generate a video first."; return; } const link = document.createElement("a"); link.href = url; link.download = download.dataset.videoName || "msharing-metronome.webm"; link.click(); });
   logoInput?.addEventListener("change", () => { const file = logoInput.files?.[0]; if (!file) return; const nextUrl = URL.createObjectURL(file); const image = new Image(); image.onload = () => { if (logoUrl) URL.revokeObjectURL(logoUrl); logoUrl = nextUrl; logoImage = image; logoName.textContent = file.name; draw(); status.textContent = "Logo is shown in the Metronome preview."; }; image.onerror = () => URL.revokeObjectURL(nextUrl); image.src = nextUrl; });
-  scoreInput?.addEventListener("change", () => { const file = scoreInput.files?.[0]; scoreName.textContent = file?.name || "Choose a score file"; status.textContent = file ? "Score file selected; BPM and meter controls remain editable for this first preview slice." : "Preview settings are ready to edit."; });
+  scoreInput?.addEventListener("change", async () => {
+    const file = scoreInput.files?.[0];
+    const request = ++scoreRequest;
+    scoreName.textContent = file?.name || "Choose a score file";
+    scoreDuration = 0;
+    if (!file) { updateDurationStatus(); draw(0); return; }
+    status.textContent = "Reading score tempo, meter and duration...";
+    try {
+      const source = new Uint8Array(await file.arrayBuffer());
+      const result = await renderMusicXmlPreview(source, "horizontal", { filename: file.name, includeHeader: false, pageWidth: 160, staffHeight: 5 });
+      if (request !== scoreRequest) return;
+      if (!result.score) throw new Error(result.diagnostics?.find((item) => item.severity === "error")?.message || "The score could not be parsed.");
+      const measures = result.score.parts?.flatMap((part) => part.staves?.flatMap((staff) => staff.measures ?? []) ?? []) ?? [];
+      const attributes = measures.find((measure) => measure.attributes?.time || measure.attributes?.tempo)?.attributes;
+      scoreMeter = attributes?.time ? { display: `${attributes.time.beats}/${attributes.time.beatUnit}`, beatCount: attributes.time.beats, beatUnit: attributes.time.beatUnit } : { display: "4/4", beatCount: 4, beatUnit: 4 };
+      scoreBpm = Number(attributes?.tempo?.beatsPerMinute) || 120;
+      const playback = buildPlaybackEvents(result.score, { defaultTempoBpm: scoreBpm });
+      scoreDuration = playback.events.reduce((maximum, event) => Math.max(maximum, Number(event.timeSeconds) || 0), 0);
+      if (scoreDuration <= 0) throw new Error("The score has no timed music events.");
+      await loadThankYou();
+      updateDurationStatus(`Score loaded: ${scoreMeter.display} at ${scoreBpm} BPM. ${totalDuration().toFixed(1)}s total video duration.`);
+      elapsed = 0;
+      draw();
+    } catch (error) {
+      if (request !== scoreRequest) return;
+      scoreDuration = 0;
+      updateDurationStatus(`Score file could not be used: ${error?.message || "unknown error"}`);
+    }
+  });
+  fields.countVoice?.addEventListener("change", () => { elapsed = 0; updateDurationStatus(); draw(); });
+  fields.ratio?.addEventListener("change", () => { void loadThankYou(); elapsed = 0; draw(); });
+  fields.color?.addEventListener("change", () => { void loadThankYou(); elapsed = 0; draw(); });
   window.addEventListener("hashchange", showRoute);
   window.addEventListener("beforeunload", () => { stop(); exportController?.abort(); if (logoUrl) URL.revokeObjectURL(logoUrl); if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl); });
   showRoute();

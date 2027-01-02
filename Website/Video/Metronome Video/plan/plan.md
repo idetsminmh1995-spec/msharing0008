@@ -1,13 +1,13 @@
 # M Sharing Metronome Video - Plan
 
-Status: Stage 4 preview reliability work started. Design frames added 2026-12-30.
+Status: Stage 4 score-driven duration work implemented. Design frames added 2026-12-30.
 
 ## 1. Purpose
 A practice-metronome video: a big BPM numeral, a beat light, the time signature and an
 accent on beat 1. It is rendered by the Video Engine like Drum Video.
 
 ## 2. Frame elements (every design)
-- BPM numeral (big), time signature (4/4), four beat indicators, beat 1 distinct ("ACCENT ON 1").
+- BPM numeral and time signature from the selected score, four beat indicators, beat 1 distinct ("ACCENT ON 1").
 - Logo slot at the bottom (see Section 3).
 
 ## 3. Design frames (done)
@@ -37,7 +37,7 @@ right (Play, seek bar, Full screen, Generate Video, Download video, Cancel).
 Planned controls (to be confirmed with the owner before any build):
 - Logo (file), Title 1, Title 2 (each with size slider)
 - Design (1-10), Video Ratio (16:9 / 1:1 / 9:16), Video Color
-- BPM, Time signature, Count (for example 1 2 3 4), Accent on beat 1 (on/off)
+- Count (for example 1 2 3 4), Accent on beat 1 (on/off); BPM and time signature are read from the score.
 - Click sound model and volume
 
 Rules carried over from Drum Video: one Video Engine renders and exports; no second parser;
@@ -45,11 +45,10 @@ a failure returns a named diagnostic, never a silent or empty video.
 
 Stage 1 uses the `#metronome` route in `create-video.html` and a separate `metronome-studio.js`
 controller. It reuses the Drum Studio control pattern for Logo, Score file, Design 1–10, Count
-Voice, Count and Video Ratio. The score file is accepted and displayed in this slice; score
-metadata parsing and Count Voice playback remain in the next stage so the Notation Engine and
-Sound Engine boundaries stay unchanged.
+Voice, Count and Video Ratio. BPM and time signature are not separate Metronome controls: they are
+read from the score file so the preview follows the selected score.
 
-State model: `{ design, ratio, bpm, beatCount, countVoice, countMode, logoImage }`. Ratio maps to
+State model: `{ design, ratio, bpm, beatCount, countVoice, countMode, logoImage, scoreDuration, thankYouDuration }`. Ratio maps to
 the design canvas sizes 960×540, 540×540 and 304×540. The pure `metronome-animation.js` module
 owns the deterministic timeline (`beatDuration = 60 / bpm`), beat index, bar index, phase and
 beat-1 accent flag. `composeMetronomeFrame()` owns the ten design hooks and the 3.2:1 logo slot.
@@ -75,6 +74,11 @@ first frame is scheduled after route/layout initialization, and preview render f
 in the Studio status instead of leaving a transparent canvas. Canvas dimensions are only changed
 when the selected ratio changes so animation ticks do not clear the frame unexpectedly.
 
+Stage 4 duration flow now reads BPM and time signature from the selected score. The final video
+duration is exactly `Count Voice duration + Score duration + Thank You Video duration`; no fixed
+eight-second preview and no hidden tail padding are used. The Thank You clip duration is read from
+the selected ratio/color clip before export.
+
 Next Stage 4 feature work:
 - Add a compact preview diagnostics state for route, selected design, ratio, BPM, beat and accent.
 - Add editable logo-slot behavior and validate logo readability for black and white video colors.
@@ -93,6 +97,6 @@ open.
 ## 7. Open decisions
 - Logo asset and variants.
 - Which designs go to production.
-- BPM range and time signatures beyond 4/4.
+- Score metadata fallback behavior when BPM or time signature is missing.
 - Click track: Sound Engine sound model.
 - Render path: HTML frames to MP4 through Video Engine, or another route.
