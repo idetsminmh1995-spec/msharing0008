@@ -115,3 +115,9 @@ Device QA တွင် အနည်းဆုံး target Android/Chrome နှ�
 [12]: https://www.w3.org/TR/webaudio-1.1/ "W3C Web Audio API 1.1"
 
 **Single public notation boundary (2026-12-27):** The canonical Notation Engine is the single public Notation Engine; no legacy notation engine is a supported dependency.
+
+## Metronome Video design-plan reference
+
+| Feature | Design assets | Plan |
+| --- | --- | --- |
+| Metronome Video | [`Website/Video/Metronome Video/design/`](../../Metronome%20Video/design/) | [`Website/Video/Metronome Video/plan/plan.md`](../../Metronome%20Video/plan/plan.md) |

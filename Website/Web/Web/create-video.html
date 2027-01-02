@@ -9,6 +9,7 @@
     <script src="theme.js" defer></script>
     <script src="notation-engine-public.js?v=77093010567e"></script>
     <script type="module" src="drum-studio.js?v=c14315c3fdcb"></script>
+    <script type="module" src="metronome-studio.js?v=20261230a"></script>
   </head>
   <body>
     <header class="site-header">
@@ -83,6 +84,31 @@
             </div>
             <div class="preview-controls" aria-label="Preview video controls"><button class="preview-control" type="button" data-preview-play aria-label="Play preview">Play</button><input class="preview-progress" data-preview-progress type="range" min="0" max="100" value="0" aria-label="Preview video timeline" /><span class="preview-time" data-preview-time>0:00</span><button class="preview-control" type="button" data-preview-fullscreen aria-label="View preview full screen">Full screen</button></div>
             <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button><div class="export-progress" data-export-progress hidden><progress max="100" value="0" data-export-progress-bar></progress><span data-export-percent>0%</span></div></div>
+          </section>
+        </div>
+      </section>
+      <section class="drum-studio" data-metronome-studio hidden aria-label="Metronome Studio workspace">
+        <div class="studio-split">
+          <section class="studio-panel" aria-labelledby="metronome-controls-title">
+            <div class="panel-heading"><h2 id="metronome-controls-title">Metronome Studio</h2><span class="panel-kicker">Stage 1 Preview</span></div>
+            <div class="studio-form">
+              <div class="control-field"><span>Score file</span><div class="control-box file-control"><input data-metro-score type="file" accept=".musicxml,.xml,.mxl,.abc,.mei,.mid,.midi,application/xml,text/xml,audio/midi" /><strong data-metro-score-name>Choose a score file</strong></div></div>
+              <div class="control-field"><span>Logo</span><div class="control-box file-control"><input data-metro-logo type="file" accept="image/*" /><strong data-metro-logo-name>Choose a logo image</strong></div></div>
+              <div class="control-field"><span>Design</span><div class="control-box"><select data-metro-field="design"><option value="1">01 · pulse-ring</option><option value="2">02 · beat-bars</option><option value="3">03 · pendulum</option><option value="4">04 · neon-grid</option><option value="5">05 · minimal-dots</option><option value="6">06 · sweep-arc</option><option value="7">07 · stage-lights</option><option value="8">08 · staff-sheet</option><option value="9">09 · lcd-panel</option><option value="10">10 · color-blocks</option></select></div></div>
+              <div class="control-field"><span>Video Ratio</span><div class="control-box"><select data-metro-field="ratio"><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="9:16">9:16</option></select></div></div>
+              <div class="control-field"><span>BPM</span><div class="control-box"><input data-metro-field="bpm" type="number" min="20" max="300" value="120" /></div></div>
+              <div class="control-field"><span>Time signature</span><div class="control-box"><select data-metro-field="meter"><option value="4/4">4/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option></select></div></div>
+              <div class="control-field"><span>Count Voice</span><div class="control-box"><select data-metro-field="count-voice"><option value="Count Voice 1">Count Voice 1</option><option value="Count Voice 2">Count Voice 2</option><option value="None">None</option></select></div></div>
+              <div class="control-field"><span>Count</span><div class="control-box"><select data-metro-field="count"><option value="quarter">1 2 3 4</option><option value="eighth">1&amp; 2&amp; 3&amp; 4&amp;</option><option value="sixteenth">1e&amp;a 2e&amp;a 3e&amp;a 4e&amp;a</option></select></div></div>
+              <div class="control-field"><span>Video Color</span><div class="control-box"><select data-metro-field="color"><option value="black">Black</option><option value="white">White</option></select></div></div>
+            </div>
+            <p class="studio-status" data-metro-status role="status">Preview settings are ready to edit.</p>
+          </section>
+          <section class="preview-panel" aria-labelledby="metronome-preview-title">
+            <div class="panel-heading"><h2 id="metronome-preview-title">Preview Video</h2><span class="panel-kicker" data-metro-ratio>16:9</span></div>
+            <div class="preview-stage" data-metro-stage><canvas class="preview-canvas" data-metro-canvas width="960" height="540" aria-label="Metronome animation preview"></canvas></div>
+            <div class="preview-controls" aria-label="Metronome preview controls"><button class="preview-control" type="button" data-metro-play>Play</button><input class="preview-progress" data-metro-progress type="range" min="0" max="100" value="0" aria-label="Metronome preview timeline" /><span class="preview-time" data-metro-time>0:00</span><button class="preview-control" type="button" data-metro-fullscreen>Full screen</button></div>
+            <div class="studio-actions"><button class="primary-button" type="button" data-metro-generate>Generate Video</button><button class="secondary-button" type="button" data-metro-download disabled>Download video</button><button class="small-button" type="button" data-metro-cancel>Cancel</button><div class="export-progress" data-metro-export-progress hidden><progress max="100" value="0" data-metro-export-progress-bar></progress><span data-metro-export-percent>0%</span></div></div>
           </section>
         </div>
       </section>

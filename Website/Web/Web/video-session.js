@@ -1,5 +1,6 @@
 import { composeVideoFrame } from "./video-composition.js";
 import { drawThankYouFrame } from "./thank-you.js";
+import { composeMetronomeFrame } from "./metronome-animation.js";
 
 const DEFAULT_WIDTH = 1920;
 const DEFAULT_HEIGHT = 1080;
@@ -139,8 +140,16 @@ function sanitizedPages(pages) {
       height: positive(page?.height, DEFAULT_HEIGHT),
       sourceIds: Array.isArray(page?.sourceIds) ? [...page.sourceIds] : [],
       svg: typeof page?.svg === "string" ? page.svg : undefined,
-    }))
+      }))
     : [];
+}
+
+function sanitizedMetronome(metronome) {
+  if (!metronome || typeof metronome !== "object") return null;
+  const ratio = metronome.ratio === "1:1" || metronome.ratio === "9:16" ? metronome.ratio : "16:9";
+  const design = Math.min(10, Math.max(1, Math.floor(Number(metronome.design) || 1)));
+  const beatCount = Math.min(32, Math.max(1, Math.floor(Number(metronome.beatCount) || 4)));
+  return { design, ratio, beatCount };
 }
 
 export function createExportSnapshot(input = {}) {
@@ -191,6 +200,7 @@ export function createExportSnapshot(input = {}) {
     notationImages: Array.isArray(input.notationImages) ? [...input.notationImages] : [],
     notationFit: input.notationFit === "width" ? "width" : "fit",
     logoImage: input.logoImage ?? null,
+    metronome: sanitizedMetronome(input.metronome),
     drumKit: sanitizedDrumKit(input.drumKit),
     drumHits: sanitizedDrumHits(input.drumHits),
     pages: sanitizedPages(input.pages),
@@ -264,6 +274,29 @@ export function composeSnapshotFrame(context, snapshot, seconds) {
     };
   }
   const musicTime = Math.max(0, Math.min(musicDuration, time - countIn));
+  if (snapshot.metronome) {
+    const state = composeMetronomeFrame(context, {
+      width: snapshot.width,
+      height: snapshot.height,
+      design: snapshot.metronome.design,
+      ratio: snapshot.metronome.ratio,
+      bpm: snapshot.bpm,
+      beatCount: snapshot.metronome.beatCount,
+      timeSeconds: musicTime,
+      durationSeconds: musicDuration,
+      background: snapshot.background,
+      ink: snapshot.ink,
+      accent: snapshot.accent,
+      logoImage: snapshot.logoImage,
+    });
+    return {
+      phase: time < countIn ? "count-in" : "metronome",
+      pageIndex: 0,
+      cursor: null,
+      countLabel: state.beat ? String(state.beat) : "—",
+      metronome: state,
+    };
+  }
   const cursor = cursorAtTime(snapshot, musicTime);
   const pageIndex = cursor?.pageIndex ?? pageIndexAtTime(snapshot, musicTime);
   const notationImage = snapshot.notationImages[pageIndex] ?? null;

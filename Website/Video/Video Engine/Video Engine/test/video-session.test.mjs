@@ -8,11 +8,12 @@ function fakeContext() {
   const calls = [];
   const context = {
     fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1, font: "", textAlign: "", textBaseline: "",
+    clearRect: (...args) => calls.push(["clearRect", ...args]),
     fillRect: (...args) => calls.push(["fillRect", ...args]),
     fillText(text, x, y) { calls.push(["fillText", text, x, y]); },
     measureText: (text) => ({ width: text.length * 10 }),
     drawImage: (...args) => calls.push(["drawImage", ...args]),
-    beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
+    beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {}, strokeRect: () => {}, setLineDash: () => {},
     quadraticCurveTo: () => {}, ellipse: () => {}, fill: () => {}, stroke: () => {},
     save: () => {}, restore: () => {},
   };
@@ -40,6 +41,30 @@ test("export snapshot is immutable and ignores later form changes", () => {
   assert.equal(snapshot.titleOne, "First");
   assert.equal(snapshot.timeline.frames[0].endSeconds, 5);
   assert.throws(() => { snapshot.titleOne = "Changed"; }, TypeError);
+});
+
+test("Metronome snapshots render through the shared frame composer", () => {
+  const snapshot = createExportSnapshot({
+    width: 960,
+    height: 540,
+    ratioName: "16:9",
+    durationSeconds: 4,
+    musicDurationSeconds: 4,
+    bpm: 120,
+    meter: { display: "4/4", beatCount: 4, beatUnit: 4 },
+    metronome: { design: 6, ratio: "16:9", beatCount: 4 },
+  });
+  assert.deepEqual(snapshot.metronome, { design: 6, ratio: "16:9", beatCount: 4 });
+  assert.equal(Object.isFrozen(snapshot.metronome), true);
+  const { context } = fakeContext();
+  const first = composeSnapshotFrame(context, snapshot, 0);
+  const second = composeSnapshotFrame(context, snapshot, 0.5);
+  assert.equal(first.phase, "metronome");
+  assert.equal(first.metronome.beat, 1);
+  assert.equal(first.metronome.accent, true);
+  assert.equal(second.metronome.beat, 2);
+  assert.equal(second.metronome.accent, false);
+  assert.equal(second.metronome.designName, "sweep-arc");
 });
 
 test("page notation can fit to width and crop around the cursor", () => {

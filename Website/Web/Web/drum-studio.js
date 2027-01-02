@@ -698,9 +698,10 @@ import { connectThankYouAudio, loadThankYouClip, startThankYouClip } from "./tha
 
   const showRoute = () => {
     const active = window.location.hash === "#drum";
-    if (chooser) chooser.hidden = active;
+    const metronome = window.location.hash === "#metronome";
+    if (chooser) chooser.hidden = active || metronome;
     if (studio) studio.hidden = !active;
-    page.classList.toggle("is-drum-route", active);
+    page.classList.toggle("is-drum-route", active || metronome);
   };
 
   page.querySelectorAll("[data-live-field]:not([type='range'])").forEach((field) => field.addEventListener("input", syncPreview));

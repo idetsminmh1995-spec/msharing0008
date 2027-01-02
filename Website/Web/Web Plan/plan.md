@@ -1249,3 +1249,9 @@ The canonical Notation Engine owns the `ScoreDocument` model and pure
 `applyCommand`/`applyTransaction` semantics. The legacy model and Writer document
 view are temporary boundary representations to be reduced during migration; no
 new parallel score model may be added.
+
+## Metronome Video design-plan reference
+
+| Feature | Design assets | Plan |
+| --- | --- | --- |
+| Metronome Video | [`Website/Video/Metronome Video/design/`](../../Video/Metronome%20Video/design/) | [`Website/Video/Metronome Video/plan/plan.md`](../../Video/Metronome%20Video/plan/plan.md) |
